@@ -38,8 +38,8 @@ namespace CaveGame
             var reference = FollowGeometry.Reference(step.AlongPath(state), step.reverse, step.trimStart, step.trimEnd);
             var lane = FollowGeometry.Offset(reference, step.laneOffset * FollowGeometry.SideSign(step.side));
 
-            // Коренную часть главной пряди уже рисует KnotRopeView.
-            bool ownStanding = strand != knot.PrimaryStrand;
+            // Коренную часть главной пряди уже рисует KnotRopeView, а у ведомой её рисует только первый этап.
+            bool ownStanding = strand != knot.PrimaryStrand && IsFirstStepOfStrand(knot, stepIndex);
             var points = ownStanding ? new List<Vector2>(strand.startPath) : new List<Vector2> { lane[0] };
             for (int i = 1; i < lane.Count; i++) points.Add(lane[i]);
             _rope = new Polyline(points);
@@ -73,6 +73,15 @@ namespace CaveGame
                 _centers.Add(_standingLength + reference.MapDistance(along, lane));
                 _halfLengths.Add(mainView.CrossingHalfLength(i));
             }
+        }
+
+        private static bool IsFirstStepOfStrand(KnotDefinition knot, int stepIndex)
+        {
+            for (int i = 0; i < stepIndex; i++)
+            {
+                if (knot.steps[i].strandId == knot.steps[stepIndex].strandId) return false;
+            }
+            return true;
         }
 
         /// <param name="laidDistance">Сколько уложено вдоль дорожки рядом с главной прядью.</param>

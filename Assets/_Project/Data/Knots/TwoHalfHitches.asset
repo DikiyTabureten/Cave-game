@@ -227,11 +227,11 @@ MonoBehaviour:
     - {x: -1.2319503, y: 0}
     - {x: -1.2, y: 0}
   steps:
-  - rid: 9102825504915062920
-  - rid: 9102825504915062921
-  - rid: 9102825504915062922
-  - rid: 9102825504915062923
-  - rid: 9102825504915062924
+  - rid: 9102825504915062948
+  - rid: 9102825504915062949
+  - rid: 9102825504915062950
+  - rid: 9102825504915062951
+  - rid: 9102825504915062952
   crossings:
   - stepIndex: 0
     distance: 1.2029142
@@ -326,7 +326,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 9102825504915062920
+    - rid: 9102825504915062948
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -483,7 +483,7 @@ MonoBehaviour:
         - {x: -0.9589111, y: -0.8015235}
         - {x: -1, y: -0.8}
         tolerance: 0.35
-    - rid: 9102825504915062921
+    - rid: 9102825504915062949
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -647,7 +647,7 @@ MonoBehaviour:
         - {x: -1.857177, y: -1.2339041}
         - {x: -1.8999999, y: -1.25}
         tolerance: 0.35
-    - rid: 9102825504915062922
+    - rid: 9102825504915062950
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -822,7 +822,7 @@ MonoBehaviour:
         - {x: -3.2571769, y: -1.2339041}
         - {x: -3.3, y: -1.25}
         tolerance: 0.35
-    - rid: 9102825504915062923
+    - rid: 9102825504915062951
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -998,7 +998,7 @@ MonoBehaviour:
         - {x: -4.6635146, y: -1.2372746}
         - {x: -4.7, y: -1.25}
         tolerance: 0.35
-    - rid: 9102825504915062924
+    - rid: 9102825504915062952
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A

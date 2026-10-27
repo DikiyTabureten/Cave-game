@@ -259,11 +259,13 @@ MonoBehaviour:
     - {x: 1.2778578, y: -1.2342921}
     - {x: 1.2227602, y: -1.1902263}
   steps:
-  - rid: 9102825504915062933
-  - rid: 9102825504915062934
-  - rid: 9102825504915062935
-  - rid: 9102825504915062936
-  - rid: 9102825504915062937
+  - rid: 9102825504915062961
+  - rid: 9102825504915062962
+  - rid: 9102825504915062963
+  - rid: 9102825504915062964
+  - rid: 9102825504915062965
+  - rid: 9102825504915062966
+  - rid: 9102825504915062967
   crossings:
   - stepIndex: 0
     distance: 11.905892
@@ -299,7 +301,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 9102825504915062933
+    - rid: 9102825504915062961
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -706,7 +708,7 @@ MonoBehaviour:
         - {x: -1.3760359, y: -1.3642218}
         - {x: -1.4, y: -1.4}
         tolerance: 0.35
-    - rid: 9102825504915062934
+    - rid: 9102825504915062962
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -926,7 +928,7 @@ MonoBehaviour:
         - {x: -1.8253257, y: 1.9038239}
         - {x: -1.8, y: 1.9}
         tolerance: 0.35
-    - rid: 9102825504915062935
+    - rid: 9102825504915062963
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -1089,7 +1091,7 @@ MonoBehaviour:
         - {x: 1.3667305, y: -0.969002}
         - {x: 1.4, y: -1}
         tolerance: 0.35
-    - rid: 9102825504915062936
+    - rid: 9102825504915062964
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -1214,16 +1216,16 @@ MonoBehaviour:
         - {x: 5.5517473, y: -0.90336937}
         - {x: 5.6, y: -0.9}
         tolerance: 0.35
-    - rid: 9102825504915062937
+    - rid: 9102825504915062965
       type: {class: FollowStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: B
         hint: "\u0412\u0442\u043E\u0440\u0430\u044F \u0432\u0435\u0440\u0451\u0432\u043A\u0430:
           \u0432\u0435\u0434\u0438 \u0435\u0451 \u043A\u043E\u043D\u0435\u0446 \u043D\u0430\u0432\u0441\u0442\u0440\u0435\u0447\u0443,
           \u0440\u044F\u0434\u043E\u043C \u0441 \u043F\u0435\u0440\u0432\u043E\u0439,
-          \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u0432\u0441\u044E \u0432\u043E\u0441\u044C\u043C\u0451\u0440\u043A\u0443
-          \u0434\u043E \u0435\u0451 \u043A\u043E\u0440\u0435\u043D\u043D\u043E\u0439
-          \u0447\u0430\u0441\u0442\u0438."
+          \u0438 \u043F\u0440\u043E\u0439\u0434\u0438 \u0447\u0435\u0440\u0435\u0437
+          \u043F\u0435\u0442\u043B\u044E \u0442\u0430\u043A \u0436\u0435, \u043A\u0430\u043A
+          \u043E\u043D\u0430."
         alongStrandId: A
         alongStandingPart: 0
         alongSteps: 0
@@ -1231,5 +1233,41 @@ MonoBehaviour:
         side: 0
         reverse: 1
         trimStart: 4.2718472
+        trimEnd: 20.148731
+        laneOffset: 0.26
+    - rid: 9102825504915062966
+      type: {class: FollowStep, ns: CaveGame, asm: CaveGame.Runtime}
+      data:
+        strandId: B
+        hint: "\u0414\u0430\u043B\u044C\u0448\u0435 \u0440\u044F\u0434\u043E\u043C
+          \u0441 \u043F\u0435\u0440\u0432\u043E\u0439 \u0432\u0435\u0440\u0451\u0432\u043A\u043E\u0439:
+          \u043E\u0431\u0432\u0435\u0434\u0438 \u043A\u043E\u043D\u0435\u0446 \u0432\u043E\u043A\u0440\u0443\u0433
+          \u0435\u0451 \u043A\u043E\u0440\u0435\u043D\u043D\u043E\u0439 \u0447\u0430\u0441\u0442\u0438,
+          \u043F\u043E\u0432\u0442\u043E\u0440\u044F\u044F \u0435\u0451 \u043F\u0443\u0442\u044C."
+        alongStrandId: A
+        alongStandingPart: 0
+        alongSteps: 0
+        corridor: 0.5
+        side: 0
+        reverse: 1
+        trimStart: 9.181419
+        trimEnd: 13.337023
+        laneOffset: 0.26
+    - rid: 9102825504915062967
+      type: {class: FollowStep, ns: CaveGame, asm: CaveGame.Runtime}
+      data:
+        strandId: B
+        hint: "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0443\u0447\u0430\u0441\u0442\u043E\u043A:
+          \u0432\u0435\u0434\u0438 \u043A\u043E\u043D\u0435\u0446 \u0440\u044F\u0434\u043E\u043C
+          \u0441 \u043F\u0435\u0440\u0432\u043E\u0439 \u0432\u0435\u0440\u0451\u0432\u043A\u043E\u0439
+          \u0432\u0434\u043E\u043B\u044C \u0435\u0451 \u043F\u0435\u0442\u043B\u0438
+          \u0434\u043E \u043A\u043E\u0440\u0435\u043D\u043D\u043E\u0439 \u0447\u0430\u0441\u0442\u0438."
+        alongStrandId: A
+        alongStandingPart: 0
+        alongSteps: 0
+        corridor: 0.5
+        side: 0
+        reverse: 1
+        trimStart: 15.993128
         trimEnd: 0
         laneOffset: 0.26

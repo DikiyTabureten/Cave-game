@@ -7,7 +7,8 @@ namespace CaveGame.EditorTools
     /// <summary>
     /// Встречная восьмёрка: прядь A вяжет обычную восьмёрку (путь из <see cref="FigureEightRecipe"/>),
     /// прядь B приходит справа вдоль хвоста A и идёт навстречу, повторяя восьмёрку до коренной части A.
-    /// Своей геометрии у B нет, кроме коренной части: она строится из пути A.
+    /// Повтор пути разбит на этапы по границам шагов A (3, 2, 1 — вдоль хвоста A лежит коренная часть B),
+    /// у каждого своя подсказка. Своей геометрии у B нет, кроме коренной части: она строится из пути A.
     /// </summary>
     public static class CounterFigureEightRecipe
     {
@@ -24,8 +25,13 @@ namespace CaveGame.EditorTools
 
         private const string LastStepHint =
             "Выведи конец в сторону, прочь от коренной части: навстречу ему придёт вторая верёвка.";
-        private const string FollowHint =
-            "Вторая верёвка: веди её конец навстречу, рядом с первой, и повтори всю восьмёрку до её коренной части.";
+        // Подсказки этапов B: по порядку навстречу — повтор шагов 3, 2 и 1 первой верёвки.
+        private static readonly string[] FollowHints =
+        {
+            "Вторая верёвка: веди её конец навстречу, рядом с первой, и пройди через петлю так же, как она.",
+            "Дальше рядом с первой верёвкой: обведи конец вокруг её коренной части, повторяя её путь.",
+            "Последний участок: веди конец рядом с первой верёвкой вдоль её петли до коренной части."
+        };
 
         public static KnotDefinition CreateDefinition(float corridor = DefaultCorridor)
         {
@@ -44,26 +50,39 @@ namespace CaveGame.EditorTools
             var state = new RopeState(knot.strands);
             foreach (var trace in knot.TraceSteps) state.Append(trace.strandId, trace.points);
             var worked = state.Worked(KnotAssetUtility.PrimaryStrandId);
-            float tailLength = new Polyline(built.Steps[built.Steps.Count - 1]).Length;
 
-            var follow = new FollowStep
+            var lengths = new List<float>();
+            foreach (var step in built.Steps) lengths.Add(new Polyline(step).Length);
+            float total = 0f;
+            foreach (float length in lengths) total += length;
+
+            // Этап k повторяет шаг A с конца: сначала хвост пропущен, затем шаги 3, 2, 1 — каждый своим этапом.
+            var stages = new List<FollowStep>();
+            float trimStart = lengths[lengths.Count - 1];
+            for (int aStep = lengths.Count - 2; aStep >= 0; aStep--)
             {
-                strandId = SecondStrandId,
-                hint = FollowHint,
-                alongStrandId = KnotAssetUtility.PrimaryStrandId,
-                corridor = corridor,
-                side = FollowSide.Any,
-                reverse = true,
-                trimStart = tailLength,
-                laneOffset = LaneOffset
-            };
+                float trimEnd = Mathf.Max(0f, total - trimStart - lengths[aStep]);
+                stages.Add(new FollowStep
+                {
+                    strandId = SecondStrandId,
+                    hint = FollowHints[stages.Count],
+                    alongStrandId = KnotAssetUtility.PrimaryStrandId,
+                    corridor = corridor,
+                    side = FollowSide.Any,
+                    reverse = true,
+                    trimStart = trimStart,
+                    trimEnd = aStep == 0 ? 0f : trimEnd,
+                    laneOffset = LaneOffset
+                });
+                trimStart += lengths[aStep];
+            }
 
             knot.strands.Add(new Strand
             {
                 id = SecondStrandId,
-                startPath = StandingPartOfB(worked, follow)
+                startPath = StandingPartOfB(worked, stages[0])
             });
-            knot.steps.Add(follow);
+            knot.steps.AddRange(stages);
             return knot;
         }
 

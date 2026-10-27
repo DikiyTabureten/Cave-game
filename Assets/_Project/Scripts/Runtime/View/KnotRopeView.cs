@@ -92,8 +92,7 @@ namespace CaveGame
             {
                 // У каждого перехлёста своя пара слоёв: тень, над ней верхний участок.
                 int order = CrossingShadowOrder(i);
-                _crossingShadows[i] = LineFactory.Create(root, $"Crossing{i + 1}_Shadow", material,
-                    width * settings.shadowScale, settings.shadowColor, order);
+                _crossingShadows[i] = CreateShadow(root, $"Crossing{i + 1}_Shadow", material, settings, order);
                 _upperDistances[i] = layout.UpperRopeDistance(drawable[i]);
                 // Верхний участок того же цвета, что и шаг, к которому он относится.
                 int upperStep = layout.FromRopeDistance(_upperDistances[i], out _);
@@ -151,6 +150,19 @@ namespace CaveGame
                 float shadowHalf = Mathf.Min(maxShadowHalf, half);
                 SetRange(_crossingShadows[i], center - shadowHalf, Mathf.Min(center + shadowHalf, drawnDistance));
             }
+        }
+
+        /// <summary>
+        /// Тень под верхним участком перехлёста. Торцы плоские: тень короче верхнего участка,
+        /// и круглые торцы торчали бы по бокам верёвки скобками.
+        /// </summary>
+        public static LineRenderer CreateShadow(Transform parent, string name, Material material, KnotVisualSettings settings,
+            int sortingOrder)
+        {
+            var shadow = LineFactory.Create(parent, name, material, settings.ropeWidth * settings.shadowScale,
+                settings.shadowColor, sortingOrder);
+            shadow.numCapVertices = 0;
+            return shadow;
         }
 
         private void SetRange(LineRenderer line, float from, float to)

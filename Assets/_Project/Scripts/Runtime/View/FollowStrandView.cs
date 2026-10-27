@@ -63,8 +63,7 @@ namespace CaveGame
                 if (along < 0f || along > reference.Length) continue;
 
                 int order = KnotRopeView.CrossingShadowOrder(i) + 1;
-                _shadows.Add(LineFactory.Create(root, $"Crossing{i + 1}_Shadow", material,
-                    width * settings.shadowScale, settings.shadowColor, order));
+                _shadows.Add(KnotRopeView.CreateShadow(root, $"Crossing{i + 1}_Shadow", material, settings, order));
                 _tops.Add(LineFactory.Create(root, $"Crossing{i + 1}_Top", material, width, stepColor, order + 2));
                 _centers.Add(_standingLength + reference.MapDistance(along, lane));
                 _halfLengths.Add(mainView.CrossingHalfLength(i));

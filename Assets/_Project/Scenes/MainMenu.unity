@@ -163,8 +163,8 @@ MonoBehaviour:
     outlineColor: {r: 0.12, g: 0.08, b: 0.04, a: 1}
     outlineScale: 1.35
     shadowColor: {r: 0.035, g: 0.04, b: 0.05, a: 1}
-    shadowScale: 2.1
-    shadowLengthInWidths: 3
+    shadowScale: 1.7
+    shadowLengthInWidths: 2.2
     crossingHalfLength: 0.55
     guideColor: {r: 1, g: 1, b: 1, a: 0.4}
     guideWidth: 0.09

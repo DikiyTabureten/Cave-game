@@ -37,9 +37,9 @@ namespace CaveGame
         [Tooltip("Тень под верхним участком в месте пересечения. Цвет близок к фону: нижняя ветка выглядит прерванной, как на схеме узла.")]
         public Color shadowColor = new Color(0.035f, 0.04f, 0.05f, 1f);
         [Tooltip("Ширина тени относительно толщины верёвки")]
-        [Min(1f)] public float shadowScale = 2.1f;
+        [Min(1f)] public float shadowScale = 1.7f;
         [Tooltip("Длина тени вдоль верхнего участка, в толщинах верёвки")]
-        [Min(0.5f)] public float shadowLengthInWidths = 3f;
+        [Min(0.5f)] public float shadowLengthInWidths = 2.2f;
         [Tooltip("Половина длины верхнего участка, который рисуется поверх нижнего")]
         [Min(0.05f)] public float crossingHalfLength = 0.55f;
 

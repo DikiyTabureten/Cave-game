@@ -165,6 +165,83 @@ namespace CaveGame
         }
     }
 
+    public enum WrapAdvance
+    {
+        /// <summary>Витки ложатся в любую сторону вдоль линии.</summary>
+        Any,
+
+        /// <summary>Каждый следующий виток ближе к точке <see cref="WrapStep.advancePoint"/>.</summary>
+        TowardPoint,
+
+        /// <summary>Каждый следующий виток дальше от точки <see cref="WrapStep.advancePoint"/>.</summary>
+        AwayFromPoint
+    }
+
+    /// <summary>
+    /// Обмотка: конец обносят вокруг опоры или вокруг другой пряди нужное число оборотов в нужную сторону.
+    /// Вокруг опоры-круга обороты считаются по углу поворота; вокруг линии (опора-отрезок, прядь) —
+    /// по парам пересечений «над → под», и витки должны лежать рядом, а не друг на друге.
+    /// </summary>
+    [Serializable]
+    public class WrapStep : KnotStep
+    {
+        /// <summary>0.8 толщины верёвки по умолчанию (<see cref="KnotVisualSettings.ropeWidth"/> = 0.22).</summary>
+        public const float DefaultMinSpacing = 0.18f;
+
+        [Tooltip("Вокруг какой опоры обматываем. Пусто — вокруг пряди targetStrandId.")]
+        public string targetAnchorId;
+
+        [Tooltip("Вокруг какой пряди обматываем, если опора не задана")]
+        public string targetStrandId;
+
+        [Tooltip("Обматываем только коренную часть пряди (её исходное положение), без уложенного шагами")]
+        public bool standingPartOnly = true;
+
+        [Tooltip("Сколько полных оборотов нужно сделать")]
+        [Min(1)]
+        public int turns = 1;
+
+        [Tooltip("Вокруг круга — по часовой стрелке на экране. Вокруг линии — «над» идёт слева направо " +
+                 "относительно направления линии, «под» — обратно.")]
+        public bool clockwise = true;
+
+        [Tooltip("Насколько (в юнитах) каждый следующий виток вокруг линии должен отступить от предыдущего")]
+        [Min(0f)]
+        public float minSpacing = DefaultMinSpacing;
+
+        [Tooltip("В какую сторону вдоль линии ложатся витки")]
+        public WrapAdvance advance = WrapAdvance.Any;
+
+        [Tooltip("Точка для advance = TowardPoint / AwayFromPoint, в локальных координатах узла")]
+        public Vector2 advancePoint;
+
+        [Tooltip("Насколько далеко (в юнитах) от опоры или линии кончик может уйти, не считаясь ошибкой")]
+        [Min(0.1f)]
+        public float reach = 1.5f;
+
+        public override IEnumerable<string> AnchorReferences =>
+            string.IsNullOrEmpty(targetAnchorId) ? Array.Empty<string>() : new[] { targetAnchorId };
+
+        public override IStepChecker CreateChecker(StepCheckerContext context)
+        {
+            return new WrapChecker(this, context);
+        }
+
+        public override void Validate(KnotDefinition knot, int index, List<string> errors)
+        {
+            bool hasAnchor = !string.IsNullOrEmpty(targetAnchorId);
+            bool hasStrand = !string.IsNullOrEmpty(targetStrandId);
+            if (hasAnchor == hasStrand)
+            {
+                errors.Add($"Шаг {index + 1}: для обмотки нужно указать либо опору, либо прядь — ровно одно из двух.");
+            }
+            else if (hasStrand && knot.FindStrand(targetStrandId) == null)
+            {
+                errors.Add($"Шаг {index + 1}: прядь «{targetStrandId}», вокруг которой нужно обмотать, не найдена.");
+            }
+        }
+    }
+
     /// <summary>
     /// Общие для всех проверяльщиков настройки управления.
     /// </summary>
@@ -176,10 +253,14 @@ namespace CaveGame
         /// <summary>Окно поиска вдоль пути за одно движение: защищает от перескока.</summary>
         public readonly float MaxAdvance;
 
-        public StepCheckerContext(float toleranceScale, float maxAdvance)
+        /// <summary>Опоры узла: вокруг них обматывают. Пусто, если опор нет.</summary>
+        public readonly IReadOnlyList<AnchorDefinition> Anchors;
+
+        public StepCheckerContext(float toleranceScale, float maxAdvance, IReadOnlyList<AnchorDefinition> anchors = null)
         {
             ToleranceScale = toleranceScale;
             MaxAdvance = maxAdvance;
+            Anchors = anchors ?? Array.Empty<AnchorDefinition>();
         }
     }
 }

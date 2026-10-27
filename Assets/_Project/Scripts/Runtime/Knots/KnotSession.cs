@@ -24,7 +24,7 @@ namespace CaveGame
 
         /// <param name="toleranceScale">Множитель допуска и радиуса захвата: на тач-экране палец толще курсора.</param>
         public KnotSession(KnotDefinition knot, float toleranceScale = 1f)
-            : this(knot.strands, knot.steps, knot.grabRadius, knot.maxAdvance, toleranceScale)
+            : this(knot.strands, knot.steps, knot.grabRadius, knot.maxAdvance, toleranceScale, knot.anchors)
         {
         }
 
@@ -37,8 +37,9 @@ namespace CaveGame
         {
         }
 
+        /// <param name="anchors">Опоры узла: вокруг них обматывают.</param>
         public KnotSession(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps, float grabRadius, float maxAdvance,
-            float toleranceScale = 1f)
+            float toleranceScale = 1f, IReadOnlyList<AnchorDefinition> anchors = null)
         {
             if (steps == null || steps.Count == 0)
             {
@@ -47,7 +48,7 @@ namespace CaveGame
 
             _strands = strands;
             _steps = steps;
-            var context = new StepCheckerContext(toleranceScale, maxAdvance);
+            var context = new StepCheckerContext(toleranceScale, maxAdvance, anchors);
             _checkers = new IStepChecker[steps.Count];
             for (int i = 0; i < steps.Count; i++)
             {

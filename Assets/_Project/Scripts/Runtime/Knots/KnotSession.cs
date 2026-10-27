@@ -86,6 +86,9 @@ namespace CaveGame
         /// <summary>Как сейчас лежат пряди.</summary>
         public RopeState Rope => _state;
 
+        /// <summary>Проверяльщик шага с индексом <paramref name="index"/>.</summary>
+        public IStepChecker Checker(int index) => _checkers[index];
+
         /// <summary>Проверяльщик текущего шага.</summary>
         public IStepChecker CurrentChecker => _checkers[CurrentIndex];
 
@@ -100,6 +103,7 @@ namespace CaveGame
             get
             {
                 if (State == KnotSessionState.Completed) return 1f;
+                if (CurrentChecker is ITrailStepChecker trail) return trail.Progress;
                 var path = CurrentPathChecker;
                 return path == null ? 0f : path.Distance / path.Path.Length;
             }
@@ -116,6 +120,11 @@ namespace CaveGame
         {
             get
             {
+                if (State != KnotSessionState.Completed && CurrentChecker is ITrailStepChecker trail && trail.Trail.Count > 0)
+                {
+                    return trail.Trail[trail.Trail.Count - 1];
+                }
+
                 var path = State == KnotSessionState.Completed ? null : CurrentPathChecker;
                 return path != null ? path.Path.PointAt(path.Distance) : _state.EndOf(_steps[CurrentIndex].strandId);
             }
@@ -218,6 +227,10 @@ namespace CaveGame
             if (_checkers[finished] is IPathStepChecker path)
             {
                 _state.Append(_steps[finished].strandId, ToList(path.Path));
+            }
+            else if (_checkers[finished] is ITrailStepChecker trail && trail.Trail.Count > 0)
+            {
+                _state.Append(_steps[finished].strandId, trail.Trail);
             }
 
             if (finished == _checkers.Length - 1)

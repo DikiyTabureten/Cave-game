@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CaveGame
@@ -51,5 +52,17 @@ namespace CaveGame
 
         /// <summary>Допустимое отклонение указателя.</summary>
         float Tolerance { get; }
+    }
+
+    /// <summary>
+    /// Шаг без заранее известной линии: конец идёт за указателем, а то, где он прошёл, становится верёвкой.
+    /// </summary>
+    public interface ITrailStepChecker : IStepChecker
+    {
+        /// <summary>Где прошёл конец на этом шаге: от конца пряди на его начало до текущего положения.</summary>
+        IReadOnlyList<Vector2> Trail { get; }
+
+        /// <summary>Насколько шаг выполнен, от 0 до 1.</summary>
+        float Progress { get; }
     }
 }

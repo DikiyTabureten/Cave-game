@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CaveGame
+{
+    /// <summary>
+    /// Рисует обмотку (шаг <see cref="WrapStep"/>): след конца — там, где его провёл игрок. Вокруг линии в каждом
+    /// засчитанном пересечении поверх рисуется верхний участок: на «над» — кусок следа, на «под» — кусок линии
+    /// (у пряди; опора-отрезок и так лежит выше верёвки). Вокруг опоры-круга след проходит под ней.
+    /// </summary>
+    public sealed class WrapTrailView
+    {
+        // Слои обмотки выше перехлёстов главной пряди и пряди, идущей рядом.
+        private const int FirstCrossingIndex = 100;
+
+        private readonly KnotVisualSettings _settings;
+        private readonly Material _material;
+        private readonly Transform _root;
+        private readonly bool _lineIsStrand;
+        private readonly Color _trailColor;
+        private readonly Color _lineColor;
+        private readonly LineRenderer _outline;
+        private readonly LineRenderer _trail;
+        private readonly List<LineRenderer> _shadows = new List<LineRenderer>();
+        private readonly List<LineRenderer> _tops = new List<LineRenderer>();
+        private readonly List<Vector2> _points = new List<Vector2>();
+        private readonly List<Vector2> _buffer = new List<Vector2>();
+        private Vector3[] _positions = new Vector3[256];
+
+        /// <param name="stepIndex">Индекс шага обмотки: по нему цвет следа.</param>
+        public WrapTrailView(Transform parent, KnotDefinition knot, int stepIndex, Material material, KnotVisualSettings settings)
+        {
+            _settings = settings;
+            _material = material;
+            var step = (WrapStep)knot.steps[stepIndex];
+            _lineIsStrand = string.IsNullOrEmpty(step.targetAnchorId);
+            _trailColor = settings.SegmentColor(stepIndex);
+            _lineColor = settings.SegmentColor(KnotCrossing.StandingPart);
+
+            _root = new GameObject($"Wrap{stepIndex + 1}").transform;
+            _root.SetParent(parent, false);
+
+            float width = settings.ropeWidth;
+            _outline = LineFactory.Create(_root, "Outline", material, width * settings.outlineScale, settings.outlineColor,
+                KnotSorting.OutlineOrder);
+            _trail = LineFactory.Create(_root, "Trail", material, width, _trailColor, KnotSorting.RopeOrder);
+        }
+
+        public void Hide()
+        {
+            _outline.enabled = false;
+            _trail.enabled = false;
+            for (int i = 0; i < _tops.Count; i++)
+            {
+                _tops[i].enabled = false;
+                _shadows[i].enabled = false;
+            }
+        }
+
+        /// <param name="continueTo">Куда продолжить след после обмотки: начало следующего шага; null — никуда.</param>
+        public void Render(WrapChecker checker, Vector2? continueTo)
+        {
+            _points.Clear();
+            _points.AddRange(checker.Trail);
+            if (continueTo.HasValue && _points.Count > 0) _points.Add(continueTo.Value);
+            if (_points.Count < 2)
+            {
+                Hide();
+                return;
+            }
+
+            var trail = new Polyline(_points);
+            SetRange(_outline, trail, 0f, trail.Length);
+            SetRange(_trail, trail, 0f, trail.Length);
+
+            var crossings = checker.Crossings;
+            float half = _settings.crossingHalfLength;
+            float shadowHalf = Mathf.Min(half, _settings.ropeWidth * _settings.shadowLengthInWidths * 0.5f);
+            int used = 0;
+            for (int i = 0; i < crossings.Count; i++)
+            {
+                var crossing = crossings[i];
+                Polyline upper;
+                float center;
+                Color color;
+                if (crossing.IsOver)
+                {
+                    upper = trail;
+                    center = trail.ClosestDistance(crossing.Position, 0f, trail.Length, out _);
+                    color = _trailColor;
+                }
+                else if (_lineIsStrand)
+                {
+                    upper = checker.Line;
+                    center = crossing.Distance;
+                    color = _lineColor;
+                }
+                else
+                {
+                    continue;
+                }
+
+                EnsureCrossing(used);
+                _tops[used].startColor = _tops[used].endColor = color;
+                SetRange(_tops[used], upper, center - half, center + half);
+                SetRange(_shadows[used], upper, center - shadowHalf, center + shadowHalf);
+                used++;
+            }
+
+            for (int i = used; i < _tops.Count; i++)
+            {
+                _tops[i].enabled = false;
+                _shadows[i].enabled = false;
+            }
+        }
+
+        private void EnsureCrossing(int index)
+        {
+            while (_tops.Count <= index)
+            {
+                int order = KnotSorting.CrossingShadowOrder(FirstCrossingIndex + _tops.Count);
+                _shadows.Add(KnotRopeView.CreateShadow(_root, $"Crossing{_tops.Count + 1}_Shadow", _material, _settings, order));
+                _tops.Add(LineFactory.Create(_root, $"Crossing{_tops.Count + 1}_Top", _material, _settings.ropeWidth,
+                    _trailColor, KnotSorting.CrossingTopOrder(FirstCrossingIndex + _tops.Count)));
+            }
+        }
+
+        private void SetRange(LineRenderer line, Polyline source, float from, float to)
+        {
+            from = Mathf.Max(0f, from);
+            to = Mathf.Min(source.Length, to);
+            if (to - from <= 0.01f)
+            {
+                line.enabled = false;
+                return;
+            }
+
+            source.CopyRange(from, to, _buffer);
+            LineFactory.SetPoints(line, _buffer, ref _positions);
+            line.enabled = true;
+        }
+    }
+}

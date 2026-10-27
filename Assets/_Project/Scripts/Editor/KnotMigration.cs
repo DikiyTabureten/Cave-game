@@ -16,6 +16,7 @@ namespace CaveGame.EditorTools
             Check(TwoHalfHitchesRecipe.CreateOrUpdateAsset());
             Check(BowlineRecipe.CreateOrUpdateAsset());
             Check(CounterFigureEightRecipe.CreateOrUpdateAsset());
+            Check(FigureEightFollowThroughRecipe.CreateOrUpdateAsset());
             KnotCatalogBuilder.CreateOrUpdate();
         }
 

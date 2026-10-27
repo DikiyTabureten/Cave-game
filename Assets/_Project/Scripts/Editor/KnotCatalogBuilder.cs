@@ -5,7 +5,7 @@ using UnityEngine;
 namespace CaveGame.EditorTools
 {
     /// <summary>
-    /// Создаёт каталог узлов Data/KnotCatalog.asset. Порядок: Восьмёрка, Штык, Булинь, Встречная восьмёрка —
+    /// Создаёт каталог узлов Data/KnotCatalog.asset. Порядок: Восьмёрка, Штык, Булинь, Встречная восьмёрка, Восьмёрка одним концом —
     /// дальше узлы, добавленные в каталог вручную, в своём порядке.
     /// </summary>
     public static class KnotCatalogBuilder
@@ -20,7 +20,8 @@ namespace CaveGame.EditorTools
                 LoadOrCreate(FigureEightRecipe.AssetPath, FigureEightRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(TwoHalfHitchesRecipe.AssetPath, TwoHalfHitchesRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(BowlineRecipe.AssetPath, BowlineRecipe.CreateOrUpdateAsset),
-                LoadOrCreate(CounterFigureEightRecipe.AssetPath, CounterFigureEightRecipe.CreateOrUpdateAsset)
+                LoadOrCreate(CounterFigureEightRecipe.AssetPath, CounterFigureEightRecipe.CreateOrUpdateAsset),
+                LoadOrCreate(FigureEightFollowThroughRecipe.AssetPath, FigureEightFollowThroughRecipe.CreateOrUpdateAsset)
             };
 
             var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>(AssetPath);

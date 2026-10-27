@@ -38,6 +38,7 @@ namespace CaveGame
         private KnotRopeView _ropeView;
         // Пряди, повторяющие путь главной, и индексы их шагов.
         private readonly List<(int stepIndex, FollowStrandView view)> _followViews = new List<(int, FollowStrandView)>();
+        private readonly List<(int stepIndex, WrapTrailView view)> _wrapViews = new List<(int, WrapTrailView)>();
         private StrandEndsView _strandEnds;
         private KnotGuideView _guideView;
         private KnotHud _hud;
@@ -79,8 +80,14 @@ namespace CaveGame
             _ropeView = new KnotRopeView(transform, _knot, _layout, lineMaterial, visuals);
             for (int i = 0; i < _knot.steps.Count; i++)
             {
-                if (!(_knot.steps[i] is FollowStep)) continue;
-                _followViews.Add((i, new FollowStrandView(transform, _knot, i, _layout, _ropeView, lineMaterial, visuals)));
+                if (_knot.steps[i] is FollowStep)
+                {
+                    _followViews.Add((i, new FollowStrandView(transform, _knot, i, _layout, _ropeView, lineMaterial, visuals)));
+                }
+                else if (_knot.steps[i] is WrapStep)
+                {
+                    _wrapViews.Add((i, new WrapTrailView(transform, _knot, i, lineMaterial, visuals)));
+                }
             }
 
             // На телефоне хват крупнее: палец закрывает маленький кружок, а конец верёвки должно быть видно.
@@ -181,6 +188,25 @@ namespace CaveGame
                     : current == stepIndex ? _session.StepDistance
                     : 0f;
                 view.Render(laid);
+            }
+
+            foreach (var (stepIndex, view) in _wrapViews)
+            {
+                if (!completed && current < stepIndex)
+                {
+                    view.Hide();
+                    continue;
+                }
+
+                // Обмотка пройдена: след продолжается к началу следующего шага, чтобы верёвка не рвалась.
+                Vector2? continueTo = null;
+                bool finished = completed || current > stepIndex;
+                if (finished && stepIndex + 1 < _knot.steps.Count && _session.Checker(stepIndex + 1) is IPathStepChecker next
+                    && next.Path != null)
+                {
+                    continueTo = next.Path.Start;
+                }
+                view.Render((WrapChecker)_session.Checker(stepIndex), continueTo);
             }
 
             if (completed)

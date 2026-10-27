@@ -11,6 +11,8 @@ namespace CaveGame
     {
         private readonly Dictionary<string, List<Vector2>> _start = new Dictionary<string, List<Vector2>>();
         private readonly Dictionary<string, List<Vector2>> _worked = new Dictionary<string, List<Vector2>>();
+        // Сколько точек уложенного было после каждого пройденного шага пряди.
+        private readonly Dictionary<string, List<int>> _stepEnds = new Dictionary<string, List<int>>();
 
         public RopeState(IEnumerable<Strand> strands)
         {
@@ -18,6 +20,7 @@ namespace CaveGame
             {
                 _start[strand.id] = new List<Vector2>(strand.startPath);
                 _worked[strand.id] = new List<Vector2>();
+                _stepEnds[strand.id] = new List<int>();
             }
         }
 
@@ -29,6 +32,18 @@ namespace CaveGame
         /// Уложенное пройденными шагами, от конца исходного положения. Пусто, пока шагов пряди не было.
         /// </summary>
         public IReadOnlyList<Vector2> Worked(string strandId) => Get(_worked, strandId);
+
+        /// <summary>Сколько шагов пряди уже уложено.</summary>
+        public int WorkedStepCount(string strandId) => Get(_stepEnds, strandId).Count;
+
+        /// <summary>Уложенное первыми <paramref name="count"/> шагами пряди (меньше, если шагов пока меньше).</summary>
+        public IReadOnlyList<Vector2> WorkedSteps(string strandId, int count)
+        {
+            var ends = Get(_stepEnds, strandId);
+            var worked = Get(_worked, strandId);
+            if (count <= 0 || ends.Count == 0) return new List<Vector2>();
+            return worked.GetRange(0, ends[Mathf.Min(count, ends.Count) - 1]);
+        }
 
         /// <summary>Где сейчас ходовой конец пряди.</summary>
         public Vector2 EndOf(string strandId)
@@ -50,9 +65,10 @@ namespace CaveGame
             {
                 worked.Add(points[i]);
             }
+            Get(_stepEnds, strandId).Add(worked.Count);
         }
 
-        private static List<Vector2> Get(Dictionary<string, List<Vector2>> map, string strandId)
+        private static List<T> Get<T>(Dictionary<string, List<T>> map, string strandId)
         {
             if (strandId == null || !map.TryGetValue(strandId, out var list))
             {

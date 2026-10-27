@@ -85,8 +85,15 @@ namespace CaveGame
     [Serializable]
     public class FollowStep : KnotStep
     {
-        [Tooltip("Вдоль какой пряди идём")]
+        [Tooltip("Вдоль какой пряди идём. Своя же прядь — только с alongStandingPart или alongSteps.")]
         public string alongStrandId = "A";
+
+        [Tooltip("Идём вдоль коренной части пряди (её исходного положения), а не уложенного шагами")]
+        public bool alongStandingPart;
+
+        [Tooltip("Идём вдоль уложенного только первыми N шагами пряди; 0 — вдоль всего уложенного")]
+        [Min(0)]
+        public int alongSteps;
 
         [Tooltip("Насколько далеко (в юнитах) кончик может отойти от опорной пряди, не считаясь ошибкой")]
         [Min(0.05f)]
@@ -116,15 +123,24 @@ namespace CaveGame
             return new FollowChecker(this, context.ToleranceScale, context.MaxAdvance);
         }
 
+        /// <summary>Линия пряди, вдоль которой идём, до обрезки и разворота.</summary>
+        public IReadOnlyList<Vector2> AlongPath(RopeState state)
+        {
+            if (alongStandingPart) return state.StartPath(alongStrandId);
+
+            var worked = alongSteps > 0 ? state.WorkedSteps(alongStrandId, alongSteps) : state.Worked(alongStrandId);
+            return worked.Count < 2 ? state.StartPath(alongStrandId) : worked;
+        }
+
         public override void Validate(KnotDefinition knot, int index, List<string> errors)
         {
             if (knot.FindStrand(alongStrandId) == null)
             {
                 errors.Add($"Шаг {index + 1}: прядь «{alongStrandId}», вдоль которой нужно идти, не найдена.");
             }
-            else if (alongStrandId == strandId)
+            else if (alongStrandId == strandId && !alongStandingPart && alongSteps == 0)
             {
-                errors.Add($"Шаг {index + 1}: прядь не может идти вдоль самой себя.");
+                errors.Add($"Шаг {index + 1}: вдоль самой себя прядь идёт только по коренной части или по первым шагам.");
             }
         }
     }

@@ -4,8 +4,8 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Рисует прядь, которая повторяет путь главной (шаг <see cref="FollowStep"/>): её коренную часть
-    /// и уложенный участок рядом с главной прядью. В перехлёстах главной пряди ведомая лежит так же, как она:
+    /// Рисует повтор пути (шаг <see cref="FollowStep"/>): коренную часть ведомой пряди (если это не сама главная)
+    /// и уложенный участок рядом с опорной линией. В перехлёстах главной пряди ведомая лежит так же, как она:
     /// там, где главная сверху, сверху и ведомая — поверх рисуется её участок, между слоями главной.
     /// </summary>
     public sealed class FollowStrandView
@@ -31,16 +31,19 @@ namespace CaveGame
             var step = (FollowStep)knot.steps[stepIndex];
             var strand = knot.FindStrand(step.strandId);
 
-            // Главная прядь к началу повтора уложена целиком: её путь — шаги по точкам подряд.
+            // Опорная линия известна заранее: это коренная часть или шаги главной пряди по точкам —
+            // обмотку (след игрока) повтор пути не берёт.
             var state = new RopeState(knot.strands);
             foreach (var trace in knot.TraceSteps) state.Append(trace.strandId, trace.points);
-            var reference = FollowGeometry.Reference(state.Worked(step.alongStrandId), step.reverse, step.trimStart, step.trimEnd);
+            var reference = FollowGeometry.Reference(step.AlongPath(state), step.reverse, step.trimStart, step.trimEnd);
             var lane = FollowGeometry.Offset(reference, step.laneOffset * FollowGeometry.SideSign(step.side));
 
-            var points = new List<Vector2>(strand.startPath);
+            // Коренную часть главной пряди уже рисует KnotRopeView.
+            bool ownStanding = strand != knot.PrimaryStrand;
+            var points = ownStanding ? new List<Vector2>(strand.startPath) : new List<Vector2> { lane[0] };
             for (int i = 1; i < lane.Count; i++) points.Add(lane[i]);
             _rope = new Polyline(points);
-            _standingLength = new Polyline(strand.startPath).Length;
+            _standingLength = ownStanding ? new Polyline(strand.startPath).Length : 0f;
 
             var root = new GameObject($"Strand{strand.id}").transform;
             root.SetParent(parent, false);
@@ -54,7 +57,9 @@ namespace CaveGame
             _follow = LineFactory.Create(root, "Follow", material, width, stepColor, KnotSorting.RopeOrder);
 
             float workedLength = layout.Rope.Length - layout.StandingPart.Length;
-            for (int i = 0; i < mainView.CrossingCount; i++)
+            // Вдоль коренной части перехлёстов главной пряди нет.
+            int crossingCount = step.alongStandingPart ? 0 : mainView.CrossingCount;
+            for (int i = 0; i < crossingCount; i++)
             {
                 // Где верхний участок перехлёста главной пряди лежит на опорной линии ведомой.
                 float worked = mainView.CrossingUpperDistance(i) - layout.StandingPart.Length;

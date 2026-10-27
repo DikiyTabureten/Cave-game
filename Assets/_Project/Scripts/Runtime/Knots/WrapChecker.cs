@@ -25,11 +25,12 @@ namespace CaveGame
     /// Проверка обмотки. Два режима:
     /// вокруг опоры-круга — знаковый угол поворота кончика вокруг её центра (<see cref="TurnAccumulator"/>),
     /// оборот на каждые 360° в нужную сторону, 90° в обратную — провал;
-    /// вокруг линии (опора-отрезок или прядь) — в виде сверху виток это пересечение линии сначала НАД, потом ПОД.
-    /// Слой пересечения задаёт его направление: при clockwise «над» идёт слева направо относительно направления линии.
+    /// вокруг линии (опора-отрезок или прядь) — в виде сверху виток это пара пересечений линии с чередованием слоёв:
+    /// «над → под» или «под → над». Слой пересечения задаёт его направление: при clockwise «над» идёт слева направо
+    /// относительно направления линии. Два пересечения подряд в одном слое — не виток.
     /// Каждый следующий виток должен отступить от предыдущего не меньше чем на minSpacing и в сторону advance.
     /// </summary>
-    public sealed class WrapChecker : IStepChecker
+    public sealed class WrapChecker : ITrailStepChecker
     {
         // Насколько можно повернуть не в ту сторону вокруг круга, прежде чем шаг провалится.
         private const float WrongWayLimit = 90f;
@@ -37,22 +38,29 @@ namespace CaveGame
         private const float TurnSlack = 15f;
         // Полуширина участка линии, по которому оценивается её направление в точке пересечения.
         private const float TangentProbe = 0.05f;
+        // Ближе этого точки следа не добавляются: след не разрастается, пока указатель стоит на месте.
+        private const float TrailSpacing = 0.03f;
+        // Пересечения одного слоя ближе этого вдоль линии — одно и то же пересечение.
+        private const float SameCrossingDistance = 0.05f;
 
         private readonly WrapStep _step;
         private readonly IReadOnlyList<AnchorDefinition> _anchors;
         private readonly float _reach;
         private readonly List<WrapCrossing> _crossings = new List<WrapCrossing>();
+        private readonly List<Vector2> _trail = new List<Vector2>();
 
         private TurnAccumulator _turn;
 
-        // Режим линии: прошлая позиция указателя, ожидающее пары «над» и где лёг прошлый виток.
+        // Режим линии: прошлая позиция указателя, первое пересечение витка, ждущее пары, и где лёг прошлый виток.
         private Vector2 _last;
         private bool _hasLast;
-        private bool _hasPendingOver;
-        private WrapCrossing _pendingOver;
+        private bool _hasPending;
+        private WrapCrossing _pending;
         private bool _hasLastTurn;
         private float _lastTurnDistance;
         private bool _rejected;
+        private bool _hasPrevious;
+        private WrapCrossing _previous;
 
         public WrapChecker(WrapStep step, StepCheckerContext context)
         {
@@ -67,8 +75,12 @@ namespace CaveGame
         /// <summary>Линия, вокруг которой обматывают; null — обматывают опору-круг.</summary>
         public Polyline Line { get; private set; }
 
-        /// <summary>Засчитанные пересечения линии по порядку: «над», «под», «над»… Для отрисовки слоёв.</summary>
+        /// <summary>Засчитанные пересечения линии по порядку, парами витков. Для отрисовки слоёв.</summary>
         public IReadOnlyList<WrapCrossing> Crossings => _crossings;
+
+        public IReadOnlyList<Vector2> Trail => _trail;
+
+        public float Progress => Mathf.Clamp01((float)CompletedTurns / _step.turns);
 
         /// <summary>Накопленный угол вокруг круга в нужную сторону, в градусах.</summary>
         public float Turn => _turn?.TurnToward(_step.clockwise) ?? 0f;
@@ -80,8 +92,12 @@ namespace CaveGame
             CompletedTurns = 0;
             IsDeviating = false;
             _crossings.Clear();
+            _trail.Clear();
+            // Без состояния (в тестах проверки) след начинается с первой точки указателя.
+            if (state != null) _trail.Add(state.EndOf(_step.strandId));
             _hasLast = false;
-            _hasPendingOver = false;
+            _hasPending = false;
+            _hasPrevious = false;
             _hasLastTurn = false;
             _rejected = false;
             _turn = null;
@@ -120,6 +136,7 @@ namespace CaveGame
 
             IsDeviating = !_turn.Add(sample.Position);
             if (IsDeviating) return StepStatus.InProgress;
+            AddToTrail(sample.Position);
 
             float wanted = _turn.TurnToward(_step.clockwise);
             if (wanted <= -WrongWayLimit) return StepStatus.Failed;
@@ -158,6 +175,7 @@ namespace CaveGame
 
             _last = position;
             _hasLast = true;
+            AddToTrail(position);
             IsDeviating = _rejected;
             return CompletedTurns >= _step.turns ? StepStatus.Completed : StepStatus.InProgress;
         }
@@ -174,34 +192,46 @@ namespace CaveGame
 
         private void OnCrossing(WrapCrossing crossing)
         {
-            if (crossing.IsOver)
+            // Указатель встал точно на линию: одно пересечение нашлось в двух соседних отрезках движения.
+            if (_hasPrevious && _previous.IsOver == crossing.IsOver &&
+                Mathf.Abs(crossing.Distance - _previous.Distance) < SameCrossingDistance)
             {
-                // «Над» сразу после «над» (обошли конец линии): прошлое «над» не стало витком.
-                bool overAfterOver = _hasPendingOver;
+                return;
+            }
+            _previous = crossing;
+            _hasPrevious = true;
 
-                if (_hasLastTurn && !IsSpacedFromLastTurn(crossing.Distance))
-                {
-                    // Виток лёг на прошлый или пошёл не в ту сторону: не засчитываем.
-                    _rejected = true;
-                    _hasPendingOver = false;
-                    return;
-                }
-
-                _pendingOver = crossing;
-                _hasPendingOver = true;
-                _rejected = overAfterOver;
+            if (_hasPending && _pending.IsOver != crossing.IsOver)
+            {
+                // Второе пересечение витка, в другом слое: виток готов.
+                _hasPending = false;
+                _crossings.Add(_pending);
+                _crossings.Add(crossing);
+                _hasLastTurn = true;
+                _lastTurnDistance = _pending.Distance;
+                CompletedTurns++;
                 return;
             }
 
-            // «Под» без «над» перед ним — кончик заходит с другой стороны, это ещё не виток.
-            if (!_hasPendingOver) return;
+            // Тот же слой сразу после первого пересечения (обошли конец линии): прошлое пересечение не стало витком.
+            bool sameLayerAgain = _hasPending;
 
-            _hasPendingOver = false;
-            _crossings.Add(_pendingOver);
-            _crossings.Add(crossing);
-            _hasLastTurn = true;
-            _lastTurnDistance = _pendingOver.Distance;
-            CompletedTurns++;
+            if (_hasLastTurn && !IsSpacedFromLastTurn(crossing.Distance))
+            {
+                // Виток лёг на прошлый или пошёл не в ту сторону: не засчитываем.
+                _rejected = true;
+                _hasPending = false;
+                return;
+            }
+
+            _pending = crossing;
+            _hasPending = true;
+            _rejected = sameLayerAgain;
+        }
+
+        private void AddToTrail(Vector2 position)
+        {
+            if (_trail.Count == 0 || Vector2.Distance(_trail[_trail.Count - 1], position) >= TrailSpacing) _trail.Add(position);
         }
 
         private bool IsSpacedFromLastTurn(float distance)

@@ -43,10 +43,7 @@ namespace CaveGame
 
         public void Begin(RopeState state)
         {
-            var along = state.Worked(_step.alongStrandId);
-            if (along.Count < 2) along = state.StartPath(_step.alongStrandId);
-
-            Reference = FollowGeometry.Reference(along, _step.reverse, _step.trimStart, _step.trimEnd);
+            Reference = FollowGeometry.Reference(_step.AlongPath(state), _step.reverse, _step.trimStart, _step.trimEnd);
             Path = FollowGeometry.Offset(Reference, _step.laneOffset * FollowGeometry.SideSign(_step.side));
             Progress = 0f;
             IsDeviating = false;

@@ -6,7 +6,8 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Простой штык на обмотке: обнос перекладины (WrapStep вокруг опоры), три полуштыка вокруг коренной части
-    /// (WrapStep вокруг линии) и хвост вдоль коренной (FollowStep). Вид сверху: коренная часть приходит слева,
+    /// (WrapStep вокруг линии) и хвост вдоль коренной (FollowStep). У обмоток есть пунктир-подсказка — прежний путь
+    /// обноса и полуштыков, — но засчитываются витки. Вид сверху: коренная часть приходит слева,
     /// перекладина стоит вертикально (x = 0). Длина хвоста — в ассете <see cref="TwoHalfHitchesSettings"/>,
     /// шаг между полуштыками (minSpacing) — в инспекторе ассета узла.
     /// </summary>
@@ -26,6 +27,26 @@ namespace CaveGame.EditorTools
         {
             new Vector2(-8.5f, 0f), new Vector2(-5f, 0f), new Vector2(-1.2f, 0f)
         };
+
+        // Пунктир обноса: вправо ПОД перекладиной, разворот за ней и обратно НАД ней. Кончается сразу за перекладиной,
+        // там, где обнос засчитывается, — оттуда начинается пунктир полуштыков.
+        private static readonly Vector2[] TurnGuideControls =
+        {
+            new Vector2(-0.4f, 0f), new Vector2(0.6f, 0.05f), new Vector2(1.1f, -0.4f),
+            new Vector2(0.6f, -0.8f), new Vector2(-0.3f, -0.8f)
+        };
+
+        // Пунктир полуштыка относительно x его левого пересечения с коренной: заход снизу справа, вверх НАД коренной,
+        // вокруг и вниз ПОД ней, НАД своей веткой — в петлю, выход вниз. У всех полуштыков форма одна.
+        private static readonly Vector2[] HalfHitchTemplate =
+        {
+            new Vector2(0.3f, -0.75f), new Vector2(0f, 0f), new Vector2(0.2f, 0.75f), new Vector2(0.7f, 0.6f),
+            new Vector2(0.75f, -0.2f), new Vector2(0.55f, -0.8f), new Vector2(0.2f, -1.25f)
+        };
+
+        // Левое пересечение первого полуштыка с коренной и шаг между соседними полуштыками на пунктире.
+        private const float FirstHitchX = -2.1f;
+        private const float HitchStep = 1.4f;
 
         // Полуштыки ложатся вокруг коренной части дальше от перекладины, чем x ≈ −4.3 (для трёх витков с шагом 1.4).
         // Хвост начинается левее и идёт вдоль коренной прочь от перекладины, рядом с ней.
@@ -59,6 +80,8 @@ namespace CaveGame.EditorTools
             var bar = CreateBar();
             var standing = CatmullRom.Sample(StandingControls, Spacing, out _);
             float standingLength = new Polyline(standing).Length;
+            var turnGuide = Guide(standing[standing.Count - 1], TurnGuideControls);
+            var hitchesGuide = Guide(turnGuide[turnGuide.Count - 1], HalfHitchControls());
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "TwoHalfHitches";
@@ -74,7 +97,7 @@ namespace CaveGame.EditorTools
                 new WrapStep
                 {
                     strandId = KnotAssetUtility.PrimaryStrandId, hint = TurnHint,
-                    targetAnchorId = BarAnchorId, turns = 1, clockwise = false
+                    targetAnchorId = BarAnchorId, turns = 1, clockwise = false, guidePoints = turnGuide
                 },
                 // Коренная часть смотрит вправо: «слева» от неё — сверху. Полуштык поднимается снизу НАД ней,
                 // это переход справа налево — «над» при clockwise = false.
@@ -83,7 +106,8 @@ namespace CaveGame.EditorTools
                     strandId = KnotAssetUtility.PrimaryStrandId, hint = HitchesHint,
                     targetStrandId = KnotAssetUtility.PrimaryStrandId, standingPartOnly = true,
                     turns = HalfHitchCount, clockwise = false, minSpacing = WrapStep.DefaultMinSpacing,
-                    advance = WrapAdvance.AwayFromPoint, advancePoint = bar.shape.Center, reach = HitchReach
+                    advance = WrapAdvance.AwayFromPoint, advancePoint = bar.shape.Center, reach = HitchReach,
+                    guidePoints = hitchesGuide
                 },
                 new FollowStep
                 {
@@ -94,6 +118,26 @@ namespace CaveGame.EditorTools
                 }
             };
             return knot;
+        }
+
+        /// <summary>Контрольные точки пунктира всех полуштыков подряд, каждый следующий дальше от перекладины.</summary>
+        private static List<Vector2> HalfHitchControls()
+        {
+            var controls = new List<Vector2>();
+            for (int i = 0; i < HalfHitchCount; i++)
+            {
+                float x = FirstHitchX - HitchStep * i;
+                foreach (var point in HalfHitchTemplate) controls.Add(point + new Vector2(x, 0f));
+            }
+            return controls;
+        }
+
+        /// <summary>Пунктир: сплайн от <paramref name="start"/> через контрольные точки.</summary>
+        private static List<Vector2> Guide(Vector2 start, IReadOnlyList<Vector2> controls)
+        {
+            var all = new List<Vector2> { start };
+            all.AddRange(controls);
+            return CatmullRom.Sample(all, Spacing, out _);
         }
 
         [MenuItem("Tools/Cave Game/Create Two Half Hitches")]

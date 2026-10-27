@@ -224,13 +224,14 @@ namespace CaveGame
         private void CompleteStep()
         {
             int finished = CurrentStepIndex;
-            if (_checkers[finished] is IPathStepChecker path)
+            // У обмотки с пунктиром есть и путь, и след: укладывается след — там, где на самом деле прошёл конец.
+            if (_checkers[finished] is ITrailStepChecker trail)
+            {
+                if (trail.Trail.Count > 0) _state.Append(_steps[finished].strandId, trail.Trail);
+            }
+            else if (_checkers[finished] is IPathStepChecker path)
             {
                 _state.Append(_steps[finished].strandId, ToList(path.Path));
-            }
-            else if (_checkers[finished] is ITrailStepChecker trail && trail.Trail.Count > 0)
-            {
-                _state.Append(_steps[finished].strandId, trail.Trail);
             }
 
             if (finished == _checkers.Length - 1)

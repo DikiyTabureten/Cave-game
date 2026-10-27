@@ -222,6 +222,54 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void WithoutGuide_HasNoPath()
+        {
+            Assert.IsNull(Begin(AroundPost(1)).Path);
+        }
+
+        [Test]
+        public void Guide_IsThePath_AndProgressMovesAlongIt()
+        {
+            var guide = LoopCheckerTests.Arc(PostCenter, WrapRadius, true, 360f, 72);
+            var step = AroundPost(1);
+            step.guidePoints = guide;
+            var checker = Begin(step);
+
+            Assert.IsNotNull(checker.Path);
+            PolylineTests.AssertVector(guide[0], checker.Path.Start);
+
+            Feed(checker, guide.GetRange(0, 37));
+            Assert.AreEqual(checker.Path.Length * 0.5f, checker.Distance, 0.1f, "полкруга пройдено — полпунктира");
+        }
+
+        [Test]
+        public void FarFromGuide_IsDeviation_AndTurnIsNotCounted()
+        {
+            // Пунктир ведёт по радиусу 1.2, а кончик идёт по 1.9 — в кольце вокруг опоры, но дальше допуска от пунктира.
+            var step = AroundPost(1);
+            step.guidePoints = LoopCheckerTests.Arc(PostCenter, WrapRadius, true, 360f, 72);
+            step.guideTolerance = 0.4f;
+            var checker = Begin(step);
+
+            var result = Feed(checker, LoopCheckerTests.Arc(PostCenter, 1.9f, true, 360f, 72));
+
+            Assert.AreEqual(StepStatus.InProgress, result.Status);
+            Assert.IsTrue(result.SawDeviation);
+            Assert.AreEqual(0, checker.CompletedTurns);
+        }
+
+        [Test]
+        public void AlongGuide_TurnIsCountedAsWithout()
+        {
+            var step = AroundPost(1);
+            step.guidePoints = LoopCheckerTests.Arc(PostCenter, WrapRadius, true, 360f, 72);
+            var result = Feed(Begin(step), LoopCheckerTests.Arc(PostCenter, WrapRadius, true, 360f, 120, noise: 0.1f, seed: 3));
+
+            Assert.AreEqual(StepStatus.Completed, result.Status);
+            Assert.IsFalse(result.SawDeviation);
+        }
+
+        [Test]
         public void WrapStep_AroundMissingAnchor_FailsValidation()
         {
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();

@@ -67,6 +67,28 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void WrapStepWithGuide_ShowsGuide_ButLaysTheTrail()
+        {
+            var session = WrapThenFollowSession(out var wrap);
+            var arc = LoopCheckerTests.Arc(PostCenter, 1f, true, 360f, 72, startDegrees: 180f);
+            wrap.guidePoints = arc;
+            session = new KnotSession(session.Strands, new List<KnotStep> { wrap }, 0.6f, 0.8f, 1f,
+                new[] { AnchorDefinition.Circle("post", AnchorKind.Post, PostCenter, PostRadius) });
+
+            Assert.IsNotNull(session.CurrentPath, "пунктир есть");
+            PolylineTests.AssertVector(arc[0], session.CurrentPath.Start);
+
+            // Ведём рядом с пунктиром, но не по нему: уложиться должен след, а не пунктир.
+            Assert.IsTrue(session.PointerDown(new Vector2(2f, 0f)));
+            var drawn = LoopCheckerTests.Arc(PostCenter, 1.2f, true, 360f, 72, startDegrees: 180f);
+            foreach (var point in drawn) session.PointerMove(point);
+
+            Assert.AreEqual(KnotSessionState.Completed, session.State);
+            var worked = session.Rope.Worked("A");
+            Assert.AreEqual(1.2f, Vector2.Distance(worked[worked.Count / 2], PostCenter), 0.05f);
+        }
+
+        [Test]
         public void WrapStep_ProgressGrowsWithTurns()
         {
             var session = WrapThenFollowSession(out var wrap);

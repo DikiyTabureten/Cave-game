@@ -201,8 +201,9 @@ namespace CaveGame
                 // Обмотка пройдена: след продолжается к началу следующего шага, чтобы верёвка не рвалась.
                 Vector2? continueTo = null;
                 bool finished = completed || current > stepIndex;
-                if (finished && stepIndex + 1 < _knot.steps.Count && _session.Checker(stepIndex + 1) is IPathStepChecker next
-                    && next.Path != null)
+                // Следующая обмотка сама начинается с конца этого следа — продолжать его не нужно.
+                var nextChecker = stepIndex + 1 < _knot.steps.Count ? _session.Checker(stepIndex + 1) : null;
+                if (finished && !(nextChecker is ITrailStepChecker) && nextChecker is IPathStepChecker next && next.Path != null)
                 {
                     continueTo = next.Path.Start;
                 }

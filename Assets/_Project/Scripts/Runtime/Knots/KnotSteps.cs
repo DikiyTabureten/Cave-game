@@ -235,6 +235,14 @@ namespace CaveGame
         [Min(0.1f)]
         public float reach = 1.5f;
 
+        [Tooltip("Пунктир-подсказка: как примерно провести конец, в локальных координатах узла. " +
+                 "Пусто — без пунктира. Засчитываются по-прежнему витки, а не пройденный пунктир.")]
+        public List<Vector2> guidePoints = new List<Vector2>();
+
+        [Tooltip("Насколько далеко (в юнитах) кончик может отойти от пунктира, не считаясь ошибкой")]
+        [Min(0.05f)]
+        public float guideTolerance = 0.6f;
+
         public override IEnumerable<string> AnchorReferences =>
             string.IsNullOrEmpty(targetAnchorId) ? Array.Empty<string>() : new[] { targetAnchorId };
 
@@ -254,6 +262,11 @@ namespace CaveGame
             else if (hasStrand && knot.FindStrand(targetStrandId) == null)
             {
                 errors.Add($"Шаг {index + 1}: прядь «{targetStrandId}», вокруг которой нужно обмотать, не найдена.");
+            }
+
+            if (guidePoints != null && guidePoints.Count == 1)
+            {
+                errors.Add($"Шаг {index + 1}: у пунктира обмотки одна точка, нужно хотя бы две.");
             }
         }
     }

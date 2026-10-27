@@ -17,6 +17,8 @@ namespace CaveGame.EditorTools
         // Карабин за концом хвоста восьмёрки, по его направлению.
         private const float CarabinerDistance = 1f;
         private const float CarabinerRadius = 0.45f;
+        // Пунктир обноса: полный круг по часовой от конца хвоста, столько отрезков.
+        private const int GuideSegments = 72;
 
         // Как у встречной восьмёрки: прядь ложится рядом с первой, на толщину верёвки.
         private const float LaneOffset = 0.26f;
@@ -44,16 +46,17 @@ namespace CaveGame.EditorTools
             var tail = built.Steps[built.Steps.Count - 1];
             Vector2 tailEnd = tail[tail.Count - 1];
             Vector2 tailDirection = (tailEnd - tail[Mathf.Max(0, tail.Count - 6)]).normalized;
+            Vector2 center = tailEnd + tailDirection * CarabinerDistance;
             knot.anchors = new List<AnchorDefinition>
             {
-                AnchorDefinition.Circle(CarabinerAnchorId, AnchorKind.Carabiner,
-                    tailEnd + tailDirection * CarabinerDistance, CarabinerRadius)
+                AnchorDefinition.Circle(CarabinerAnchorId, AnchorKind.Carabiner, center, CarabinerRadius)
             };
 
             knot.steps.Add(new WrapStep
             {
                 strandId = KnotAssetUtility.PrimaryStrandId, hint = WrapHint,
-                targetAnchorId = CarabinerAnchorId, turns = 1, clockwise = true
+                targetAnchorId = CarabinerAnchorId, turns = 1, clockwise = true,
+                guidePoints = ClockwiseCircle(center, tailEnd)
             });
             // По часовой конец возвращается к хвосту снизу: при движении назад (влево) это левая сторона.
             knot.steps.Add(new FollowStep
@@ -63,6 +66,22 @@ namespace CaveGame.EditorTools
                 corridor = Corridor, side = FollowSide.Any, laneOffset = LaneOffset
             });
             return knot;
+        }
+
+        /// <summary>Полный круг по часовой (на экране) вокруг <paramref name="center"/>, от <paramref name="start"/> до него же.</summary>
+        private static List<Vector2> ClockwiseCircle(Vector2 center, Vector2 start)
+        {
+            Vector2 offset = start - center;
+            float radius = offset.magnitude;
+            float startAngle = Mathf.Atan2(offset.y, offset.x);
+            var points = new List<Vector2>(GuideSegments + 1);
+            for (int i = 0; i <= GuideSegments; i++)
+            {
+                // Ось Y смотрит вверх: по часовой на экране — угол убывает.
+                float angle = startAngle - Mathf.PI * 2f * i / GuideSegments;
+                points.Add(center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius);
+            }
+            return points;
         }
 
         [MenuItem("Tools/Cave Game/Create Figure Eight Follow Through")]

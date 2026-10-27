@@ -29,8 +29,10 @@ namespace CaveGame
     /// «над → под» или «под → над». Слой пересечения задаёт его направление: при clockwise «над» идёт слева направо
     /// относительно направления линии. Два пересечения подряд в одном слое — не виток.
     /// Каждый следующий виток должен отступить от предыдущего не меньше чем на minSpacing и в сторону advance.
+    /// Если у шага есть пунктир-подсказка, это и его путь (<see cref="IPathStepChecker.Path"/>): кончик дальше допуска
+    /// от пунктира — отклонение, и такие точки не учитываются, как у хода по точкам.
     /// </summary>
-    public sealed class WrapChecker : ITrailStepChecker
+    public sealed class WrapChecker : ITrailStepChecker, IPathStepChecker
     {
         // Насколько можно повернуть не в ту сторону вокруг круга, прежде чем шаг провалится.
         private const float WrongWayLimit = 90f;
@@ -46,6 +48,7 @@ namespace CaveGame
         private readonly WrapStep _step;
         private readonly IReadOnlyList<AnchorDefinition> _anchors;
         private readonly float _reach;
+        private readonly float _maxAdvance;
         private readonly List<WrapCrossing> _crossings = new List<WrapCrossing>();
         private readonly List<Vector2> _trail = new List<Vector2>();
 
@@ -67,7 +70,19 @@ namespace CaveGame
             _step = step;
             _anchors = context.Anchors;
             _reach = step.reach * context.ToleranceScale;
+            _maxAdvance = context.MaxAdvance;
+            Tolerance = step.guideTolerance * context.ToleranceScale;
+            if (step.guidePoints != null && step.guidePoints.Count >= 2) Path = new Polyline(step.guidePoints);
         }
+
+        /// <summary>Пунктир-подсказка; null — у шага его нет.</summary>
+        public Polyline Path { get; }
+
+        /// <summary>Сколько пунктира пройдено.</summary>
+        public float Distance { get; private set; }
+
+        /// <summary>Допустимое отклонение от пунктира.</summary>
+        public float Tolerance { get; }
 
         /// <summary>Сколько оборотов уже сделано.</summary>
         public int CompletedTurns { get; private set; }
@@ -90,6 +105,7 @@ namespace CaveGame
         public void Begin(RopeState state)
         {
             CompletedTurns = 0;
+            Distance = 0f;
             IsDeviating = false;
             _crossings.Clear();
             _trail.Clear();
@@ -122,7 +138,28 @@ namespace CaveGame
 
         public StepStatus OnPointer(KnotPointerSample sample)
         {
+            if (sample.Phase == PointerPhase.Moved && !FollowsGuide(sample.Position))
+            {
+                // Ушли с пунктира: точка не учитывается, и дуга или пересечение через неё не продолжаются.
+                _turn?.Break();
+                _hasLast = false;
+                IsDeviating = true;
+                return StepStatus.InProgress;
+            }
+
             return _turn != null ? OnPointerAroundCircle(sample) : OnPointerAroundLine(sample);
+        }
+
+        /// <summary>Кончик в допуске от пунктира; заодно продвигает пройденное. Без пунктира — всегда да.</summary>
+        private bool FollowsGuide(Vector2 position)
+        {
+            if (Path == null) return true;
+
+            // Ищем только рядом с пройденным: так нельзя перескочить на соседний виток пунктира.
+            float closest = Path.ClosestDistance(position, Distance - _maxAdvance, Distance + _maxAdvance, out float gap);
+            if (gap > Tolerance) return false;
+            if (closest > Distance) Distance = closest;
+            return true;
         }
 
         private StepStatus OnPointerAroundCircle(KnotPointerSample sample)

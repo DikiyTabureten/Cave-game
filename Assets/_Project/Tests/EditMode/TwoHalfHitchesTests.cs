@@ -111,31 +111,36 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void WrapSteps_HaveGuides_ThatContinueEachOther()
+        {
+            var turn = (WrapStep)_knot.steps[TurnStep];
+            var hitches = (WrapStep)_knot.steps[HitchesStep];
+            Assert.Greater(turn.guidePoints.Count, 10);
+            Assert.Greater(hitches.guidePoints.Count, 30);
+            PolylineTests.AssertVector(_knot.StandingPart[_knot.StandingPart.Count - 1], turn.guidePoints[0]);
+            PolylineTests.AssertVector(turn.guidePoints[turn.guidePoints.Count - 1], hitches.guidePoints[0]);
+            CollectionAssert.IsEmpty(_knot.Validate());
+        }
+
+        [Test]
+        public void TurnGuide_GoesUnderBarThenOver()
+        {
+            // Пунктир сам по себе засчитывается как обнос: проверка шага и подсказка согласованы.
+            var session = new KnotSession(_knot);
+            Assert.IsTrue(session.PointerDown(session.EndPosition));
+            FollowGuide(session, "обнос");
+            Assert.AreEqual(HitchesStep, session.CurrentStepIndex);
+        }
+
+        [Test]
         public void TwoHalfHitches_CanBeTiedFromStartToFinish()
         {
             var session = new KnotSession(_knot);
-            Vector2 end = _knot.StandingPart[_knot.StandingPart.Count - 1];
-            Assert.IsTrue(session.PointerDown(end));
+            Assert.IsTrue(session.PointerDown(session.EndPosition));
 
-            // Обнос перекладины: вправо ПОД ней, вниз за ней и обратно влево НАД ней.
-            var points = new List<Vector2> { end };
-            Line(points, new Vector2(0.6f, 0f));
-            Line(points, new Vector2(0.6f, -0.8f));
-            Line(points, new Vector2(-0.8f, -0.8f));
-            Move(session, points, "обнос");
+            FollowGuide(session, "обнос");
             Assert.AreEqual(HitchesStep, session.CurrentStepIndex, "обнос засчитан");
-
-            // Три полуштыка: снизу вверх НАД коренной, вправо, сверху вниз ПОД ней и под себя; каждый дальше от перекладины.
-            points = new List<Vector2> { session.EndPosition };
-            foreach (float x in HitchX)
-            {
-                Line(points, new Vector2(x, -HitchHeight));
-                Line(points, new Vector2(x, HitchHeight));
-                Line(points, new Vector2(x + HitchWidth, HitchHeight));
-                Line(points, new Vector2(x + HitchWidth, -HitchHeight));
-                Line(points, new Vector2(x + HitchWidth * 0.5f, -1.1f));
-            }
-            Move(session, points, "полуштыки");
+            FollowGuide(session, "полуштыки");
             Assert.AreEqual(TailStep, session.CurrentStepIndex, "три полуштыка засчитаны");
 
             var follow = (FollowChecker)session.CurrentChecker;
@@ -149,15 +154,33 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void HalfHitchesFreehand_NearGuide_AreCounted()
+        {
+            // Полуштыки не обязаны точно повторять пунктир: «прямоугольные» витки рядом с ним тоже засчитываются.
+            var session = new KnotSession(_knot);
+            Assert.IsTrue(session.PointerDown(session.EndPosition));
+            FollowGuide(session, "обнос");
+
+            var points = new List<Vector2> { session.EndPosition };
+            foreach (float x in HitchX)
+            {
+                Line(points, new Vector2(x, -HitchHeight));
+                Line(points, new Vector2(x, HitchHeight));
+                Line(points, new Vector2(x + HitchWidth, HitchHeight));
+                Line(points, new Vector2(x + HitchWidth, -HitchHeight));
+                Line(points, new Vector2(x + HitchWidth * 0.5f, -1.1f));
+            }
+            Move(session, points, "полуштыки");
+            Assert.AreEqual(TailStep, session.CurrentStepIndex, "три полуштыка засчитаны");
+        }
+
+        [Test]
         public void HalfHitchesOnTopOfEachOther_AreNotCounted()
         {
             var session = new KnotSession(_knot);
-            Vector2 end = _knot.StandingPart[_knot.StandingPart.Count - 1];
-            Assert.IsTrue(session.PointerDown(end));
-            var points = new List<Vector2> { end };
-            Line(points, new Vector2(0.6f, 0f));
-            Line(points, new Vector2(0.6f, -0.8f));
-            Line(points, new Vector2(-0.8f, -0.8f));
+            Assert.IsTrue(session.PointerDown(session.EndPosition));
+            FollowGuide(session, "обнос");
+            var points = new List<Vector2> { session.EndPosition };
             foreach (float x in new[] { -2.1f, -2.1f, -2.1f })
             {
                 Line(points, new Vector2(x, -HitchHeight));
@@ -183,6 +206,19 @@ namespace CaveGame.Tests
             Vector2 from = points[points.Count - 1];
             int count = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(from, to) / spacing));
             for (int k = 1; k <= count; k++) points.Add(Vector2.Lerp(from, to, (float)k / count));
+        }
+
+        /// <summary>Ведёт кончик точно по пунктиру текущего шага, пока шаг не сменится.</summary>
+        private static void FollowGuide(KnotSession session, string stage)
+        {
+            int step = session.CurrentStepIndex;
+            var guide = session.CurrentPath;
+            Assert.IsNotNull(guide, $"{stage}: у шага нет пунктира");
+            for (float d = 0.05f; d <= guide.Length && session.CurrentStepIndex == step; d += 0.05f)
+            {
+                session.PointerMove(guide.PointAt(d));
+                Assert.IsFalse(session.IsDeviating, $"отклонение: {stage}, {d:0.00}");
+            }
         }
 
         private static void Move(KnotSession session, List<Vector2> points, string stage)

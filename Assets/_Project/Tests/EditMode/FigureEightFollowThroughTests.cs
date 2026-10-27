@@ -76,6 +76,21 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void WrapGuide_StartsAtTailEnd_AndGoesAroundCarabiner()
+        {
+            var wrap = (WrapStep)_knot.steps[_figureEight.steps.Count];
+            var carabiner = _knot.FindAnchor(wrap.targetAnchorId).shape;
+            Vector2 tailEnd = _knot.TraceSteps.Last().points.Last();
+
+            Assert.Greater(wrap.guidePoints.Count, 30);
+            PolylineTests.AssertVector(tailEnd, wrap.guidePoints[0]);
+            foreach (var point in wrap.guidePoints)
+            {
+                Assert.Greater(Vector2.Distance(point, carabiner.center), carabiner.radius, "пунктир не заходит в карабин");
+            }
+        }
+
+        [Test]
         public void FigureEightFollowThrough_CanBeTiedFromStartToFinish()
         {
             var session = new KnotSession(_knot);
@@ -90,19 +105,15 @@ namespace CaveGame.Tests
                 }
             }
 
-            // Обнос карабина по часовой: от конца хвоста вверх, вокруг и обратно снизу.
+            // Обнос карабина по пунктиру: от конца хвоста по часовой вокруг и обратно снизу.
             int wrapStep = _knot.TraceSteps.Count;
             Assert.AreEqual(wrapStep, session.CurrentStepIndex);
-            var wrap = (WrapStep)_knot.steps[wrapStep];
-            var carabiner = _knot.FindAnchor(wrap.targetAnchorId).shape;
-            Vector2 tailEnd = session.EndPosition;
-            Vector2 offset = tailEnd - carabiner.center;
-            float startDegrees = Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg;
-            var arc = LoopCheckerTests.Arc(carabiner.center, offset.magnitude, wrap.clockwise, 360f, 72, startDegrees);
-            for (int i = 1; i < arc.Count && session.CurrentStepIndex == wrapStep; i++)
+            var guide = session.CurrentPath;
+            Assert.IsNotNull(guide, "у обноса есть пунктир");
+            for (float d = 0.05f; d <= guide.Length && session.CurrentStepIndex == wrapStep; d += 0.05f)
             {
-                session.PointerMove(arc[i]);
-                Assert.IsFalse(session.IsDeviating, $"отклонение при обносе, точка {i}");
+                session.PointerMove(guide.PointAt(d));
+                Assert.IsFalse(session.IsDeviating, $"отклонение при обносе, {d:0.00}");
             }
             Assert.AreEqual(wrapStep + 1, session.CurrentStepIndex, "обнос засчитан");
 

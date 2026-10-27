@@ -14,7 +14,7 @@ namespace CaveGame
         public const int StandingPart = -1;
 
         /// <summary>Значение <see cref="otherStepIndex"/>, когда верёвка пересекает опору, а не саму себя.</summary>
-        public const int Support = -2;
+        public const int Anchor = -2;
 
         [Tooltip("Шаг, на котором ведущийся конец проходит пересечение")]
         public int stepIndex;
@@ -28,50 +28,15 @@ namespace CaveGame
         [Tooltip("Шаг уложенного участка (-1 — коренная часть, -2 — опора)")]
         public int otherStepIndex;
 
+        [Tooltip("Опора, которую пересекает верёвка (только при otherStepIndex = -2)")]
+        public string anchorId;
+
         [Tooltip("Расстояние вдоль пути уложенного участка (для опоры не используется)")]
         public float otherDistance;
 
         public Vector2 position;
 
-        public bool IsSupport => otherStepIndex == Support;
-    }
-
-    public enum KnotSupportShape
-    {
-        None,
-        Bar
-    }
-
-    /// <summary>
-    /// Неподвижная опора, к которой крепится узел (например, перекладина). У большинства узлов её нет.
-    /// </summary>
-    [Serializable]
-    public class KnotSupport
-    {
-        public KnotSupportShape shape = KnotSupportShape.None;
-
-        [Tooltip("Центр опоры в локальных координатах узла")]
-        public Vector2 position;
-
-        [Tooltip("Длина перекладины")]
-        [Min(0.1f)]
-        public float length = 4f;
-
-        [Tooltip("Толщина перекладины")]
-        [Min(0.05f)]
-        public float thickness = 0.4f;
-
-        [Tooltip("Направление перекладины в градусах: 0 — горизонтально, 90 — вертикально")]
-        public float angle = 90f;
-
-        /// <summary>Концы осевой линии перекладины.</summary>
-        public void GetSegment(out Vector2 start, out Vector2 end)
-        {
-            float radians = angle * Mathf.Deg2Rad;
-            Vector2 half = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * (length * 0.5f);
-            start = position - half;
-            end = position + half;
-        }
+        public bool IsAnchor => otherStepIndex == Anchor;
     }
 
     /// <summary>
@@ -96,10 +61,10 @@ namespace CaveGame
         [Tooltip("Перехлёсты главной пряди: индексы шагов — среди её шагов по точкам")]
         public List<KnotCrossing> crossings = new List<KnotCrossing>();
 
-        [Tooltip("Опора, к которой крепится узел. Shape = None — опоры нет.")]
-        public KnotSupport support = new KnotSupport();
+        [Tooltip("Неподвижные предметы узла: опоры, карабины, обвязка. У большинства узлов их нет.")]
+        public List<AnchorDefinition> anchors = new List<AnchorDefinition>();
 
-        public bool HasSupport => support != null && support.shape != KnotSupportShape.None;
+        public bool HasAnchors => anchors != null && anchors.Count > 0;
 
         [Header("Управление")]
         [Tooltip("Насколько близко к концу верёвки нужно нажать, чтобы его схватить")]
@@ -137,6 +102,8 @@ namespace CaveGame
 
         public Strand FindStrand(string id) => strands.Find(s => s.id == id);
 
+        public AnchorDefinition FindAnchor(string id) => anchors?.Find(a => a.id == id);
+
         /// <summary>
         /// Проверяет согласованность данных. Пустой список — всё в порядке.
         /// </summary>
@@ -150,6 +117,13 @@ namespace CaveGame
             {
                 if (string.IsNullOrEmpty(strand.id)) errors.Add("У пряди не задано имя.");
                 else if (!ids.Add(strand.id)) errors.Add($"Прядь «{strand.id}» описана дважды.");
+            }
+
+            var anchorIds = new HashSet<string>();
+            foreach (var anchor in anchors ?? new List<AnchorDefinition>())
+            {
+                if (anchor == null || string.IsNullOrEmpty(anchor.id)) errors.Add("У опоры не задано имя.");
+                else if (!anchorIds.Add(anchor.id)) errors.Add($"Опора «{anchor.id}» описана дважды.");
             }
 
             if (steps.Count == 0) errors.Add("У узла нет ни одного шага.");
@@ -166,7 +140,22 @@ namespace CaveGame
                 {
                     errors.Add($"Шаг {i + 1}: прядь «{step.strandId}» не найдена среди прядей узла.");
                 }
+                foreach (var anchorId in step.AnchorReferences)
+                {
+                    if (FindAnchor(anchorId) == null)
+                    {
+                        errors.Add($"Шаг {i + 1}: опора «{anchorId}» не найдена среди опор узла.");
+                    }
+                }
                 step.Validate(this, i, errors);
+            }
+
+            foreach (var crossing in crossings)
+            {
+                if (crossing.IsAnchor && FindAnchor(crossing.anchorId) == null)
+                {
+                    errors.Add($"Шаг {crossing.stepIndex + 1}: перехлёст с опорой «{crossing.anchorId}», а такой опоры у узла нет.");
+                }
             }
 
             return errors;

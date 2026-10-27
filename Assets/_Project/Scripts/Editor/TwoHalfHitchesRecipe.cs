@@ -65,16 +65,12 @@ namespace CaveGame.EditorTools
             "Третий полуштык: ещё раз в ту же сторону, следом за вторым."
         };
 
-        public static KnotSupport CreateSupport()
+        public const string BarAnchorId = "bar";
+
+        /// <summary>Вертикальная перекладина: центр (0; −0.4), длина 3.6, толщина 0.4.</summary>
+        public static AnchorDefinition CreateBar()
         {
-            return new KnotSupport
-            {
-                shape = KnotSupportShape.Bar,
-                position = new Vector2(0f, -0.4f),
-                length = 3.6f,
-                thickness = 0.4f,
-                angle = 90f
-            };
+            return AnchorDefinition.Segment(BarAnchorId, AnchorKind.Post, new Vector2(0f, -2.2f), new Vector2(0f, 1.4f), 0.4f);
         }
 
         /// <summary>Узел с длиной хвоста из ассета настроек (или по умолчанию, если ассета нет).</summary>
@@ -111,15 +107,15 @@ namespace CaveGame.EditorTools
             layers.Add(new bool[0]);
             hints.Add(TailHint);
 
-            var support = CreateSupport();
-            var built = KnotBuilder.Build(StandingControls, stepControls, Spacing, layers, support);
+            var anchors = new List<AnchorDefinition> { CreateBar() };
+            var built = KnotBuilder.Build(StandingControls, stepControls, Spacing, layers, anchors);
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "TwoHalfHitches";
             knot.displayName = "Штык";
             knot.description = "Простой штык надёжно привязывает верёвку к опоре: перекладине, дереву или кольцу.";
             KnotAssetUtility.FillSingleStrand(knot, built, hints, Tolerance);
-            knot.support = support;
+            knot.anchors = anchors;
             return knot;
         }
 

@@ -47,11 +47,11 @@ namespace CaveGame
 
             float width = settings.ropeWidth;
             _outline = LineFactory.Create(root, "Outline", material, width * settings.outlineScale, settings.outlineColor,
-                KnotRopeView.OutlineOrder);
+                KnotSorting.OutlineOrder);
             _standing = LineFactory.Create(root, "StandingPart", material, width, settings.secondStandingColor,
-                KnotRopeView.RopeOrder);
+                KnotSorting.RopeOrder);
             Color stepColor = settings.SegmentColor(stepIndex);
-            _follow = LineFactory.Create(root, "Follow", material, width, stepColor, KnotRopeView.RopeOrder);
+            _follow = LineFactory.Create(root, "Follow", material, width, stepColor, KnotSorting.RopeOrder);
 
             float workedLength = layout.Rope.Length - layout.StandingPart.Length;
             for (int i = 0; i < mainView.CrossingCount; i++)
@@ -62,7 +62,7 @@ namespace CaveGame
                 float along = (step.reverse ? workedLength - worked : worked) - step.trimStart;
                 if (along < 0f || along > reference.Length) continue;
 
-                int order = KnotRopeView.CrossingShadowOrder(i) + 1;
+                int order = KnotSorting.CrossingShadowOrder(i) + 1;
                 _shadows.Add(KnotRopeView.CreateShadow(root, $"Crossing{i + 1}_Shadow", material, settings, order));
                 _tops.Add(LineFactory.Create(root, $"Crossing{i + 1}_Top", material, width, stepColor, order + 2));
                 _centers.Add(_standingLength + reference.MapDistance(along, lane));

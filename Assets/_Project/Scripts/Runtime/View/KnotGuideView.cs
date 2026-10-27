@@ -10,8 +10,8 @@ namespace CaveGame
     public sealed class KnotGuideView
     {
         private const int GuideOrder = -1;
-        private const int TetherOrder = KnotRopeView.OverlayOrder;
-        private const int GripOrder = KnotRopeView.OverlayOrder + 2;
+        private const int TetherOrder = KnotSorting.OverlayOrder;
+        private const int GripOrder = KnotSorting.OverlayOrder + 2;
         private const float PulseSpeed = 4f;
         private const float PulseAmount = 0.12f;
 

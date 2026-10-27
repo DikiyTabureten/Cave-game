@@ -25,7 +25,7 @@ namespace CaveGame
             {
                 if (strand.fixedOnly) continue;
                 _strands.Add(strand);
-                _ends.Add(KnotGuideView.CreateCircle(root, $"End{strand.id}", material, diameter, KnotRopeView.OverlayOrder + 1));
+                _ends.Add(KnotGuideView.CreateCircle(root, $"End{strand.id}", material, diameter, KnotSorting.OverlayOrder + 1));
             }
         }
 

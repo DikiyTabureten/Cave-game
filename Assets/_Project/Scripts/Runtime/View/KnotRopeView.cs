@@ -4,27 +4,12 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Рисует уложенную часть верёвки. Порядок слоёв:
-    /// обводка → участки верёвки (коренная часть и каждый шаг своим цветом) → опора (если есть) →
+    /// Рисует уложенную часть верёвки. Порядок слоёв — <see cref="KnotSorting"/>:
+    /// обводка → участки верёвки (коренная часть и каждый шаг своим цветом) → опоры →
     /// в каждом перехлёсте (и там, где верёвка идёт над опорой) тень и верхний участок.
     /// </summary>
     public sealed class KnotRopeView
     {
-        public const int SupportOrder = 5;
-        public const int OutlineOrder = 0;
-        public const int RopeOrder = 1;
-
-        private const int CrossingBaseOrder = 10;
-
-        /// <summary>
-        /// Слой тени i-го перехлёста; верхний участок — на 2 выше. Промежуточные слои (+1, +3) — для пряди,
-        /// идущей рядом: её тень и верхний участок ложатся между тенями и верхними участками главной.
-        /// </summary>
-        public static int CrossingShadowOrder(int index) => CrossingBaseOrder + index * 4;
-
-        /// <summary>Выше всех перехлёстов: направляющая, хват и концы прядей.</summary>
-        public const int OverlayOrder = 1000;
-
         private readonly KnotLayout _layout;
         private readonly KnotVisualSettings _settings;
         private readonly LineRenderer _outline;
@@ -53,33 +38,34 @@ namespace CaveGame
             float width = settings.ropeWidth;
             if (knot.PrimaryStrand != null && knot.PrimaryStrand.isBight)
             {
-                _bight = new BightLineView(root, material, width, width, settings.SegmentColor(0), RopeOrder);
+                _bight = new BightLineView(root, material, width, width, settings.SegmentColor(0), KnotSorting.RopeOrder);
             }
-            _outline = LineFactory.Create(root, "Outline", material, width * settings.outlineScale, settings.outlineColor, OutlineOrder);
+            _outline = LineFactory.Create(root, "Outline", material, width * settings.outlineScale, settings.outlineColor, KnotSorting.OutlineOrder);
 
             int segmentCount = layout.StepCount + 1;
             _segments = new LineRenderer[segmentCount];
             _segmentStarts = new float[segmentCount];
             _segmentEnds = new float[segmentCount];
             _segments[0] = LineFactory.Create(root, "StandingPart", material, width,
-                settings.SegmentColor(KnotCrossing.StandingPart), RopeOrder);
+                settings.SegmentColor(KnotCrossing.StandingPart), KnotSorting.RopeOrder);
             _segmentEnds[0] = layout.StandingPart.Length;
             for (int k = 0; k < layout.StepCount; k++)
             {
-                _segments[k + 1] = LineFactory.Create(root, $"Step{k + 1}", material, width, settings.SegmentColor(k), RopeOrder);
+                _segments[k + 1] = LineFactory.Create(root, $"Step{k + 1}", material, width, settings.SegmentColor(k), KnotSorting.RopeOrder);
                 _segmentStarts[k + 1] = layout.StepStart(k);
                 _segmentEnds[k + 1] = layout.StepStart(k) + layout.Step(k).Length;
             }
 
-            // Где верёвка проходит ПОД опорой, рисовать поверх нечего: опора и так лежит выше всей верёвки.
-            var drawable = knot.crossings.FindAll(c => !(c.IsSupport && !c.isOver));
+            // Где верёвка проходит ПОД опорой, рисовать поверх нечего: опора и так лежит выше всей верёвки
+            // (KnotSorting.AnchorPassOrder).
+            var drawable = knot.crossings.FindAll(c => !(c.IsAnchor && !c.isOver));
 
             // Все проходы верёвки через пересечения: по ним укорачиваем верхние участки в тесных местах.
             var passes = new List<float>();
             foreach (var crossing in knot.crossings)
             {
                 passes.Add(layout.ToRopeDistance(crossing.stepIndex, crossing.distance));
-                if (!crossing.IsSupport) passes.Add(layout.ToRopeDistance(crossing.otherStepIndex, crossing.otherDistance));
+                if (!crossing.IsAnchor) passes.Add(layout.ToRopeDistance(crossing.otherStepIndex, crossing.otherDistance));
             }
 
             int count = drawable.Count;
@@ -91,13 +77,13 @@ namespace CaveGame
             for (int i = 0; i < count; i++)
             {
                 // У каждого перехлёста своя пара слоёв: тень, над ней верхний участок.
-                int order = CrossingShadowOrder(i);
+                int order = KnotSorting.CrossingShadowOrder(i);
                 _crossingShadows[i] = CreateShadow(root, $"Crossing{i + 1}_Shadow", material, settings, order);
                 _upperDistances[i] = layout.UpperRopeDistance(drawable[i]);
                 // Верхний участок того же цвета, что и шаг, к которому он относится.
                 int upperStep = layout.FromRopeDistance(_upperDistances[i], out _);
                 _crossingTops[i] = LineFactory.Create(root, $"Crossing{i + 1}_Top", material,
-                    width, settings.SegmentColor(upperStep), order + 2);
+                    width, settings.SegmentColor(upperStep), KnotSorting.CrossingTopOrder(i));
                 _movingDistances[i] = layout.ToRopeDistance(drawable[i].stepIndex, drawable[i].distance);
                 _halfLengths[i] = CrossingBridge.HalfLength(_upperDistances[i], passes, settings.crossingHalfLength, width);
             }

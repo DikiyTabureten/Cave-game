@@ -227,90 +227,106 @@ MonoBehaviour:
     - {x: -1.2319503, y: 0}
     - {x: -1.2, y: 0}
   steps:
-  - rid: 9102825500685369415
-  - rid: 9102825500685369416
-  - rid: 9102825500685369417
-  - rid: 9102825500685369418
-  - rid: 9102825500685369419
+  - rid: 9102825504915062855
+  - rid: 9102825504915062856
+  - rid: 9102825504915062857
+  - rid: 9102825504915062858
+  - rid: 9102825504915062859
   crossings:
   - stepIndex: 0
     distance: 1.2029142
     isOver: 0
     otherStepIndex: -2
+    anchorId: bar
     otherDistance: 0
-    position: {x: -0.000000019840028, y: 0.045934133}
+    position: {x: -4.742484e-12, y: 0.045934137}
   - stepIndex: 0
     distance: 3.7781487
     isOver: 1
     otherStepIndex: -2
+    anchorId: bar
     otherDistance: 0
-    position: {x: 0.000000019726745, y: -0.85962635}
+    position: {x: 7.778087e-10, y: -0.85962635}
   - stepIndex: 1
     distance: 1.6430302
     isOver: 1
     otherStepIndex: -1
+    anchorId: 
     otherDistance: 6.4000006
     position: {x: -2.1, y: 0}
   - stepIndex: 1
     distance: 3.6074781
     isOver: 0
     otherStepIndex: -1
+    anchorId: 
     otherDistance: 7.172178
     position: {x: -1.3278229, y: 0}
   - stepIndex: 1
     distance: 4.4681168
     isOver: 1
     otherStepIndex: 1
+    anchorId: 
     otherDistance: 0.5615244
     position: {x: -1.5608089, y: -0.82088464}
   - stepIndex: 2
     distance: 2.2514343
     isOver: 1
     otherStepIndex: -1
+    anchorId: 
     otherDistance: 5.000001
     position: {x: -3.5, y: 0}
   - stepIndex: 2
     distance: 4.215872
     isOver: 0
     otherStepIndex: -1
+    anchorId: 
     otherDistance: 5.7721767
     position: {x: -2.7278233, y: 0}
   - stepIndex: 2
     distance: 5.1673927
     isOver: 1
     otherStepIndex: 2
+    anchorId: 
     otherDistance: 1.1757774
     position: {x: -3.0015624, y: -0.9021075}
   - stepIndex: 3
     distance: 2.251423
     isOver: 1
     otherStepIndex: -1
+    anchorId: 
     otherDistance: 3.6000004
     position: {x: -4.8999996, y: 0}
   - stepIndex: 3
     distance: 4.21587
     isOver: 0
     otherStepIndex: -1
+    anchorId: 
     otherDistance: 4.372177
     position: {x: -4.127823, y: 0}
   - stepIndex: 3
     distance: 5.1672363
     isOver: 1
     otherStepIndex: 3
+    anchorId: 
     otherDistance: 1.1774864
     position: {x: -4.403019, y: -0.90119064}
-  support:
-    shape: 1
-    position: {x: 0, y: -0.4}
-    length: 3.6
-    thickness: 0.4
-    angle: 90
+  anchors:
+  - id: bar
+    kind: 0
+    shape:
+      kind: 1
+      center: {x: 0, y: 0}
+      radius: 0
+      a: {x: 0, y: -2.2}
+      b: {x: 0, y: 1.4}
+      thickness: 0.4
+    layer: 0
   grabRadius: 0.6
   maxAdvance: 0.8
   references:
     version: 2
     RefIds:
-    - rid: 9102825500685369415
+    - rid: 9102825504915062855
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -467,7 +483,7 @@ MonoBehaviour:
         - {x: -0.9589111, y: -0.8015235}
         - {x: -1, y: -0.8}
         tolerance: 0.35
-    - rid: 9102825500685369416
+    - rid: 9102825504915062856
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -631,7 +647,7 @@ MonoBehaviour:
         - {x: -1.857177, y: -1.2339041}
         - {x: -1.8999999, y: -1.25}
         tolerance: 0.35
-    - rid: 9102825500685369417
+    - rid: 9102825504915062857
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -806,7 +822,7 @@ MonoBehaviour:
         - {x: -3.2571769, y: -1.2339041}
         - {x: -3.3, y: -1.25}
         tolerance: 0.35
-    - rid: 9102825500685369418
+    - rid: 9102825504915062858
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -982,7 +998,7 @@ MonoBehaviour:
         - {x: -4.6635146, y: -1.2372746}
         - {x: -4.7, y: -1.25}
         tolerance: 0.35
-    - rid: 9102825500685369419
+    - rid: 9102825504915062859
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A

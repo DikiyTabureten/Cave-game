@@ -44,23 +44,23 @@ namespace CaveGame.Tests
         }
 
         [Test]
-        public void HasBarSupport()
+        public void HasBarAnchor()
         {
-            Assert.IsTrue(_knot.HasSupport);
-            Assert.AreEqual(KnotSupportShape.Bar, _knot.support.shape);
-            Assert.Greater(_knot.support.length, 0f);
-            Assert.Greater(_knot.support.thickness, 0f);
+            Assert.IsTrue(_knot.HasAnchors);
+            Assert.AreEqual(AnchorShapeKind.Segment, _knot.anchors[0].shape.kind);
+            Assert.Greater(Vector2.Distance(_knot.anchors[0].shape.a, _knot.anchors[0].shape.b), 0f);
+            Assert.Greater(_knot.anchors[0].shape.thickness, 0f);
         }
 
         [Test]
-        public void OtherKnotsHaveNoSupport()
+        public void OtherKnotsHaveNoAnchors()
         {
             var figureEight = FigureEightRecipe.CreateDefinition();
             var bowline = BowlineRecipe.CreateDefinition();
             try
             {
-                Assert.IsFalse(figureEight.HasSupport);
-                Assert.IsFalse(bowline.HasSupport);
+                Assert.IsFalse(figureEight.HasAnchors);
+                Assert.IsFalse(bowline.HasAnchors);
             }
             finally
             {
@@ -84,7 +84,7 @@ namespace CaveGame.Tests
         {
             var crossings = StepCrossings(TurnStep);
             Assert.AreEqual(2, crossings.Length);
-            Assert.IsTrue(crossings.All(c => c.IsSupport), "оборот пересекает только опору");
+            Assert.IsTrue(crossings.All(c => c.IsAnchor), "оборот пересекает только опору");
             Assert.IsFalse(crossings[0].isOver);
             Assert.IsTrue(crossings[1].isOver);
         }
@@ -122,7 +122,7 @@ namespace CaveGame.Tests
         {
             // Каждый следующий полуштык дальше от опоры, и расстояние между соседними одинаковое.
             float[] x = HitchSteps.Select(step => StepCrossings(step)[0].position.x).ToArray();
-            float support = _knot.support.position.x;
+            float support = _knot.anchors[0].shape.Center.x;
             for (int i = 1; i < x.Length; i++)
             {
                 Assert.Greater(Mathf.Abs(x[i] - support), Mathf.Abs(x[i - 1] - support));

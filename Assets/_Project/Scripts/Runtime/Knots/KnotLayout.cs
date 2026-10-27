@@ -65,7 +65,7 @@ namespace CaveGame
         /// </summary>
         public float UpperRopeDistance(KnotCrossing crossing)
         {
-            if (crossing.IsSupport && !crossing.isOver)
+            if (crossing.IsAnchor && !crossing.isOver)
             {
                 throw new System.ArgumentException("Верёвка проходит под опорой: верхний участок — сама опора.", nameof(crossing));
             }

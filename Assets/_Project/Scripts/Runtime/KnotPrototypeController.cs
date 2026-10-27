@@ -75,7 +75,7 @@ namespace CaveGame
             _session.StepCompleted += _ => RefreshStepText();
             _session.Completed += OnCompleted;
 
-            if (_knot.HasSupport) new KnotSupportView(transform, _knot.support, lineMaterial, visuals);
+            if (_knot.HasAnchors) new KnotAnchorView(transform, _knot.anchors, lineMaterial, visuals);
             _ropeView = new KnotRopeView(transform, _knot, _layout, lineMaterial, visuals);
             for (int i = 0; i < _knot.steps.Count; i++)
             {
@@ -248,13 +248,12 @@ namespace CaveGame
                 }
             }
 
-            // Опора тоже должна целиком попадать в кадр.
-            if (_knot.HasSupport)
+            // Опоры тоже должны целиком попадать в кадр.
+            foreach (var anchor in _knot.anchors)
             {
-                _knot.support.GetSegment(out Vector2 start, out Vector2 end);
-                Vector2 half = Vector2.one * (_knot.support.thickness * 0.5f);
-                min = Vector2.Min(min, Vector2.Min(start, end) - half);
-                max = Vector2.Max(max, Vector2.Max(start, end) + half);
+                anchor.shape.GetBounds(out Vector2 anchorMin, out Vector2 anchorMax);
+                min = Vector2.Min(min, anchorMin);
+                max = Vector2.Max(max, anchorMax);
             }
 
             Vector2 size = max - min + Vector2.one * (cameraPadding * 2f);

@@ -38,6 +38,9 @@ namespace CaveGame
 
         public abstract IStepChecker CreateChecker(StepCheckerContext context);
 
+        /// <summary>Опоры, на которые ссылается шаг: их наличие проверяет <see cref="KnotDefinition.Validate"/>.</summary>
+        public virtual IEnumerable<string> AnchorReferences => Array.Empty<string>();
+
         /// <summary>Проверки, свойственные типу шага. <paramref name="index"/> — номер шага с нуля.</summary>
         public virtual void Validate(KnotDefinition knot, int index, List<string> errors)
         {

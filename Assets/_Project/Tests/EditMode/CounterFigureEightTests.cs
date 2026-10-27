@@ -66,6 +66,26 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void EveryStageLane_LiesBesideA_IncludingItsEnds()
+        {
+            // На границах этапов вторая верёвка не должна ложиться на первую.
+            var state = new RopeState(_knot.strands);
+            foreach (var trace in _knot.TraceSteps) state.Append(trace.strandId, trace.points);
+            var a = new Polyline(state.Worked("A"));
+
+            for (int k = FirstFollow; k < _knot.steps.Count; k++)
+            {
+                var checker = (FollowChecker)_knot.steps[k].CreateChecker(new StepCheckerContext(1f, 0.8f));
+                checker.Begin(state);
+                foreach (var end in new[] { checker.Path.Start, checker.Path.End })
+                {
+                    a.ClosestDistance(end, 0f, a.Length, out float gap);
+                    Assert.Greater(gap, 0.2f, $"этап {k - FirstFollow + 1}: конец дорожки {end} лежит на первой верёвке");
+                }
+            }
+        }
+
+        [Test]
         public void StrandA_ReusesFigureEightPath()
         {
             var figureEight = FigureEightRecipe.CreateDefinition();

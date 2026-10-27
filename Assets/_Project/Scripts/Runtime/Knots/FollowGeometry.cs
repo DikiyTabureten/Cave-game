@@ -9,6 +9,9 @@ namespace CaveGame
     /// </summary>
     public static class FollowGeometry
     {
+        // Точки ближе этого (в квадрате) считаются одной.
+        private const float SamePointSqr = 1e-8f;
+
         /// <summary>
         /// Опорная линия: путь пряди (при <paramref name="reverse"/> — задом наперёд) без
         /// <paramref name="trimStart"/> в начале и <paramref name="trimEnd"/> в конце.
@@ -35,9 +38,12 @@ namespace CaveGame
             var result = new List<Vector2>(points.Count);
             for (int i = 0; i < points.Count; i++)
             {
-                Vector2 previous = points[Mathf.Max(0, i - 1)];
-                Vector2 next = points[Mathf.Min(points.Count - 1, i + 1)];
-                Vector2 tangent = (next - previous).normalized;
+                // Совпадающие соседи (обрезка по вершине пути даёт их на концах) направления не задают — берём дальше.
+                int previous = i;
+                while (previous > 0 && (points[previous] - points[i]).sqrMagnitude < SamePointSqr) previous--;
+                int next = i;
+                while (next < points.Count - 1 && (points[next] - points[i]).sqrMagnitude < SamePointSqr) next++;
+                Vector2 tangent = (points[next] - points[previous]).normalized;
                 result.Add(points[i] + new Vector2(-tangent.y, tangent.x) * offset);
             }
             return result;

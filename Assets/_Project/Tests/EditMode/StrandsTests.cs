@@ -102,7 +102,8 @@ namespace CaveGame.Tests
             var knots = new[]
             {
                 FigureEightRecipe.CreateDefinition(),
-                BowlineRecipe.CreateDefinition()
+                BowlineRecipe.CreateDefinition(),
+                TwoHalfHitchesRecipe.CreateDefinition(TwoHalfHitchesRecipe.DefaultTailLength)
             };
             try
             {

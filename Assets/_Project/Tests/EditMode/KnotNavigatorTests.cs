@@ -106,6 +106,37 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void Catalog_HasTrainingAndSelfCheckTabs_EachSkippingMissing()
+        {
+            var catalog = ScriptableObject.CreateInstance<KnotCatalog>();
+            catalog.knots = new List<KnotDefinition> { _knots[0], _knots[1] };
+            catalog.selfCheckKnots = new List<KnotDefinition> { null, _knots[2] };
+            try
+            {
+                CollectionAssert.AreEqual(new[] { _knots[0], _knots[1] }, catalog.Available(KnotMode.Training));
+                CollectionAssert.AreEqual(new[] { _knots[2] }, catalog.Available(KnotMode.SelfCheck));
+                CollectionAssert.AreEqual(catalog.Available(KnotMode.Training), catalog.AvailableKnots);
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalog);
+            }
+        }
+
+        [Test]
+        public void Selection_RemembersMenuTabUntilReset()
+        {
+            KnotSelection.Reset();
+            Assert.AreEqual(KnotMode.Training, KnotSelection.Mode, "по умолчанию — обучение");
+
+            KnotSelection.Select(_knots, 0, KnotMode.SelfCheck);
+            Assert.AreEqual(KnotMode.SelfCheck, KnotSelection.Mode);
+
+            KnotSelection.Reset();
+            Assert.AreEqual(KnotMode.Training, KnotSelection.Mode);
+        }
+
+        [Test]
         public void Selection_RemembersChoiceUntilReset()
         {
             KnotSelection.Reset();

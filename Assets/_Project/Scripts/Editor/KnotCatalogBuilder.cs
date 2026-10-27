@@ -5,8 +5,9 @@ using UnityEngine;
 namespace CaveGame.EditorTools
 {
     /// <summary>
-    /// Создаёт каталог узлов Data/KnotCatalog.asset. Порядок: Восьмёрка, Штык, Булинь, Встречная восьмёрка, Восьмёрка одним концом —
-    /// дальше узлы, добавленные в каталог вручную, в своём порядке.
+    /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка, Штык, Булинь, Встречная восьмёрка;
+    /// «Проверь себя»: Штык и Восьмёрка одним концом на обмотке. Дальше в каждой вкладке — узлы, добавленные
+    /// в каталог вручную, в своём порядке.
     /// </summary>
     public static class KnotCatalogBuilder
     {
@@ -20,7 +21,11 @@ namespace CaveGame.EditorTools
                 LoadOrCreate(FigureEightRecipe.AssetPath, FigureEightRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(TwoHalfHitchesRecipe.AssetPath, TwoHalfHitchesRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(BowlineRecipe.AssetPath, BowlineRecipe.CreateOrUpdateAsset),
-                LoadOrCreate(CounterFigureEightRecipe.AssetPath, CounterFigureEightRecipe.CreateOrUpdateAsset),
+                LoadOrCreate(CounterFigureEightRecipe.AssetPath, CounterFigureEightRecipe.CreateOrUpdateAsset)
+            };
+            var selfCheck = new List<KnotDefinition>
+            {
+                LoadOrCreate(TwoHalfHitchesWrapRecipe.AssetPath, TwoHalfHitchesWrapRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(FigureEightFollowThroughRecipe.AssetPath, FigureEightFollowThroughRecipe.CreateOrUpdateAsset)
             };
 
@@ -32,15 +37,24 @@ namespace CaveGame.EditorTools
             }
 
             // Свои узлы — в начале в заданном порядке, добавленные вручную — следом, как были.
-            foreach (var knot in catalog.knots)
-            {
-                if (knot != null && !ordered.Contains(knot)) ordered.Add(knot);
-            }
-            catalog.knots = ordered;
+            // Узел, переехавший в другую вкладку, из старой убирается.
+            catalog.knots = Merge(ordered, catalog.knots, selfCheck);
+            catalog.selfCheckKnots = Merge(selfCheck, catalog.selfCheckKnots, ordered);
 
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
             return catalog;
+        }
+
+        private static List<KnotDefinition> Merge(List<KnotDefinition> own, List<KnotDefinition> existing,
+            List<KnotDefinition> otherTab)
+        {
+            var result = new List<KnotDefinition>(own);
+            foreach (var knot in existing ?? new List<KnotDefinition>())
+            {
+                if (knot != null && !result.Contains(knot) && !otherTab.Contains(knot)) result.Add(knot);
+            }
+            return result;
         }
 
         private static KnotDefinition LoadOrCreate(string path, System.Func<KnotDefinition> create)

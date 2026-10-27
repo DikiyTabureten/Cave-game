@@ -4,8 +4,8 @@ using UnityEngine;
 namespace CaveGame.EditorTools
 {
     /// <summary>
-    /// Настройки генерации Штыка. Меняются в инспекторе; кнопка «Перегенерировать Штык» (или меню
-    /// Tools/Cave Game/Create Two Half Hitches) пересобирает Data/Knots/TwoHalfHitches.asset.
+    /// Настройки генерации Штыка. Меняются в инспекторе; кнопка «Перегенерировать Штык» пересобирает оба штыка:
+    /// Data/Knots/TwoHalfHitches.asset (обучение) и Data/Knots/TwoHalfHitchesWrap.asset («Проверь себя»).
     /// </summary>
     public class TwoHalfHitchesSettings : ScriptableObject
     {
@@ -45,6 +45,7 @@ namespace CaveGame.EditorTools
             if (GUILayout.Button("Перегенерировать Штык"))
             {
                 TwoHalfHitchesRecipe.CreateOrUpdateAsset();
+                TwoHalfHitchesWrapRecipe.CreateOrUpdateAsset();
             }
         }
     }

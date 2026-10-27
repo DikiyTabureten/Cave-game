@@ -33,7 +33,7 @@ namespace CaveGame.Tests
                     points.Add(Vector2.Lerp(corners[i - 1], corners[i], (float)k / count));
                 }
             }
-            return new KnotStep { hint = "тест", points = points, tolerance = Tolerance };
+            return new TraceStep { hint = "тест", points = points, tolerance = Tolerance };
         }
 
         /// <summary>Ведёт указатель мелкими шагами, как это делает мышь.</summary>
@@ -271,8 +271,8 @@ namespace CaveGame.Tests
             try
             {
                 var session = new KnotSession(knot);
-                Assert.IsTrue(session.PointerDown(knot.steps[0].points[0]));
-                foreach (var step in knot.steps)
+                Assert.IsTrue(session.PointerDown(knot.Trace(0).points[0]));
+                foreach (var step in knot.TraceSteps)
                 {
                     for (int i = 1; i < step.points.Count; i++)
                     {

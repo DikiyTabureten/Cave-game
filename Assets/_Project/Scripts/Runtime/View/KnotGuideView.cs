@@ -10,8 +10,8 @@ namespace CaveGame
     public sealed class KnotGuideView
     {
         private const int GuideOrder = -1;
-        private const int TetherOrder = 49;
-        private const int GripOrder = 50;
+        private const int TetherOrder = KnotRopeView.OverlayOrder;
+        private const int GripOrder = KnotRopeView.OverlayOrder + 2;
         private const float PulseSpeed = 4f;
         private const float PulseAmount = 0.12f;
 
@@ -89,7 +89,7 @@ namespace CaveGame
             }
         }
 
-        private static SpriteRenderer CreateCircle(Transform parent, string name, Material material, float diameter, int order)
+        public static SpriteRenderer CreateCircle(Transform parent, string name, Material material, float diameter, int order)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);

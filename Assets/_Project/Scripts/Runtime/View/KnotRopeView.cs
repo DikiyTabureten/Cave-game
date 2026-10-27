@@ -11,10 +11,19 @@ namespace CaveGame
     public sealed class KnotRopeView
     {
         public const int SupportOrder = 5;
+        public const int OutlineOrder = 0;
+        public const int RopeOrder = 1;
 
-        private const int OutlineOrder = 0;
-        private const int RopeOrder = 1;
         private const int CrossingBaseOrder = 10;
+
+        /// <summary>
+        /// Слой тени i-го перехлёста; верхний участок — на 2 выше. Промежуточные слои (+1, +3) — для пряди,
+        /// идущей рядом: её тень и верхний участок ложатся между тенями и верхними участками главной.
+        /// </summary>
+        public static int CrossingShadowOrder(int index) => CrossingBaseOrder + index * 4;
+
+        /// <summary>Выше всех перехлёстов: направляющая, хват и концы прядей.</summary>
+        public const int OverlayOrder = 1000;
 
         private readonly KnotLayout _layout;
         private readonly KnotVisualSettings _settings;
@@ -29,6 +38,8 @@ namespace CaveGame
         private readonly float[] _movingDistances;
         private readonly float[] _halfLengths;
         private readonly List<Vector2> _buffer = new List<Vector2>();
+        // Главная прядь — петля: рабочая часть рисуется двойной линией (перехлёсты пока одинарные).
+        private readonly BightLineView _bight;
         private Vector3[] _positions = new Vector3[256];
 
         public KnotRopeView(Transform parent, KnotDefinition knot, KnotLayout layout, Material material, KnotVisualSettings settings)
@@ -40,6 +51,10 @@ namespace CaveGame
             root.SetParent(parent, false);
 
             float width = settings.ropeWidth;
+            if (knot.PrimaryStrand != null && knot.PrimaryStrand.isBight)
+            {
+                _bight = new BightLineView(root, material, width, width, settings.SegmentColor(0), RopeOrder);
+            }
             _outline = LineFactory.Create(root, "Outline", material, width * settings.outlineScale, settings.outlineColor, OutlineOrder);
 
             int segmentCount = layout.StepCount + 1;
@@ -76,26 +91,46 @@ namespace CaveGame
             for (int i = 0; i < count; i++)
             {
                 // У каждого перехлёста своя пара слоёв: тень, над ней верхний участок.
-                int order = CrossingBaseOrder + i * 2;
+                int order = CrossingShadowOrder(i);
                 _crossingShadows[i] = LineFactory.Create(root, $"Crossing{i + 1}_Shadow", material,
                     width * settings.shadowScale, settings.shadowColor, order);
                 _upperDistances[i] = layout.UpperRopeDistance(drawable[i]);
                 // Верхний участок того же цвета, что и шаг, к которому он относится.
                 int upperStep = layout.FromRopeDistance(_upperDistances[i], out _);
                 _crossingTops[i] = LineFactory.Create(root, $"Crossing{i + 1}_Top", material,
-                    width, settings.SegmentColor(upperStep), order + 1);
+                    width, settings.SegmentColor(upperStep), order + 2);
                 _movingDistances[i] = layout.ToRopeDistance(drawable[i].stepIndex, drawable[i].distance);
                 _halfLengths[i] = CrossingBridge.HalfLength(_upperDistances[i], passes, settings.crossingHalfLength, width);
             }
         }
 
+        /// <summary>Сколько перехлёстов рисуется поверх верёвки.</summary>
+        public int CrossingCount => _upperDistances.Length;
+
+        /// <summary>Где вдоль главной пряди лежит верхний участок i-го перехлёста.</summary>
+        public float CrossingUpperDistance(int index) => _upperDistances[index];
+
+        /// <summary>Половина длины верхнего участка i-го перехлёста.</summary>
+        public float CrossingHalfLength(int index) => _halfLengths[index];
+
         /// <param name="drawnDistance">Сколько верёвки уложено, расстояние вдоль всей верёвки.</param>
         public void Render(float drawnDistance)
         {
-            SetRange(_outline, 0f, drawnDistance);
-            for (int s = 0; s < _segments.Length; s++)
+            if (_bight != null)
             {
-                SetRange(_segments[s], _segmentStarts[s], Mathf.Min(_segmentEnds[s], drawnDistance));
+                // Коренная часть — обычной линией, дальше петля из двух линий.
+                SetRange(_outline, 0f, _segmentEnds[0]);
+                SetRange(_segments[0], 0f, _segmentEnds[0]);
+                for (int s = 1; s < _segments.Length; s++) _segments[s].enabled = false;
+                _bight.Render(_layout.Rope, _segmentEnds[0], drawnDistance);
+            }
+            else
+            {
+                SetRange(_outline, 0f, drawnDistance);
+                for (int s = 0; s < _segments.Length; s++)
+                {
+                    SetRange(_segments[s], _segmentStarts[s], Mathf.Min(_segmentEnds[s], drawnDistance));
+                }
             }
 
             float maxShadowHalf = _settings.ropeWidth * _settings.shadowLengthInWidths * 0.5f;

@@ -47,7 +47,7 @@ namespace CaveGame.EditorTools
             }
         };
 
-        private static readonly string[] Hints =
+        public static readonly string[] Hints =
         {
             "Веди ходовой конец вдоль коренной части и заверни петлю. Конец ложится НАД коренной частью.",
             "Обведи конец вокруг коренной части сзади: он проходит ПОД ней. Получается «восьмёрка».",
@@ -55,22 +55,24 @@ namespace CaveGame.EditorTools
             "Затяни узел: выведи конец в сторону, противоположную коренной части."
         };
 
+        public const float StepTolerance = Tolerance;
+
+        /// <summary>Путь восьмёрки: коренная часть, шаги и перехлёсты. Его же переиспользуют узлы на основе восьмёрки.</summary>
+        public static KnotBuilder.Result Build()
+        {
+            return KnotBuilder.Build(StandingControls, StepControls, Spacing);
+        }
+
         public static KnotDefinition CreateDefinition()
         {
-            var built = KnotBuilder.Build(StandingControls, StepControls, Spacing);
+            var built = Build();
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "FigureEight";
             knot.displayName = "Восьмёрка";
             knot.description = "Простой стопорный узел. Завязывается на конце верёвки, " +
                                "чтобы она не выскользнула из спускового устройства или карабина.";
-            knot.standingPart = built.StandingPart;
-            knot.crossings = built.Crossings;
-            knot.steps = new List<KnotStep>();
-            for (int i = 0; i < built.Steps.Count; i++)
-            {
-                knot.steps.Add(new KnotStep { hint = Hints[i], points = built.Steps[i], tolerance = Tolerance });
-            }
+            KnotAssetUtility.FillSingleStrand(knot, built, Hints, Tolerance);
             return knot;
         }
 

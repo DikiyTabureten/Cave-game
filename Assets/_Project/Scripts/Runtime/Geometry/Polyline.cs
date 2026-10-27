@@ -109,6 +109,22 @@ namespace CaveGame
         }
 
         /// <summary>
+        /// То же место на ломаной <paramref name="other"/> с тем же числом точек (например, параллельной этой):
+        /// тот же отрезок и та же доля внутри него.
+        /// </summary>
+        public float MapDistance(float distance, Polyline other)
+        {
+            if (other.Count != Count) throw new ArgumentException("У ломаных разное число точек.", nameof(other));
+            if (distance <= 0f) return 0f;
+            if (distance >= Length) return other.Length;
+
+            int i = SegmentAt(distance);
+            float segmentLength = _cumulative[i + 1] - _cumulative[i];
+            float t = segmentLength > 0f ? (distance - _cumulative[i]) / segmentLength : 0f;
+            return Mathf.Lerp(other._cumulative[i], other._cumulative[i + 1], t);
+        }
+
+        /// <summary>
         /// Копирует участок ломаной [from, to] в <paramref name="result"/> (список очищается).
         /// </summary>
         public void CopyRange(float from, float to, List<Vector2> result)

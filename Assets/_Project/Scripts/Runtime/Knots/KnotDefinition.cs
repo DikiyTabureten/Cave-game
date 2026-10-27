@@ -5,24 +5,6 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Один шаг вязки: участок пути, по которому игрок ведёт ходовой конец.
-    /// </summary>
-    [Serializable]
-    public class KnotStep
-    {
-        [Tooltip("Подсказка для игрока")]
-        [TextArea(2, 4)]
-        public string hint;
-
-        [Tooltip("Точки пути в локальных координатах узла. Первая совпадает с концом предыдущего шага.")]
-        public List<Vector2> points = new List<Vector2>();
-
-        [Tooltip("Насколько далеко (в юнитах) указатель может отойти от пути, не считаясь ошибкой")]
-        [Min(0.01f)]
-        public float tolerance = 0.35f;
-    }
-
-    /// <summary>
     /// Перехлёст: ведущийся конец на шаге <see cref="stepIndex"/> пересекает уже уложенный участок.
     /// </summary>
     [Serializable]
@@ -93,7 +75,9 @@ namespace CaveGame
     }
 
     /// <summary>
-    /// Описание узла: коренная часть, шаги вязки и порядок слоёв в перехлёстах.
+    /// Описание узла: пряди, шаги вязки и порядок слоёв в перехлёстах.
+    /// Первая прядь — главная: её исходное положение — коренная часть, её шаги по точкам идут первыми
+    /// и вместе с коренной частью образуют путь, по которому считаются перехлёсты.
     /// </summary>
     [CreateAssetMenu(menuName = "Cave Game/Knot Definition", fileName = "Knot")]
     public class KnotDefinition : ScriptableObject
@@ -103,11 +87,13 @@ namespace CaveGame
         [TextArea(2, 5)]
         public string description;
 
-        [Tooltip("Неподвижная коренная часть, локальные координаты. Последняя точка — начало первого шага.")]
-        public List<Vector2> standingPart = new List<Vector2>();
+        [Tooltip("Пряди узла. Первая — главная, её исходное положение — коренная часть.")]
+        public List<Strand> strands = new List<Strand>();
 
+        [SerializeReference]
         public List<KnotStep> steps = new List<KnotStep>();
 
+        [Tooltip("Перехлёсты главной пряди: индексы шагов — среди её шагов по точкам")]
         public List<KnotCrossing> crossings = new List<KnotCrossing>();
 
         [Tooltip("Опора, к которой крепится узел. Shape = None — опоры нет.")]
@@ -124,5 +110,66 @@ namespace CaveGame
                  "Защищает от перескока на соседний виток пути.")]
         [Min(0.05f)]
         public float maxAdvance = 0.8f;
+
+        public Strand PrimaryStrand => strands.Count > 0 ? strands[0] : null;
+
+        /// <summary>Коренная часть: исходное положение главной пряди.</summary>
+        public IReadOnlyList<Vector2> StandingPart => PrimaryStrand.startPath;
+
+        /// <summary>Шаги главной пряди по точкам — те, что идут в начале списка подряд.</summary>
+        public List<TraceStep> TraceSteps
+        {
+            get
+            {
+                var result = new List<TraceStep>();
+                string primary = PrimaryStrand?.id;
+                foreach (var step in steps)
+                {
+                    if (!(step is TraceStep trace) || trace.strandId != primary) break;
+                    result.Add(trace);
+                }
+                return result;
+            }
+        }
+
+        /// <summary>Шаг по точкам с данным индексом.</summary>
+        public TraceStep Trace(int index) => (TraceStep)steps[index];
+
+        public Strand FindStrand(string id) => strands.Find(s => s.id == id);
+
+        /// <summary>
+        /// Проверяет согласованность данных. Пустой список — всё в порядке.
+        /// </summary>
+        public List<string> Validate()
+        {
+            var errors = new List<string>();
+            if (strands.Count == 0) errors.Add("У узла нет ни одной пряди.");
+
+            var ids = new HashSet<string>();
+            foreach (var strand in strands)
+            {
+                if (string.IsNullOrEmpty(strand.id)) errors.Add("У пряди не задано имя.");
+                else if (!ids.Add(strand.id)) errors.Add($"Прядь «{strand.id}» описана дважды.");
+            }
+
+            if (steps.Count == 0) errors.Add("У узла нет ни одного шага.");
+            for (int i = 0; i < steps.Count; i++)
+            {
+                var step = steps[i];
+                if (step == null)
+                {
+                    errors.Add($"Шаг {i + 1}: пустой.");
+                    continue;
+                }
+
+                if (FindStrand(step.strandId) == null)
+                {
+                    errors.Add($"Шаг {i + 1}: прядь «{step.strandId}» не найдена среди прядей узла.");
+                }
+                step.Validate(this, i, errors);
+            }
+
+            return errors;
+        }
     }
 }

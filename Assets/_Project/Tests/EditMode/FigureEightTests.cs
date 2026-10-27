@@ -27,7 +27,7 @@ namespace CaveGame.Tests
         {
             Assert.AreEqual("Восьмёрка", _knot.displayName);
             Assert.AreEqual(4, _knot.steps.Count);
-            foreach (var step in _knot.steps)
+            foreach (var step in _knot.TraceSteps)
             {
                 Assert.IsFalse(string.IsNullOrWhiteSpace(step.hint));
                 Assert.Greater(step.points.Count, 10);
@@ -38,10 +38,10 @@ namespace CaveGame.Tests
         [Test]
         public void StepsAreContinuous()
         {
-            PolylineTests.AssertVector(_knot.standingPart.Last(), _knot.steps[0].points[0]);
+            PolylineTests.AssertVector(_knot.StandingPart.Last(), _knot.Trace(0).points[0]);
             for (int i = 1; i < _knot.steps.Count; i++)
             {
-                PolylineTests.AssertVector(_knot.steps[i - 1].points.Last(), _knot.steps[i].points[0]);
+                PolylineTests.AssertVector(_knot.Trace(i - 1).points.Last(), _knot.Trace(i).points[0]);
             }
         }
 
@@ -111,8 +111,8 @@ namespace CaveGame.Tests
         [Test]
         public void WorkingEndLeavesAwayFromStandingPart()
         {
-            Vector2 standingDirection = _knot.standingPart[0] - _knot.standingPart.Last();
-            var lastStep = _knot.steps.Last().points;
+            Vector2 standingDirection = _knot.StandingPart[0] - _knot.StandingPart.Last();
+            var lastStep = _knot.TraceSteps.Last().points;
             Vector2 tailDirection = lastStep.Last() - lastStep[0];
             Assert.Less(Vector2.Dot(standingDirection.normalized, tailDirection.normalized), -0.5f);
         }

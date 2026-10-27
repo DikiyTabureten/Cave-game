@@ -27,7 +27,7 @@ namespace CaveGame.Tests
         {
             Assert.AreEqual("Булинь", _knot.displayName);
             Assert.AreEqual(5, _knot.steps.Count);
-            foreach (var step in _knot.steps)
+            foreach (var step in _knot.TraceSteps)
             {
                 Assert.IsFalse(string.IsNullOrWhiteSpace(step.hint));
                 Assert.Greater(step.points.Count, 10);
@@ -38,10 +38,10 @@ namespace CaveGame.Tests
         [Test]
         public void StepsAreContinuous()
         {
-            PolylineTests.AssertVector(_knot.standingPart.Last(), _knot.steps[0].points[0]);
+            PolylineTests.AssertVector(_knot.StandingPart.Last(), _knot.Trace(0).points[0]);
             for (int i = 1; i < _knot.steps.Count; i++)
             {
-                PolylineTests.AssertVector(_knot.steps[i - 1].points.Last(), _knot.steps[i].points[0]);
+                PolylineTests.AssertVector(_knot.Trace(i - 1).points.Last(), _knot.Trace(i).points[0]);
             }
         }
 
@@ -80,8 +80,8 @@ namespace CaveGame.Tests
         public void TailEndsInsideBigLoop()
         {
             // Большая петля — путь шага 2 (вниз, вокруг и обратно к петельке), замкнутый отрезком.
-            var bigLoop = _knot.steps[1].points;
-            Vector2 tail = _knot.steps.Last().points.Last();
+            var bigLoop = _knot.Trace(1).points;
+            Vector2 tail = _knot.TraceSteps.Last().points.Last();
             Assert.IsTrue(IsInside(tail, bigLoop), $"конец {tail} вне большой петли");
         }
 
@@ -89,10 +89,10 @@ namespace CaveGame.Tests
         public void Bowline_CanBeTiedFromStartToFinish()
         {
             var session = new KnotSession(_knot);
-            Assert.IsTrue(session.PointerDown(_knot.steps[0].points[0]));
+            Assert.IsTrue(session.PointerDown(_knot.Trace(0).points[0]));
             for (int s = 0; s < _knot.steps.Count; s++)
             {
-                var points = _knot.steps[s].points;
+                var points = _knot.Trace(s).points;
                 for (int i = 1; i < points.Count; i++)
                 {
                     session.PointerMove(points[i]);

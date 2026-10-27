@@ -1,0 +1,30 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace CaveGame.EditorTools
+{
+    /// <summary>
+    /// Переносит ассеты узлов на схему с прядями и полиморфными шагами: пересобирает их из рецептов на месте,
+    /// GUID и ссылки из каталога сохраняются. Геометрия и тексты не меняются — их задают рецепты.
+    /// </summary>
+    public static class KnotMigration
+    {
+        [MenuItem("Tools/Cave Game/Migrate Knots To Strands")]
+        public static void MigrateAll()
+        {
+            Check(FigureEightRecipe.CreateOrUpdateAsset());
+            Check(TwoHalfHitchesRecipe.CreateOrUpdateAsset());
+            Check(BowlineRecipe.CreateOrUpdateAsset());
+            Check(CounterFigureEightRecipe.CreateOrUpdateAsset());
+            KnotCatalogBuilder.CreateOrUpdate();
+        }
+
+        private static void Check(KnotDefinition knot)
+        {
+            foreach (var error in knot.Validate())
+            {
+                Debug.LogError($"{knot.name}: {error}", knot);
+            }
+        }
+    }
+}

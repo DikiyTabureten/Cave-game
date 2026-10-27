@@ -89,13 +89,7 @@ namespace CaveGame.EditorTools
             knot.displayName = "Булинь";
             knot.description = "Беседочный узел — петля на конце верёвки, которая не затягивается под нагрузкой " +
                                "и легко развязывается потом.";
-            knot.standingPart = built.StandingPart;
-            knot.crossings = built.Crossings;
-            knot.steps = new List<KnotStep>();
-            for (int i = 0; i < built.Steps.Count; i++)
-            {
-                knot.steps.Add(new KnotStep { hint = Hints[i], points = built.Steps[i], tolerance = Tolerance });
-            }
+            KnotAssetUtility.FillSingleStrand(knot, built, Hints, Tolerance);
             return knot;
         }
 

@@ -31,7 +31,7 @@ namespace CaveGame.Tests
         {
             Assert.AreEqual("Штык", _knot.displayName);
             Assert.AreEqual(5, _knot.steps.Count);
-            foreach (var step in _knot.steps)
+            foreach (var step in _knot.TraceSteps)
             {
                 Assert.IsFalse(string.IsNullOrWhiteSpace(step.hint));
                 Assert.Greater(step.points.Count, 10);
@@ -72,10 +72,10 @@ namespace CaveGame.Tests
         [Test]
         public void StepsAreContinuous()
         {
-            PolylineTests.AssertVector(_knot.standingPart.Last(), _knot.steps[0].points[0]);
+            PolylineTests.AssertVector(_knot.StandingPart.Last(), _knot.Trace(0).points[0]);
             for (int i = 1; i < _knot.steps.Count; i++)
             {
-                PolylineTests.AssertVector(_knot.steps[i - 1].points.Last(), _knot.steps[i].points[0]);
+                PolylineTests.AssertVector(_knot.Trace(i - 1).points.Last(), _knot.Trace(i).points[0]);
             }
         }
 
@@ -134,7 +134,7 @@ namespace CaveGame.Tests
         public void HalfHitchesHaveTheSameShape()
         {
             // Одинаковая форма: длина пути и ширина обноса совпадают у всех трёх.
-            var lengths = HitchSteps.Select(step => new Polyline(_knot.steps[step].points).Length).ToArray();
+            var lengths = HitchSteps.Select(step => new Polyline(_knot.Trace(step).points).Length).ToArray();
             var widths = HitchSteps.Select(step =>
             {
                 var c = StepCrossings(step);
@@ -151,7 +151,7 @@ namespace CaveGame.Tests
         [Test]
         public void Tail_IsAtLeastTwiceTheOldOneAndNotShorterThanHalfHitch()
         {
-            float tail = new Polyline(_knot.steps[TailStep].points).Length;
+            float tail = new Polyline(_knot.Trace(TailStep).points).Length;
             const float oldTail = 0.8f;
             var hitch = StepCrossings(HitchSteps[0]);
             float hitchWidth = Mathf.Abs(hitch[1].position.x - hitch[0].position.x);
@@ -166,8 +166,8 @@ namespace CaveGame.Tests
             var longer = TwoHalfHitchesRecipe.CreateDefinition(TwoHalfHitchesRecipe.DefaultTailLength + 1f);
             try
             {
-                float baseTail = new Polyline(_knot.steps[TailStep].points).Length;
-                float longTail = new Polyline(longer.steps[TailStep].points).Length;
+                float baseTail = new Polyline(_knot.Trace(TailStep).points).Length;
+                float longTail = new Polyline(longer.Trace(TailStep).points).Length;
                 Assert.AreEqual(baseTail + 1f, longTail, 0.05f);
             }
             finally
@@ -179,9 +179,9 @@ namespace CaveGame.Tests
         [Test]
         public void Tail_LiesAlongStandingPartAwayFromSupport()
         {
-            var tail = _knot.steps[TailStep].points;
+            var tail = _knot.Trace(TailStep).points;
             Vector2 direction = tail.Last() - tail[0];
-            Vector2 standingAway = _knot.standingPart[0] - _knot.standingPart.Last();
+            Vector2 standingAway = _knot.StandingPart[0] - _knot.StandingPart.Last();
             Assert.Greater(Vector2.Dot(direction.normalized, standingAway.normalized), 0.9f, "хвост уходит от опоры вдоль коренной");
             Assert.IsEmpty(StepCrossings(TailStep), "хвост ничего не пересекает");
         }
@@ -190,8 +190,8 @@ namespace CaveGame.Tests
         public void Tail_DoesNotOverlapHalfHitches()
         {
             // Кроме самого начала (оно общее с третьим полуштыком), хвост держится в стороне от полуштыков.
-            var tail = new Polyline(_knot.steps[TailStep].points);
-            var hitchPoints = HitchSteps.SelectMany(step => _knot.steps[step].points).ToList();
+            var tail = new Polyline(_knot.Trace(TailStep).points);
+            var hitchPoints = HitchSteps.SelectMany(step => _knot.Trace(step).points).ToList();
             for (float d = 0.6f; d <= tail.Length; d += 0.1f)
             {
                 Vector2 p = tail.PointAt(d);
@@ -204,10 +204,10 @@ namespace CaveGame.Tests
         public void TwoHalfHitches_CanBeTiedFromStartToFinish()
         {
             var session = new KnotSession(_knot);
-            Assert.IsTrue(session.PointerDown(_knot.steps[0].points[0]));
+            Assert.IsTrue(session.PointerDown(_knot.Trace(0).points[0]));
             for (int s = 0; s < _knot.steps.Count; s++)
             {
-                var points = _knot.steps[s].points;
+                var points = _knot.Trace(s).points;
                 for (int i = 1; i < points.Count; i++)
                 {
                     session.PointerMove(points[i]);

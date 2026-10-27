@@ -62,7 +62,15 @@ namespace CaveGame
 
         public void ShowDeviation(bool visible)
         {
+            _deviation.text = "Верни конец к пунктиру";
             _deviation.enabled = visible;
+        }
+
+        /// <summary>Схватили конец не той пряди: подсказываем, какой нужен.</summary>
+        public void ShowWrongStrand()
+        {
+            _deviation.text = "Это другой конец. Возьми тот, у которого пунктир";
+            _deviation.enabled = true;
         }
 
         public void ShowCompletion(bool visible)

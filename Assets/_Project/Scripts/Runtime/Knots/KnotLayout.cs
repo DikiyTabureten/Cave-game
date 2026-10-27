@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Вся верёвка одной ломаной: коренная часть, затем шаги подряд.
+    /// Вся главная прядь одной ломаной: коренная часть, затем её шаги по точкам подряд.
     /// Переводит «шаг + расстояние внутри шага» в расстояние вдоль всей верёвки и обратно.
     /// </summary>
     public sealed class KnotLayout
@@ -12,11 +12,11 @@ namespace CaveGame
         private readonly float[] _stepStarts;
         private readonly Polyline[] _steps;
 
-        public KnotLayout(KnotDefinition knot) : this(knot.standingPart, knot.steps)
+        public KnotLayout(KnotDefinition knot) : this(knot.StandingPart, knot.TraceSteps)
         {
         }
 
-        public KnotLayout(IReadOnlyList<Vector2> standingPart, IReadOnlyList<KnotStep> steps)
+        public KnotLayout(IReadOnlyList<Vector2> standingPart, IReadOnlyList<TraceStep> steps)
             : this(standingPart, ToPointLists(steps))
         {
         }
@@ -93,7 +93,7 @@ namespace CaveGame
             return KnotCrossing.StandingPart;
         }
 
-        private static IReadOnlyList<IReadOnlyList<Vector2>> ToPointLists(IReadOnlyList<KnotStep> steps)
+        private static IReadOnlyList<IReadOnlyList<Vector2>> ToPointLists(IReadOnlyList<TraceStep> steps)
         {
             var result = new List<IReadOnlyList<Vector2>>(steps.Count);
             foreach (var step in steps)

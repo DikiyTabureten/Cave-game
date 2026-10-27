@@ -25,6 +25,10 @@ namespace CaveGame
             new Color(1f, 0.55f, 0.78f),  // розовый
             new Color(0.95f, 0.9f, 0.35f) // жёлтый
         };
+        [Tooltip("Коренная часть второй пряди (у встречных узлов)")]
+        public Color secondStandingColor = new Color(0.6f, 0.78f, 0.92f);
+        [Tooltip("Непрозрачность хвата на конце неактивной пряди: его видно, но он приглушён")]
+        [Range(0f, 1f)] public float inactiveEndAlpha = 0.35f;
         [Tooltip("Тёмная обводка вокруг всей верёвки")]
         public Color outlineColor = new Color(0.12f, 0.08f, 0.04f);
         [Min(1f)] public float outlineScale = 1.35f;

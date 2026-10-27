@@ -36,6 +36,9 @@ namespace CaveGame
         private KnotSession _session;
         private KnotLayout _layout;
         private KnotRopeView _ropeView;
+        // Пряди, повторяющие путь главной, и индексы их шагов.
+        private readonly List<(int stepIndex, FollowStrandView view)> _followViews = new List<(int, FollowStrandView)>();
+        private StrandEndsView _strandEnds;
         private KnotGuideView _guideView;
         private KnotHud _hud;
         private IPointerInput _input;
@@ -74,9 +77,16 @@ namespace CaveGame
 
             if (_knot.HasSupport) new KnotSupportView(transform, _knot.support, lineMaterial, visuals);
             _ropeView = new KnotRopeView(transform, _knot, _layout, lineMaterial, visuals);
+            for (int i = 0; i < _knot.steps.Count; i++)
+            {
+                if (!(_knot.steps[i] is FollowStep)) continue;
+                _followViews.Add((i, new FollowStrandView(transform, _knot, i, _layout, _ropeView, lineMaterial, visuals)));
+            }
+
             // На телефоне хват крупнее: палец закрывает маленький кружок, а конец верёвки должно быть видно.
             float gripDiameter = visuals.gripDiameter * (mobile ? visuals.mobileGripScale : 1f);
             _guideView = new KnotGuideView(transform, lineMaterial, visuals, gripDiameter);
+            _strandEnds = new StrandEndsView(transform, _knot.strands, lineMaterial, visuals, gripDiameter);
             _hud = new KnotHud(transform, _knot, visuals, _navigator.HasNext);
             _hud.RestartRequested += Restart;
             _hud.NextRequested += OpenNextKnot;
@@ -158,20 +168,42 @@ namespace CaveGame
         private void Render()
         {
             bool completed = _session.State == KnotSessionState.Completed;
-            float drawn = completed
+            int current = _session.CurrentStepIndex;
+            // Главная прядь уложена целиком, когда её шаги по точкам пройдены.
+            float drawn = completed || current >= _layout.StepCount
                 ? _layout.Rope.Length
-                : _layout.ToRopeDistance(_session.CurrentStepIndex, _session.StepDistance);
+                : _layout.ToRopeDistance(current, _session.StepDistance);
             _ropeView.Render(drawn);
+
+            foreach (var (stepIndex, view) in _followViews)
+            {
+                float laid = completed || current > stepIndex ? float.MaxValue
+                    : current == stepIndex ? _session.StepDistance
+                    : 0f;
+                view.Render(laid);
+            }
 
             if (completed)
             {
                 _guideView.Hide();
+                _strandEnds.Hide();
                 return;
             }
 
-            _guideView.Render(_layout.Step(_session.CurrentStepIndex), _session.StepDistance, _session.EndPosition,
-                _pointer, _session.IsHolding, _session.IsDeviating);
-            _hud.ShowDeviation(_session.IsHolding && _session.IsDeviating);
+            _strandEnds.Render(_session);
+            var path = _session.CurrentPath;
+            if (path != null)
+            {
+                _guideView.Render(path, _session.StepDistance, _session.EndPosition,
+                    _pointer, _session.IsHolding, _session.IsDeviating);
+            }
+            else
+            {
+                _guideView.Hide();
+            }
+
+            if (_session.WrongStrandId != null) _hud.ShowWrongStrand();
+            else _hud.ShowDeviation(_session.IsHolding && _session.IsDeviating);
         }
 
         private void OnCompleted()
@@ -204,6 +236,16 @@ namespace CaveGame
             {
                 min = Vector2.Min(min, rope[i]);
                 max = Vector2.Max(max, rope[i]);
+            }
+
+            // Остальные пряди тоже в кадре: их коренные части лежат в стороне от главной.
+            for (int s = 1; s < _knot.strands.Count; s++)
+            {
+                foreach (var point in _knot.strands[s].startPath)
+                {
+                    min = Vector2.Min(min, point);
+                    max = Vector2.Max(max, point);
+                }
             }
 
             // Опора тоже должна целиком попадать в кадр.

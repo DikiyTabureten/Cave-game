@@ -11,77 +11,131 @@ namespace CaveGame
     }
 
     /// <summary>
-    /// Состояние вязки одного узла. Чистая логика: получает позиции указателя в координатах узла,
-    /// ничего не знает о вводе и отрисовке.
+    /// Состояние вязки одного узла — раннер шагов. Чистая логика: получает позиции указателя в координатах узла,
+    /// ничего не знает о вводе и отрисовке. Проверку каждого шага делает его <see cref="IStepChecker"/>.
     /// </summary>
     public sealed class KnotSession
     {
-        // Насколько близко к концу шага нужно подойти, чтобы шаг засчитался.
-        private const float StepEndEpsilon = 0.02f;
-
-        private readonly Polyline[] _paths;
-        private readonly float[] _tolerances;
+        private readonly IReadOnlyList<Strand> _strands;
+        private readonly IReadOnlyList<KnotStep> _steps;
+        private readonly IStepChecker[] _checkers;
         private readonly float _grabRadius;
-        private readonly float _maxAdvance;
+        private RopeState _state;
 
         /// <param name="toleranceScale">Множитель допуска и радиуса захвата: на тач-экране палец толще курсора.</param>
         public KnotSession(KnotDefinition knot, float toleranceScale = 1f)
-            : this(knot.steps, knot.grabRadius, knot.maxAdvance, toleranceScale)
+            : this(knot.strands, knot.steps, knot.grabRadius, knot.maxAdvance, toleranceScale)
         {
         }
 
+        /// <summary>Узел из одной пряди, которая начинается в начале первого шага.</summary>
         /// <param name="grabRadius">Насколько близко к концу верёвки нужно нажать, чтобы его схватить.</param>
         /// <param name="maxAdvance">Окно поиска вдоль пути за одно движение: защищает от перескока.</param>
         /// <param name="toleranceScale">Множитель допуска и радиуса захвата: на тач-экране палец толще курсора.</param>
         public KnotSession(IReadOnlyList<KnotStep> steps, float grabRadius, float maxAdvance, float toleranceScale = 1f)
+            : this(ImplicitStrands(steps), steps, grabRadius, maxAdvance, toleranceScale)
+        {
+        }
+
+        public KnotSession(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps, float grabRadius, float maxAdvance,
+            float toleranceScale = 1f)
         {
             if (steps == null || steps.Count == 0)
             {
                 throw new ArgumentException("У узла должен быть хотя бы один шаг.", nameof(steps));
             }
 
-            _paths = new Polyline[steps.Count];
-            _tolerances = new float[steps.Count];
+            _strands = strands;
+            _steps = steps;
+            var context = new StepCheckerContext(toleranceScale, maxAdvance);
+            _checkers = new IStepChecker[steps.Count];
             for (int i = 0; i < steps.Count; i++)
             {
-                _paths[i] = new Polyline(steps[i].points);
-                _tolerances[i] = steps[i].tolerance * toleranceScale;
+                _checkers[i] = steps[i].CreateChecker(context);
             }
 
             _grabRadius = grabRadius * toleranceScale;
-            _maxAdvance = maxAdvance;
+            Reset();
         }
 
         /// <summary>Шаг пройден до конца. Аргумент — индекс пройденного шага.</summary>
         public event Action<int> StepCompleted;
 
+        /// <summary>Шаг провален (например, петля скручена не в ту сторону) и начат заново.</summary>
+        public event Action<int> StepFailed;
+
         /// <summary>Пройден последний шаг.</summary>
         public event Action Completed;
 
+        /// <summary>Схватили конец не той пряди. Аргумент — её имя. Мягкая ошибка: прогресс не меняется.</summary>
+        public event Action<string> WrongStrandGrabbed;
+
+        /// <summary>Прядь, конец которой ошибочно держат сейчас; null — такой нет.</summary>
+        public string WrongStrandId { get; private set; }
+
+        public IReadOnlyList<Strand> Strands => _strands;
+
         public KnotSessionState State { get; private set; } = KnotSessionState.InProgress;
-        public int StepCount => _paths.Length;
+        public int StepCount => _checkers.Length;
         public int CurrentStepIndex { get; private set; }
 
+        /// <summary>Прядь, конец которой ведётся на текущем шаге.</summary>
+        public string CurrentStrandId => _steps[CurrentIndex].strandId;
+
+        /// <summary>Как сейчас лежат пряди.</summary>
+        public RopeState Rope => _state;
+
+        /// <summary>Проверяльщик текущего шага.</summary>
+        public IStepChecker CurrentChecker => _checkers[CurrentIndex];
+
         /// <summary>Пройденное расстояние вдоль пути текущего шага.</summary>
-        public float StepDistance { get; private set; }
+        public float StepDistance => State == KnotSessionState.Completed || CurrentPathChecker == null
+            ? 0f
+            : CurrentPathChecker.Distance;
 
         /// <summary>Прогресс текущего шага от 0 до 1.</summary>
-        public float StepProgress => State == KnotSessionState.Completed ? 1f : StepDistance / CurrentPath.Length;
+        public float StepProgress
+        {
+            get
+            {
+                if (State == KnotSessionState.Completed) return 1f;
+                var path = CurrentPathChecker;
+                return path == null ? 0f : path.Distance / path.Path.Length;
+            }
+        }
 
         /// <summary>Игрок держит конец верёвки.</summary>
         public bool IsHolding { get; private set; }
 
-        /// <summary>Указатель ушёл с пути дальше допуска.</summary>
+        /// <summary>Указатель ушёл с того, что требует шаг, дальше допуска.</summary>
         public bool IsDeviating { get; private set; }
 
         /// <summary>Текущее положение ходового конца.</summary>
-        public Vector2 EndPosition => State == KnotSessionState.Completed
-            ? _paths[_paths.Length - 1].End
-            : CurrentPath.PointAt(StepDistance);
+        public Vector2 EndPosition
+        {
+            get
+            {
+                var path = State == KnotSessionState.Completed ? null : CurrentPathChecker;
+                return path != null ? path.Path.PointAt(path.Distance) : _state.EndOf(_steps[CurrentIndex].strandId);
+            }
+        }
 
-        public float CurrentTolerance => _tolerances[Mathf.Min(CurrentStepIndex, _paths.Length - 1)];
+        public float CurrentTolerance => CurrentPathChecker?.Tolerance ?? 0f;
 
-        private Polyline CurrentPath => _paths[Mathf.Min(CurrentStepIndex, _paths.Length - 1)];
+        /// <summary>Линия, по которой ложится конец на текущем шаге; null — у шага её нет.</summary>
+        public Polyline CurrentPath => CurrentPathChecker?.Path;
+
+        /// <summary>Где сейчас конец пряди: у активной — там, куда его довели на текущем шаге.</summary>
+        public Vector2 StrandEnd(string strandId)
+        {
+            return State != KnotSessionState.Completed && strandId == CurrentStrandId
+                ? EndPosition
+                : _state.EndOf(strandId);
+        }
+
+        private int CurrentIndex => Mathf.Min(CurrentStepIndex, _checkers.Length - 1);
+
+        private IPathStepChecker CurrentPathChecker => _checkers[CurrentIndex] as IPathStepChecker;
 
         /// <summary>
         /// Нажатие. Конец верёвки хватается, только если нажали рядом с ним.
@@ -92,52 +146,80 @@ namespace CaveGame
 
             IsHolding = Vector2.Distance(position, EndPosition) <= _grabRadius;
             IsDeviating = false;
-            return IsHolding;
+            WrongStrandId = null;
+            if (IsHolding)
+            {
+                CurrentChecker.OnPointer(new KnotPointerSample(PointerPhase.Pressed, position));
+                return true;
+            }
+
+            WrongStrandId = FindOtherStrandEnd(position);
+            if (WrongStrandId != null) WrongStrandGrabbed?.Invoke(WrongStrandId);
+            return false;
+        }
+
+        /// <summary>Конец какой неактивной подвижной пряди лежит под указателем; null — никакой.</summary>
+        private string FindOtherStrandEnd(Vector2 position)
+        {
+            string current = CurrentStrandId;
+            foreach (var strand in _strands)
+            {
+                if (strand.fixedOnly || strand.id == current) continue;
+                if (Vector2.Distance(position, _state.EndOf(strand.id)) <= _grabRadius) return strand.id;
+            }
+            return null;
         }
 
         public void PointerMove(Vector2 position)
         {
             if (!IsHolding || State == KnotSessionState.Completed) return;
 
-            var path = CurrentPath;
-            // Ищем только рядом с концом: так нельзя перескочить на соседний виток или далеко вперёд.
-            float closest = path.ClosestDistance(position, StepDistance - _maxAdvance, StepDistance + _maxAdvance, out float gap);
+            var status = CurrentChecker.OnPointer(new KnotPointerSample(PointerPhase.Moved, position));
+            IsDeviating = CurrentChecker.IsDeviating;
 
-            IsDeviating = gap > CurrentTolerance;
-            if (IsDeviating) return;
-
-            if (closest > StepDistance)
-            {
-                StepDistance = closest;
-            }
-
-            if (StepDistance >= path.Length - StepEndEpsilon)
+            if (status == StepStatus.Completed)
             {
                 CompleteStep();
+            }
+            else if (status == StepStatus.Failed)
+            {
+                CurrentChecker.Begin(_state);
+                IsDeviating = true;
+                StepFailed?.Invoke(CurrentStepIndex);
             }
         }
 
         public void PointerUp()
         {
+            if (IsHolding && State != KnotSessionState.Completed)
+            {
+                CurrentChecker.OnPointer(new KnotPointerSample(PointerPhase.Released, EndPosition));
+            }
             IsHolding = false;
             IsDeviating = false;
+            WrongStrandId = null;
         }
 
         public void Reset()
         {
             State = KnotSessionState.InProgress;
             CurrentStepIndex = 0;
-            StepDistance = 0f;
             IsHolding = false;
             IsDeviating = false;
+            WrongStrandId = null;
+            _state = new RopeState(_strands);
+            _checkers[0].Begin(_state);
         }
 
         private void CompleteStep()
         {
             int finished = CurrentStepIndex;
-            StepDistance = 0f;
+            if (_checkers[finished] is IPathStepChecker path)
+            {
+                _state.Append(_steps[finished].strandId, ToList(path.Path));
+            }
 
-            if (finished == _paths.Length - 1)
+            if (finished == _checkers.Length - 1)
             {
                 State = KnotSessionState.Completed;
                 IsHolding = false;
@@ -148,7 +230,39 @@ namespace CaveGame
             }
 
             CurrentStepIndex++;
+            _checkers[CurrentStepIndex].Begin(_state);
+            // Следующий шаг ведёт другую прядь: её конец нужно взять заново.
+            if (_steps[CurrentStepIndex].strandId != _steps[finished].strandId)
+            {
+                IsHolding = false;
+                IsDeviating = false;
+            }
             StepCompleted?.Invoke(finished);
+        }
+
+        private static List<Vector2> ToList(Polyline line)
+        {
+            var points = new List<Vector2>(line.Count);
+            for (int i = 0; i < line.Count; i++) points.Add(line[i]);
+            return points;
+        }
+
+        /// <summary>
+        /// Пряди для узла, заданного только шагами: каждая начинается в начале своего первого шага по точкам.
+        /// </summary>
+        private static List<Strand> ImplicitStrands(IReadOnlyList<KnotStep> steps)
+        {
+            var strands = new List<Strand>();
+            foreach (var step in steps)
+            {
+                if (strands.Exists(s => s.id == step.strandId)) continue;
+                if (!(step is TraceStep trace))
+                {
+                    throw new ArgumentException($"Прядь «{step.strandId}» должна начинаться с шага по точкам.", nameof(steps));
+                }
+                strands.Add(new Strand { id = step.strandId, startPath = new List<Vector2> { trace.points[0] } });
+            }
+            return strands;
         }
     }
 }

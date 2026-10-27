@@ -118,14 +118,8 @@ namespace CaveGame.EditorTools
             knot.name = "TwoHalfHitches";
             knot.displayName = "Штык";
             knot.description = "Простой штык надёжно привязывает верёвку к опоре: перекладине, дереву или кольцу.";
-            knot.standingPart = built.StandingPart;
-            knot.crossings = built.Crossings;
+            KnotAssetUtility.FillSingleStrand(knot, built, hints, Tolerance);
             knot.support = support;
-            knot.steps = new List<KnotStep>();
-            for (int i = 0; i < built.Steps.Count; i++)
-            {
-                knot.steps.Add(new KnotStep { hint = hints[i], points = built.Steps[i], tolerance = Tolerance });
-            }
             return knot;
         }
 

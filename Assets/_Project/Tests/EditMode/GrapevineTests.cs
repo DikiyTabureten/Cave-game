@@ -118,7 +118,8 @@ namespace CaveGame.Tests
             // В середине верёвки лежат рядом, ближе зазора пучка: витки обматывают их как одну.
             var lineB = new Polyline(b);
             lineB.ClosestDistance(new Vector2(0f, a[0].y), 0f, lineB.Length, out float gap);
-            Assert.Less(gap, new WrapStep().bundleGap);
+            Assert.Less(gap, GrapevineRecipe.BundleGap);
+            Assert.Greater(gap, 3f * new KnotVisualSettings().ropeWidth, "между верёвками видна щель шире верёвки");
         }
 
         [Test]
@@ -142,13 +143,16 @@ namespace CaveGame.Tests
                 .OrderBy(c => c.distance).Select(c => c.position.x).ToArray();
             Assert.AreEqual(4, bCrossings.Length, "два витка — по два пересечения с B");
             Assert.Less(bCrossings[2], bCrossings[0], "второй виток ближе к коренной A");
+            float ropeWidth = new KnotVisualSettings().ropeWidth;
+            Assert.Greater(bCrossings[0] - bCrossings[1], 2f * ropeWidth, "между ветвями витка видна щель");
+            Assert.Greater(bCrossings[1] - bCrossings[2], 2f * ropeWidth, "между витками видна щель");
 
             // Половины затянуты и сходятся: первая — справа от центра, вторая — слева, между ними меньше витка.
             float firstHalf = Enumerable.Range(0, 3).SelectMany(i => _knot.Trace(i).points).Min(p => p.x);
             float secondHalf = Enumerable.Range(3, 3).SelectMany(i => _knot.Trace(i).points).Max(p => p.x);
             Assert.Greater(firstHalf, 0f);
             Assert.Less(secondHalf, 0f);
-            Assert.Less(firstHalf - secondHalf, 1.2f);
+            Assert.Less(firstHalf - secondHalf, 1.5f * (bCrossings[0] - bCrossings[2]), "меньше полутора витков");
         }
 
         [Test]
@@ -232,7 +236,7 @@ namespace CaveGame.Tests
         private WrapStep Wrap(int index) => (WrapStep)_knot.steps[index];
 
         [Test]
-        public void Steps_WrapTuckTail_ForEachHalf()
+        public void Steps_WrapTuckTail_ForEachHalf_BundleCoversBothRopes()
         {
             CollectionAssert.IsEmpty(_knot.Validate());
             Assert.AreEqual("Грейпвайн", _knot.displayName);
@@ -245,6 +249,9 @@ namespace CaveGame.Tests
                 Assert.AreEqual(2, step.turns);
                 CollectionAssert.AreEqual(new[] { other }, step.TargetStrandIds(), "чужая верёвка");
                 Assert.IsTrue(step.includeOwnStandingPart, "и свой отрезок — пучок");
+                Assert.AreEqual(GrapevineRecipe.BundleGap, step.bundleGap);
+                // Кончик на всём пунктире витков достаточно близко к пучку, чтобы движение учитывалось.
+                Assert.Greater(step.reach, 2f);
                 Assert.IsTrue(step.standingPartOnly);
                 Assert.AreEqual(WrapAdvance.TowardPoint, step.advance, "витки идут к своей коренной");
                 Assert.Greater(step.guidePoints.Count, 10);

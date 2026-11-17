@@ -24,10 +24,21 @@ namespace CaveGame.EditorTools
 
         private const float Spacing = 0.05f;
         private const float Tolerance = 0.35f;
-        // Контрольные точки записаны в маленьком масштабе, в игре узел крупнее.
-        private const float Scale = 1.6f;
-        // Половина расстояния между верёвками в масштабе контрольных точек.
+        // Контрольные точки записаны в маленьком масштабе, в игре узел крупнее. Масштаб крупный, а коренные части
+        // короткие: камера вписывает узел целиком, и витки с промежутками между ними видны крупно, а верёвка
+        // на экране не тоньше, чем у других узлов.
+        private const float Scale = 2.6f;
+        // Половина расстояния между верёвками в масштабе контрольных точек: между ними видна щель шире верёвки.
         private const float Gap = 0.15f;
+
+        /// <summary>
+        /// Верёвки ближе этого друг к другу витки обматывают как одну (<see cref="WrapStep.bundleGap"/>):
+        /// больше расстояния между верёвками (2 · <see cref="Gap"/> · <see cref="Scale"/> = 0.78) с запасом.
+        /// </summary>
+        public const float BundleGap = 1f;
+
+        // Насколько далеко от пучка может уйти кончик при витках: верх первого витка — около 2 от осевой.
+        private const float WrapReach = 2.5f;
 
         private const string WrapHint = "Два витка вокруг обеих";
         private const string TuckHint = "Протяни под витками";
@@ -38,7 +49,7 @@ namespace CaveGame.EditorTools
         // Верёвка A: коренная слева, в середине — вдоль B, конец загибается вверх справа от центра.
         private static readonly Vector2[] StandingA =
         {
-            new Vector2(-5f, Gap), new Vector2(-2f, Gap), new Vector2(1.2f, Gap), new Vector2(1.5f, 0.3f),
+            new Vector2(-3.2f, Gap), new Vector2(-1.2f, Gap), new Vector2(1.2f, Gap), new Vector2(1.5f, 0.3f),
             new Vector2(1.65f, 0.55f)
         };
 
@@ -101,6 +112,7 @@ namespace CaveGame.EditorTools
             {
                 strandId = StrandA, hint = WrapHint,
                 targetStrandIds = new List<string> { StrandB }, includeOwnStandingPart = true, standingPartOnly = true,
+                bundleGap = BundleGap, reach = WrapReach,
                 // Пучок идёт вдоль B (справа налево): «над» — сверху вниз, то есть справа налево — clockwise = false.
                 turns = 2, clockwise = false, minSpacing = WrapStep.DefaultMinSpacing,
                 advance = WrapAdvance.TowardPoint, advancePoint = a.startPath[0],

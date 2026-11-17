@@ -91,6 +91,38 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void GrabbingEndOfFixedStrand_RaisesWrongStrand_AndDoesNotTakeIt()
+        {
+            // B неподвижна (fixedOnly) и шагов не имеет: её конец взять нельзя, но захват — мягкая ошибка.
+            var strands = new List<Strand>
+            {
+                new Strand { id = "A", startPath = new List<Vector2> { new Vector2(-2f, 0f), Vector2.zero } },
+                new Strand
+                {
+                    id = "B", fixedOnly = true,
+                    startPath = new List<Vector2> { new Vector2(5f, 2f), new Vector2(3f, 2f) }
+                }
+            };
+            var steps = new List<KnotStep>
+            {
+                new TraceStep
+                {
+                    strandId = "A", hint = "A",
+                    points = new List<Vector2> { Vector2.zero, new Vector2(1f, 0f), new Vector2(2f, 0f) }
+                }
+            };
+            var session = new KnotSession(strands, steps, GrabRadius, MaxAdvance);
+            string wrong = null;
+            session.WrongStrandGrabbed += id => wrong = id;
+
+            Assert.IsFalse(session.PointerDown(new Vector2(3f, 2f)));
+            Assert.AreEqual("B", wrong);
+            Assert.AreEqual("B", session.WrongStrandId);
+            Assert.IsFalse(session.IsHolding);
+            Assert.AreEqual("A", session.CurrentStrandId);
+        }
+
+        [Test]
         public void StrandB_FollowsA_AndCompletesKnot()
         {
             var session = AfterStrandA();

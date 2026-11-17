@@ -5,12 +5,14 @@ namespace CaveGame
 {
     /// <summary>
     /// Концы неактивных прядей: приглушённые кружки, чтобы было видно, где второй конец.
-    /// Если игрок схватил не тот конец, кружок на нём краснеет.
+    /// Если игрок схватил не тот конец, кружок на нём краснеет. Конец неподвижной пряди кружком не отмечен —
+    /// он появляется, только когда его схватили по ошибке.
     /// </summary>
     public sealed class StrandEndsView
     {
         private readonly KnotVisualSettings _settings;
         private readonly List<Strand> _strands = new List<Strand>();
+        private readonly List<bool> _fixed = new List<bool>();
         private readonly List<SpriteRenderer> _ends = new List<SpriteRenderer>();
 
         public StrandEndsView(Transform parent, IReadOnlyList<Strand> strands, Material material, KnotVisualSettings settings,
@@ -23,8 +25,8 @@ namespace CaveGame
             root.SetParent(parent, false);
             foreach (var strand in strands)
             {
-                if (strand.fixedOnly) continue;
                 _strands.Add(strand);
+                _fixed.Add(strand.fixedOnly);
                 _ends.Add(KnotGuideView.CreateCircle(root, $"End{strand.id}", material, diameter, KnotSorting.OverlayOrder + 1));
             }
         }
@@ -37,12 +39,13 @@ namespace CaveGame
                 string id = _strands[i].id;
                 var end = _ends[i];
                 // Конец активной пряди рисует хват.
-                end.enabled = !completed && id != session.CurrentStrandId;
+                bool wrong = id == session.WrongStrandId;
+                end.enabled = !completed && id != session.CurrentStrandId && (!_fixed[i] || wrong);
                 if (!end.enabled) continue;
 
                 end.transform.localPosition = session.StrandEnd(id);
-                Color color = id == session.WrongStrandId ? _settings.errorColor : _settings.gripColor;
-                if (id != session.WrongStrandId) color.a *= _settings.inactiveEndAlpha;
+                Color color = wrong ? _settings.errorColor : _settings.gripColor;
+                if (!wrong) color.a *= _settings.inactiveEndAlpha;
                 end.color = color;
             }
         }

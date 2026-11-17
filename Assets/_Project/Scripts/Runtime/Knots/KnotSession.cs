@@ -168,13 +168,16 @@ namespace CaveGame
             return false;
         }
 
-        /// <summary>Конец какой неактивной подвижной пряди лежит под указателем; null — никакой.</summary>
+        /// <summary>
+        /// Конец какой неактивной пряди лежит под указателем; null — никакой. Неподвижная прядь тоже считается:
+        /// взять её нельзя, но захват — та же мягкая ошибка «не тот конец».
+        /// </summary>
         private string FindOtherStrandEnd(Vector2 position)
         {
             string current = CurrentStrandId;
             foreach (var strand in _strands)
             {
-                if (strand.fixedOnly || strand.id == current) continue;
+                if (strand.id == current) continue;
                 if (Vector2.Distance(position, _state.EndOf(strand.id)) <= _grabRadius) return strand.id;
             }
             return null;

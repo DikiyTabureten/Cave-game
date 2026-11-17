@@ -93,6 +93,57 @@ namespace CaveGame
             return KnotCrossing.StandingPart;
         }
 
+        /// <summary>Как рисуется перехлёст: где верхний участок, когда он появляется и какой он длины.</summary>
+        public readonly struct CrossingDraw
+        {
+            public readonly KnotCrossing Crossing;
+            public readonly string UpperStrandId;
+            /// <summary>Шаг верхнего участка или <see cref="KnotCrossing.StandingPart"/>.</summary>
+            public readonly int UpperStep;
+            /// <summary>Центр верхнего участка вдоль верёвки его пряди.</summary>
+            public readonly float UpperDistance;
+            /// <summary>Где вдоль верёвки ведомой пряди она проходит пересечение.</summary>
+            public readonly float MovingDistance;
+            public readonly float HalfLength;
+
+            public CrossingDraw(KnotCrossing crossing, string upperStrandId, int upperStep, float upperDistance,
+                float movingDistance, float halfLength)
+            {
+                Crossing = crossing;
+                UpperStrandId = upperStrandId;
+                UpperStep = upperStep;
+                UpperDistance = upperDistance;
+                MovingDistance = movingDistance;
+                HalfLength = halfLength;
+            }
+        }
+
+        /// <summary>
+        /// Перехлёсты, поверх которых что-то рисуется (верёвка под опорой не в счёт: опора и так выше), по порядку данных.
+        /// </summary>
+        public List<CrossingDraw> DrawableCrossings(KnotDefinition knot, float maxHalf, float ropeWidth)
+        {
+            // Все проходы верёвки через пересечения: по ним укорачиваем верхние участки в тесных местах.
+            var passes = new List<float>();
+            foreach (var crossing in knot.crossings)
+            {
+                passes.Add(ToRopeDistance(crossing.stepIndex, crossing.distance));
+                if (!crossing.IsAnchor) passes.Add(ToRopeDistance(crossing.otherStepIndex, crossing.otherDistance));
+            }
+
+            var result = new List<CrossingDraw>();
+            foreach (var crossing in knot.crossings)
+            {
+                if (crossing.IsAnchor && !crossing.isOver) continue;
+                float upper = UpperRopeDistance(crossing);
+                int upperStep = FromRopeDistance(upper, out _);
+                result.Add(new CrossingDraw(crossing, knot.PrimaryStrand.id, upperStep, upper,
+                    ToRopeDistance(crossing.stepIndex, crossing.distance),
+                    CrossingBridge.HalfLength(upper, passes, maxHalf, ropeWidth)));
+            }
+            return result;
+        }
+
         private static IReadOnlyList<IReadOnlyList<Vector2>> ToPointLists(IReadOnlyList<TraceStep> steps)
         {
             var result = new List<IReadOnlyList<Vector2>>(steps.Count);

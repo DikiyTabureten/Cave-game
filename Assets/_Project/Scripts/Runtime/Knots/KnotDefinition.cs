@@ -104,6 +104,14 @@ namespace CaveGame
 
         public AnchorDefinition FindAnchor(string id) => anchors?.Find(a => a.id == id);
 
+        /// <summary>Прядь уложенного участка перехлёста; пусто — перехлёст с опорой.</summary>
+        public string OtherStrandOf(KnotCrossing crossing)
+        {
+            if (crossing.IsAnchor) return "";
+            if (crossing.otherStepIndex == KnotCrossing.StandingPart) return PrimaryStrand?.id ?? "";
+            return steps[crossing.otherStepIndex].strandId;
+        }
+
         /// <summary>
         /// Проверяет согласованность данных. Пустой список — всё в порядке.
         /// </summary>

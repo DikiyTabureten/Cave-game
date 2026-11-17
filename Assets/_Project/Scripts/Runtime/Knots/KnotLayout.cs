@@ -4,63 +4,165 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Вся главная прядь одной ломаной: коренная часть, затем её шаги по точкам подряд.
-    /// Переводит «шаг + расстояние внутри шага» в расстояние вдоль всей верёвки и обратно.
+    /// Уложенная по данным верёвка всех прядей, разбитая на «цепочки» — непрерывные ломаные. Цепочка — коренная часть
+    /// пряди и/или её ходы по точкам подряд, пока между ними нет обмотки или повтора пути этой пряди (их рисуют свои
+    /// представления). Переводит «шаг + расстояние внутри шага» в расстояние вдоль цепочки и обратно.
+    /// Цепочка 0 — главная прядь от начала коренной части: с ней работают старые методы (<see cref="Rope"/> и т. п.).
     /// </summary>
     public sealed class KnotLayout
     {
-        private readonly float[] _stepStarts;
-        private readonly Polyline[] _steps;
+        // Точки ближе этого считаются одной: стык шагов.
+        private const float JointDistance = 1e-4f;
 
-        public KnotLayout(KnotDefinition knot) : this(knot.StandingPart, knot.TraceSteps)
+        /// <summary>Участок цепочки: коренная часть или шаг.</summary>
+        public readonly struct ChainPart
         {
-        }
+            /// <summary>Индекс шага или <see cref="KnotCrossing.StandingPart"/>.</summary>
+            public readonly int StepIndex;
+            public readonly float Start;
+            public readonly float Length;
 
-        public KnotLayout(IReadOnlyList<Vector2> standingPart, IReadOnlyList<TraceStep> steps)
-            : this(standingPart, ToPointLists(steps))
-        {
-        }
-
-        public KnotLayout(IReadOnlyList<Vector2> standingPart, IReadOnlyList<IReadOnlyList<Vector2>> steps)
-        {
-            var rope = new List<Vector2>(standingPart);
-            _stepStarts = new float[steps.Count];
-            _steps = new Polyline[steps.Count];
-
-            StandingPart = new Polyline(standingPart);
-            float offset = StandingPart.Length;
-            for (int i = 0; i < steps.Count; i++)
+            public ChainPart(int stepIndex, float start, float length)
             {
-                _steps[i] = new Polyline(steps[i]);
-                _stepStarts[i] = offset;
-                offset += _steps[i].Length;
-
-                // Первая точка шага совпадает с последней точкой предыдущего участка.
-                for (int k = 1; k < steps[i].Count; k++)
-                {
-                    rope.Add(steps[i][k]);
-                }
+                StepIndex = stepIndex;
+                Start = start;
+                Length = length;
             }
 
-            Rope = new Polyline(rope);
+            public float End => Start + Length;
         }
 
-        public Polyline Rope { get; }
-        public Polyline StandingPart { get; }
-        public int StepCount => _steps.Length;
+        public sealed class Chain
+        {
+            public string StrandId;
+            public Polyline Rope;
+            public List<ChainPart> Parts = new List<ChainPart>();
 
-        public Polyline Step(int index) => _steps[index];
+            public bool HasStanding => Parts.Count > 0 && Parts[0].StepIndex == KnotCrossing.StandingPart;
 
-        public float StepStart(int index) => _stepStarts[index];
+            /// <summary>Есть ли в цепочке шаги, а не только коренная часть.</summary>
+            public bool HasSteps => Parts.Exists(p => p.StepIndex != KnotCrossing.StandingPart);
+        }
 
+        /// <summary>Как рисуется перехлёст: где верхний участок, когда он появляется и какой он длины.</summary>
+        public readonly struct CrossingDraw
+        {
+            public readonly KnotCrossing Crossing;
+            public readonly string UpperStrandId;
+            /// <summary>Шаг верхнего участка или <see cref="KnotCrossing.StandingPart"/>.</summary>
+            public readonly int UpperStep;
+            public readonly int UpperChain;
+            /// <summary>Центр верхнего участка вдоль его цепочки.</summary>
+            public readonly float UpperDistance;
+            public readonly int MovingChain;
+            /// <summary>Где вдоль своей цепочки ведомая прядь проходит пересечение.</summary>
+            public readonly float MovingDistance;
+            public readonly float HalfLength;
+
+            public CrossingDraw(KnotCrossing crossing, string upperStrandId, int upperStep, int upperChain, float upperDistance,
+                int movingChain, float movingDistance, float halfLength)
+            {
+                Crossing = crossing;
+                UpperStrandId = upperStrandId;
+                UpperStep = upperStep;
+                UpperChain = upperChain;
+                UpperDistance = upperDistance;
+                MovingChain = movingChain;
+                MovingDistance = movingDistance;
+                HalfLength = halfLength;
+            }
+        }
+
+        private readonly List<Chain> _chains = new List<Chain>();
+        // Где лежит каждый участок: (прядь, шаг) → (цепочка, участок).
+        private readonly Dictionary<(string, int), (int chain, int part)> _index = new Dictionary<(string, int), (int, int)>();
+
+        public KnotLayout(KnotDefinition knot) : this(knot.strands, knot.steps)
+        {
+        }
+
+        public KnotLayout(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps)
+        {
+            foreach (var strand in strands)
+            {
+                var points = new List<Vector2>();
+                var parts = new List<(int step, int count)>();
+                if (strand.startPath != null && strand.startPath.Count >= 2)
+                {
+                    points.AddRange(strand.startPath);
+                    parts.Add((KnotCrossing.StandingPart, strand.startPath.Count));
+                }
+
+                for (int i = 0; i < steps.Count; i++)
+                {
+                    if (steps[i].strandId != strand.id) continue;
+                    if (!(steps[i] is TraceStep trace) || trace.points == null || trace.points.Count < 2)
+                    {
+                        // Обмотка, повтор пути: дальше пряди — новая цепочка.
+                        Flush(strand.id, points, parts);
+                        continue;
+                    }
+
+                    if (points.Count > 0 && Vector2.Distance(points[points.Count - 1], trace.points[0]) > JointDistance)
+                    {
+                        Flush(strand.id, points, parts);
+                    }
+                    parts.Add((i, trace.points.Count));
+                    points.AddRange(trace.points);
+                }
+                Flush(strand.id, points, parts);
+            }
+        }
+
+        public IReadOnlyList<Chain> Chains => _chains;
+
+        /// <summary>Главная прядь от начала коренной части и её ходы по точкам подряд (цепочка 0).</summary>
+        public Polyline Rope => _chains[0].Rope;
+
+        public Polyline StandingPart => new Polyline(CopyPart(0, 0));
+
+        /// <summary>Сколько шагов в цепочке 0, кроме коренной части.</summary>
+        public int StepCount => _chains[0].Parts.Count - (_chains[0].HasStanding ? 1 : 0);
+
+        /// <summary>Цепочка и расстояние вдоль неё для места на участке; false — участок не уложен в цепочки.</summary>
+        public bool TryLocate(string strandId, int stepIndex, float distance, out int chain, out float chainDistance)
+        {
+            if (_index.TryGetValue((strandId, stepIndex), out var at))
+            {
+                chain = at.chain;
+                chainDistance = _chains[at.chain].Parts[at.part].Start + distance;
+                return true;
+            }
+
+            chain = -1;
+            chainDistance = 0f;
+            return false;
+        }
+
+        /// <summary>Участок цепочки, на котором лежит расстояние (шаг или коренная часть).</summary>
+        public int StepAt(int chain, float chainDistance)
+        {
+            var parts = _chains[chain].Parts;
+            for (int i = parts.Count - 1; i >= 0; i--)
+            {
+                if (chainDistance >= parts[i].Start) return parts[i].StepIndex;
+            }
+            return parts[0].StepIndex;
+        }
+
+        /// <summary>Расстояние вдоль цепочки 0 (главной пряди) для места на её участке.</summary>
         /// <param name="stepIndex">Индекс шага или <see cref="KnotCrossing.StandingPart"/>.</param>
         public float ToRopeDistance(int stepIndex, float distance)
         {
-            return stepIndex == KnotCrossing.StandingPart ? distance : _stepStarts[stepIndex] + distance;
+            foreach (var part in _chains[0].Parts)
+            {
+                if (part.StepIndex == stepIndex) return part.Start + distance;
+            }
+            throw new System.ArgumentException($"Шаг {stepIndex + 1} не лежит на главной цепочке.", nameof(stepIndex));
         }
 
         /// <summary>
-        /// Где вдоль верёвки лежит верхний участок перехлёста — тот, что рисуется поверх.
+        /// Где вдоль главной цепочки лежит верхний участок перехлёста — тот, что рисуется поверх.
         /// Для пересечения с опорой имеет смысл, только если верёвка проходит над ней.
         /// </summary>
         public float UpperRopeDistance(KnotCrossing crossing)
@@ -76,82 +178,94 @@ namespace CaveGame
         }
 
         /// <summary>
-        /// Обратное преобразование. Для коренной части возвращает <see cref="KnotCrossing.StandingPart"/>.
-        /// </summary>
-        public int FromRopeDistance(float ropeDistance, out float localDistance)
-        {
-            for (int i = _stepStarts.Length - 1; i >= 0; i--)
-            {
-                if (ropeDistance >= _stepStarts[i])
-                {
-                    localDistance = ropeDistance - _stepStarts[i];
-                    return i;
-                }
-            }
-
-            localDistance = ropeDistance;
-            return KnotCrossing.StandingPart;
-        }
-
-        /// <summary>Как рисуется перехлёст: где верхний участок, когда он появляется и какой он длины.</summary>
-        public readonly struct CrossingDraw
-        {
-            public readonly KnotCrossing Crossing;
-            public readonly string UpperStrandId;
-            /// <summary>Шаг верхнего участка или <see cref="KnotCrossing.StandingPart"/>.</summary>
-            public readonly int UpperStep;
-            /// <summary>Центр верхнего участка вдоль верёвки его пряди.</summary>
-            public readonly float UpperDistance;
-            /// <summary>Где вдоль верёвки ведомой пряди она проходит пересечение.</summary>
-            public readonly float MovingDistance;
-            public readonly float HalfLength;
-
-            public CrossingDraw(KnotCrossing crossing, string upperStrandId, int upperStep, float upperDistance,
-                float movingDistance, float halfLength)
-            {
-                Crossing = crossing;
-                UpperStrandId = upperStrandId;
-                UpperStep = upperStep;
-                UpperDistance = upperDistance;
-                MovingDistance = movingDistance;
-                HalfLength = halfLength;
-            }
-        }
-
-        /// <summary>
         /// Перехлёсты, поверх которых что-то рисуется (верёвка под опорой не в счёт: опора и так выше), по порядку данных.
+        /// Длина верхнего участка ограничена соседними проходами на той же цепочке.
         /// </summary>
         public List<CrossingDraw> DrawableCrossings(KnotDefinition knot, float maxHalf, float ropeWidth)
         {
-            // Все проходы верёвки через пересечения: по ним укорачиваем верхние участки в тесных местах.
-            var passes = new List<float>();
+            var located = new List<(KnotCrossing crossing, int movingChain, float moving, int otherChain, float other)>();
+            var passes = new Dictionary<int, List<float>>();
             foreach (var crossing in knot.crossings)
             {
-                passes.Add(ToRopeDistance(crossing.stepIndex, crossing.distance));
-                if (!crossing.IsAnchor) passes.Add(ToRopeDistance(crossing.otherStepIndex, crossing.otherDistance));
+                if (!TryLocate(knot.MovingStrandOf(crossing), crossing.stepIndex, crossing.distance,
+                        out int movingChain, out float moving)) continue;
+                int otherChain = -1;
+                float other = 0f;
+                if (!crossing.IsAnchor &&
+                    !TryLocate(knot.OtherStrandOf(crossing), crossing.otherStepIndex, crossing.otherDistance,
+                        out otherChain, out other)) continue;
+
+                located.Add((crossing, movingChain, moving, otherChain, other));
+                AddPass(passes, movingChain, moving);
+                if (!crossing.IsAnchor) AddPass(passes, otherChain, other);
             }
 
             var result = new List<CrossingDraw>();
-            foreach (var crossing in knot.crossings)
+            foreach (var (crossing, movingChain, moving, otherChain, other) in located)
             {
                 if (crossing.IsAnchor && !crossing.isOver) continue;
-                float upper = UpperRopeDistance(crossing);
-                int upperStep = FromRopeDistance(upper, out _);
-                result.Add(new CrossingDraw(crossing, knot.PrimaryStrand.id, upperStep, upper,
-                    ToRopeDistance(crossing.stepIndex, crossing.distance),
-                    CrossingBridge.HalfLength(upper, passes, maxHalf, ropeWidth)));
+                int upperChain = crossing.isOver ? movingChain : otherChain;
+                float upper = crossing.isOver ? moving : other;
+                result.Add(new CrossingDraw(crossing, _chains[upperChain].StrandId, StepAt(upperChain, upper), upperChain, upper,
+                    movingChain, moving, CrossingBridge.HalfLength(upper, passes[upperChain], maxHalf, ropeWidth)));
             }
             return result;
         }
 
-        private static IReadOnlyList<IReadOnlyList<Vector2>> ToPointLists(IReadOnlyList<TraceStep> steps)
+        private static void AddPass(Dictionary<int, List<float>> passes, int chain, float distance)
         {
-            var result = new List<IReadOnlyList<Vector2>>(steps.Count);
-            foreach (var step in steps)
-            {
-                result.Add(step.points);
-            }
+            if (!passes.TryGetValue(chain, out var list)) passes[chain] = list = new List<float>();
+            list.Add(distance);
+        }
+
+        private List<Vector2> CopyPart(int chain, int part)
+        {
+            var result = new List<Vector2>();
+            var range = _chains[chain].Parts[part];
+            _chains[chain].Rope.CopyRange(range.Start, range.End, result);
             return result;
+        }
+
+        /// <summary>Закрывает цепочку из накопленных участков. Первая точка шага — последняя предыдущего: не дублируем.</summary>
+        private void Flush(string strandId, List<Vector2> points, List<(int step, int count)> parts)
+        {
+            if (parts.Count == 0)
+            {
+                points.Clear();
+                return;
+            }
+
+            var rope = new List<Vector2>();
+            var chain = new Chain { StrandId = strandId };
+            int read = 0;
+            for (int k = 0; k < parts.Count; k++)
+            {
+                int skip = rope.Count > 0 ? 1 : 0;
+                float start = rope.Count > 0 ? Length(rope) : 0f;
+                for (int i = read + skip; i < read + parts[k].count; i++) rope.Add(points[i]);
+                read += parts[k].count;
+                chain.Parts.Add(new ChainPart(parts[k].step, start, 0f));
+            }
+
+            chain.Rope = new Polyline(rope);
+            for (int k = 0; k < chain.Parts.Count; k++)
+            {
+                float start = chain.Parts[k].Start;
+                float end = k + 1 < chain.Parts.Count ? chain.Parts[k + 1].Start : chain.Rope.Length;
+                chain.Parts[k] = new ChainPart(chain.Parts[k].StepIndex, start, end - start);
+                _index[(strandId, chain.Parts[k].StepIndex)] = (_chains.Count, k);
+            }
+            _chains.Add(chain);
+
+            points.Clear();
+            parts.Clear();
+        }
+
+        private static float Length(List<Vector2> points)
+        {
+            float length = 0f;
+            for (int i = 1; i < points.Count; i++) length += Vector2.Distance(points[i - 1], points[i]);
+            return length;
         }
     }
 }

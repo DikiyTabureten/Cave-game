@@ -105,60 +105,67 @@ MonoBehaviour:
     - {x: -5.24674, y: 0}
     - {x: -5.2, y: 0}
   steps:
-  - rid: 9102825504915062956
-  - rid: 9102825504915062957
-  - rid: 9102825504915062958
-  - rid: 9102825504915062959
-  - rid: 9102825504915062960
+  - rid: 880807068471132239
+  - rid: 880807068471132240
+  - rid: 880807068471132241
+  - rid: 880807068471132242
+  - rid: 880807068471132243
   crossings:
   - stepIndex: 0
-    distance: 6.5276194
+    distance: 6.5276184
     isOver: 1
     otherStepIndex: 0
+    otherStrandId: A
     anchorId: 
-    otherDistance: 0.5304129
+    otherDistance: 0.5304134
     position: {x: -4.669961, y: -0.018424464}
   - stepIndex: 1
-    distance: 9.398955
+    distance: 9.3989525
     isOver: 0
     otherStepIndex: 0
+    otherStrandId: A
     anchorId: 
     otherDistance: 3.2237897
     position: {x: -2.8357458, y: 1.2395118}
   - stepIndex: 1
-    distance: 11.278476
+    distance: 11.278487
     isOver: 1
     otherStepIndex: 0
+    otherStrandId: A
     anchorId: 
-    otherDistance: 5.6245575
+    otherDistance: 5.6245565
     position: {x: -4.6794524, y: 0.88115144}
   - stepIndex: 2
-    distance: 1.104311
+    distance: 1.1043237
     isOver: 0
     otherStepIndex: -1
+    otherStrandId: A
     anchorId: 
     otherDistance: 1.9712205
     position: {x: -6.0287795, y: 0}
   - stepIndex: 3
-    distance: 0.9015255
+    distance: 0.90154135
     isOver: 1
     otherStepIndex: 0
+    otherStrandId: A
     anchorId: 
-    otherDistance: 7.198457
+    otherDistance: 7.198456
     position: {x: -4.511458, y: -0.6687354}
   - stepIndex: 3
-    distance: 1.9587746
+    distance: 1.9587904
     isOver: 1
     otherStepIndex: 0
+    otherStrandId: A
     anchorId: 
-    otherDistance: 1.4497771
+    otherDistance: 1.4497782
     position: {x: -3.7557793, y: 0.04271567}
   - stepIndex: 3
-    distance: 3.0889568
+    distance: 3.0889697
     isOver: 0
     otherStepIndex: 0
+    otherStrandId: A
     anchorId: 
-    otherDistance: 2.5906935
+    otherDistance: 2.590694
     position: {x: -2.8414524, y: 0.6391275}
   anchors: []
   grabRadius: 0.6
@@ -166,7 +173,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 9102825504915062956
+    - rid: 880807068471132239
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -413,7 +420,7 @@ MonoBehaviour:
         - {x: -3.824641, y: -1.2872483}
         - {x: -3.8, y: -1.3}
         tolerance: 0.35
-    - rid: 9102825504915062957
+    - rid: 880807068471132240
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -799,7 +806,7 @@ MonoBehaviour:
         - {x: -5.356485, y: 0.81449306}
         - {x: -5.4, y: 0.8}
         tolerance: 0.35
-    - rid: 9102825504915062958
+    - rid: 880807068471132241
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -873,7 +880,7 @@ MonoBehaviour:
         - {x: -5.4479156, y: -0.7384924}
         - {x: -5.4, y: -0.75}
         tolerance: 0.35
-    - rid: 9102825504915062959
+    - rid: 880807068471132242
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -981,7 +988,7 @@ MonoBehaviour:
         - {x: -2.3253648, y: 0.600757}
         - {x: -2.3, y: 0.6}
         tolerance: 0.35
-    - rid: 9102825504915062960
+    - rid: 880807068471132243
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A

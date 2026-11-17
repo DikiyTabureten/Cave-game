@@ -28,6 +28,9 @@ namespace CaveGame
         [Tooltip("Шаг уложенного участка (-1 — коренная часть, -2 — опора)")]
         public int otherStepIndex;
 
+        [Tooltip("Прядь уложенного участка. Пусто у коренной части — главная прядь (так записаны старые ассеты).")]
+        public string otherStrandId;
+
         [Tooltip("Опора, которую пересекает верёвка (только при otherStepIndex = -2)")]
         public string anchorId;
 
@@ -41,8 +44,8 @@ namespace CaveGame
 
     /// <summary>
     /// Описание узла: пряди, шаги вязки и порядок слоёв в перехлёстах.
-    /// Первая прядь — главная: её исходное положение — коренная часть, её шаги по точкам идут первыми
-    /// и вместе с коренной частью образуют путь, по которому считаются перехлёсты.
+    /// Первая прядь — главная. Ход по точкам есть у любой пряди и после любого шага; перехлёсты считаются
+    /// по шагам хода по точкам всех прядей, их коренным частям и опорам (индексы шагов — в общем списке шагов).
     /// </summary>
     [CreateAssetMenu(menuName = "Cave Game/Knot Definition", fileName = "Knot")]
     public class KnotDefinition : ScriptableObject
@@ -58,7 +61,7 @@ namespace CaveGame
         [SerializeReference]
         public List<KnotStep> steps = new List<KnotStep>();
 
-        [Tooltip("Перехлёсты главной пряди: индексы шагов — среди её шагов по точкам")]
+        [Tooltip("Перехлёсты: индексы шагов — в общем списке шагов узла")]
         public List<KnotCrossing> crossings = new List<KnotCrossing>();
 
         [Tooltip("Неподвижные предметы узла: опоры, карабины, обвязка. У большинства узлов их нет.")]
@@ -108,9 +111,12 @@ namespace CaveGame
         public string OtherStrandOf(KnotCrossing crossing)
         {
             if (crossing.IsAnchor) return "";
-            if (crossing.otherStepIndex == KnotCrossing.StandingPart) return PrimaryStrand?.id ?? "";
-            return steps[crossing.otherStepIndex].strandId;
+            if (crossing.otherStepIndex >= 0) return steps[crossing.otherStepIndex].strandId;
+            return string.IsNullOrEmpty(crossing.otherStrandId) ? PrimaryStrand?.id ?? "" : crossing.otherStrandId;
         }
+
+        /// <summary>Прядь, которая проходит перехлёст на шаге <see cref="KnotCrossing.stepIndex"/>.</summary>
+        public string MovingStrandOf(KnotCrossing crossing) => steps[crossing.stepIndex].strandId;
 
         /// <summary>
         /// Проверяет согласованность данных. Пустой список — всё в порядке.
@@ -160,6 +166,18 @@ namespace CaveGame
 
             foreach (var crossing in crossings)
             {
+                if (crossing.stepIndex < 0 || crossing.stepIndex >= steps.Count)
+                {
+                    errors.Add($"Перехлёст в {crossing.position}: шага {crossing.stepIndex + 1} нет.");
+                }
+                if (crossing.otherStepIndex >= steps.Count)
+                {
+                    errors.Add($"Перехлёст в {crossing.position}: уложенного шага {crossing.otherStepIndex + 1} нет.");
+                }
+                if (!string.IsNullOrEmpty(crossing.otherStrandId) && FindStrand(crossing.otherStrandId) == null)
+                {
+                    errors.Add($"Перехлёст в {crossing.position}: прядь «{crossing.otherStrandId}» не найдена.");
+                }
                 if (crossing.IsAnchor && FindAnchor(crossing.anchorId) == null)
                 {
                     errors.Add($"Шаг {crossing.stepIndex + 1}: перехлёст с опорой «{crossing.anchorId}», а такой опоры у узла нет.");

@@ -176,11 +176,7 @@ namespace CaveGame
         {
             bool completed = _session.State == KnotSessionState.Completed;
             int current = _session.CurrentStepIndex;
-            // Главная прядь уложена целиком, когда её шаги по точкам пройдены.
-            float drawn = completed || current >= _layout.StepCount
-                ? _layout.Rope.Length
-                : _layout.ToRopeDistance(current, _session.StepDistance);
-            _ropeView.Render(drawn);
+            _ropeView.Render(new KnotProgress(current, _session.StepDistance, completed));
 
             foreach (var (stepIndex, view) in _followViews)
             {
@@ -198,12 +194,14 @@ namespace CaveGame
                     continue;
                 }
 
-                // Обмотка пройдена: след продолжается к началу следующего шага, чтобы верёвка не рвалась.
+                // Обмотка пройдена: след продолжается к началу следующего шага той же пряди, когда до него дошли,
+                // чтобы верёвка не рвалась.
                 Vector2? continueTo = null;
-                bool finished = completed || current > stepIndex;
+                int nextIndex = NextStepOfStrand(stepIndex);
+                bool reached = nextIndex >= 0 && (completed || current >= nextIndex);
                 // Следующая обмотка сама начинается с конца этого следа — продолжать его не нужно.
-                var nextChecker = stepIndex + 1 < _knot.steps.Count ? _session.Checker(stepIndex + 1) : null;
-                if (finished && !(nextChecker is ITrailStepChecker) && nextChecker is IPathStepChecker next && next.Path != null)
+                var nextChecker = nextIndex >= 0 ? _session.Checker(nextIndex) : null;
+                if (reached && !(nextChecker is ITrailStepChecker) && nextChecker is IPathStepChecker next && next.Path != null)
                 {
                     continueTo = next.Path.Start;
                 }
@@ -233,6 +231,17 @@ namespace CaveGame
             else _hud.ShowDeviation(_session.IsHolding && _session.IsDeviating);
         }
 
+        /// <summary>Следующий шаг той же пряди; −1 — таких больше нет.</summary>
+        private int NextStepOfStrand(int stepIndex)
+        {
+            string strand = _knot.steps[stepIndex].strandId;
+            for (int i = stepIndex + 1; i < _knot.steps.Count; i++)
+            {
+                if (_knot.steps[i].strandId == strand) return i;
+            }
+            return -1;
+        }
+
         private void OnCompleted()
         {
             _hud.ShowCompletion(true);
@@ -259,13 +268,16 @@ namespace CaveGame
             var rope = _layout.Rope;
             Vector2 min = rope[0];
             Vector2 max = rope[0];
-            for (int i = 1; i < rope.Count; i++)
+            // Все пряди в кадре: коренные части и ходы по точкам каждой.
+            foreach (var chain in _layout.Chains)
             {
-                min = Vector2.Min(min, rope[i]);
-                max = Vector2.Max(max, rope[i]);
+                for (int i = 0; i < chain.Rope.Count; i++)
+                {
+                    min = Vector2.Min(min, chain.Rope[i]);
+                    max = Vector2.Max(max, chain.Rope[i]);
+                }
             }
 
-            // Остальные пряди тоже в кадре: их коренные части лежат в стороне от главной.
             for (int s = 1; s < _knot.strands.Count; s++)
             {
                 foreach (var point in _knot.strands[s].startPath)

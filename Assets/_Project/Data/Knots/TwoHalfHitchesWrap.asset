@@ -229,9 +229,9 @@ MonoBehaviour:
     - {x: -1.2250034, y: 0}
     - {x: -1.2, y: 0}
   steps:
-  - rid: 9102825504915062953
-  - rid: 9102825504915062954
-  - rid: 9102825504915062955
+  - rid: 880807068471132236
+  - rid: 880807068471132237
+  - rid: 880807068471132238
   crossings: []
   anchors:
   - id: bar
@@ -249,7 +249,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 9102825504915062953
+    - rid: 880807068471132236
       type: {class: WrapStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -384,7 +384,7 @@ MonoBehaviour:
         - {x: -0.25219426, y: -0.80067503}
         - {x: -0.3, y: -0.8}
         guideTolerance: 0.6
-    - rid: 9102825504915062954
+    - rid: 880807068471132237
       type: {class: WrapStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -906,7 +906,7 @@ MonoBehaviour:
         - {x: -4.6703367, y: -1.2128711}
         - {x: -4.7, y: -1.25}
         guideTolerance: 0.6
-    - rid: 9102825504915062955
+    - rid: 880807068471132238
       type: {class: FollowStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A

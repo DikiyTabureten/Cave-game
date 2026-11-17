@@ -4,40 +4,60 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Геометрия шагов узла по данным: где ложится каждый шаг. Ход по точкам — его точки, обмотка — пунктир,
-    /// повтор пути — дорожка рядом с опорной линией.
+    /// Геометрия шагов узла по данным, шаг за шагом: где ложится каждый шаг, начиная с того места, где кончик его пряди
+    /// после всех предыдущих шагов. Ход по точкам — его точки, обмотка — пунктир (без пунктира кончик не сдвигается:
+    /// реальный след известен только в игре), повтор пути — дорожка рядом с опорной линией, уложенной к этому шагу.
     /// </summary>
     public sealed class KnotGeometry
     {
         private readonly List<List<Vector2>> _segments = new List<List<Vector2>>();
+        private readonly IReadOnlyList<Strand> _strands;
+        private readonly IReadOnlyList<KnotStep> _steps;
 
-        public KnotGeometry(KnotDefinition knot)
+        public KnotGeometry(KnotDefinition knot) : this(knot.strands, knot.steps)
         {
-            var state = new RopeState(knot.strands);
-            foreach (var trace in knot.TraceSteps) state.Append(trace.strandId, trace.points);
+        }
 
-            foreach (var step in knot.steps)
+        public KnotGeometry(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps)
+        {
+            _strands = strands;
+            _steps = steps;
+            var state = new RopeState(strands);
+            foreach (var step in steps)
             {
+                Vector2 tip = state.EndOf(step.strandId);
+                List<Vector2> segment;
                 switch (step)
                 {
                     case TraceStep trace:
-                        _segments.Add(new List<Vector2>(trace.points));
+                        segment = new List<Vector2>(trace.points);
                         break;
-                    case WrapStep wrap:
-                        _segments.Add(new List<Vector2>(wrap.guidePoints ?? new List<Vector2>()));
+                    case WrapStep wrap when wrap.guidePoints != null && wrap.guidePoints.Count >= 2:
+                        segment = new List<Vector2>(wrap.guidePoints);
                         break;
                     case FollowStep follow:
-                        _segments.Add(FollowLane(follow, state));
+                        segment = FollowLane(follow, state);
                         break;
                     default:
-                        _segments.Add(new List<Vector2>());
+                        segment = new List<Vector2> { tip };
                         break;
                 }
+
+                _segments.Add(segment);
+                state.Append(step.strandId, segment);
             }
         }
 
-        /// <summary>Где ложится шаг <paramref name="stepIndex"/>; пусто — у шага нет своей линии.</summary>
+        /// <summary>Где ложится шаг <paramref name="stepIndex"/>.</summary>
         public IReadOnlyList<Vector2> Segment(int stepIndex) => _segments[stepIndex];
+
+        /// <summary>Как лежат пряди перед шагом <paramref name="stepIndex"/> по геометрии данных.</summary>
+        public RopeState StateBefore(int stepIndex)
+        {
+            var state = new RopeState(_strands);
+            for (int i = 0; i < stepIndex; i++) state.Append(_steps[i].strandId, _segments[i]);
+            return state;
+        }
 
         /// <summary>Дорожка повтора пути: опорная линия, сдвинутая вбок на laneOffset.</summary>
         public static List<Vector2> FollowLane(FollowStep step, RopeState state)

@@ -3,25 +3,52 @@ using UnityEngine;
 
 namespace CaveGame
 {
+    /// <summary>Сколько узла пройдено: текущий шаг и сколько уложено на нём.</summary>
+    public readonly struct KnotProgress
+    {
+        public readonly int CurrentStep;
+        public readonly float StepDistance;
+        public readonly bool Completed;
+
+        public KnotProgress(int currentStep, float stepDistance, bool completed)
+        {
+            CurrentStep = currentStep;
+            StepDistance = stepDistance;
+            Completed = completed;
+        }
+
+        /// <summary>Сколько уложено на шаге: весь (float.MaxValue), часть или ничего.</summary>
+        public float Laid(int stepIndex)
+        {
+            if (stepIndex == KnotCrossing.StandingPart || Completed || stepIndex < CurrentStep) return float.MaxValue;
+            return stepIndex == CurrentStep ? StepDistance : 0f;
+        }
+    }
+
     /// <summary>
-    /// Рисует уложенную часть верёвки. Порядок слоёв — <see cref="KnotSorting"/>:
-    /// обводка → участки верёвки (коренная часть и каждый шаг своим цветом) → опоры →
-    /// в каждом перехлёсте (и там, где верёвка идёт над опорой) тень и верхний участок.
+    /// Рисует уложенную часть верёвки всех прядей по цепочкам <see cref="KnotLayout"/>: коренные части и ходы
+    /// по точкам. Порядок слоёв — <see cref="KnotSorting"/>: обводка → участки верёвки (коренная часть и каждый шаг
+    /// своим цветом) → опоры → в каждом перехлёсте (и там, где верёвка идёт над опорой) тень и верхний участок.
+    /// Повтор пути и обмотку рисуют <see cref="FollowStrandView"/> и <see cref="WrapTrailView"/>.
     /// </summary>
     public sealed class KnotRopeView
     {
-        private readonly KnotLayout _layout;
+        private sealed class ChainView
+        {
+            public KnotLayout.Chain Chain;
+            public LineRenderer Outline;
+            // [k] — участок Chain.Parts[k].
+            public LineRenderer[] Parts;
+            public float Drawn;
+        }
+
         private readonly KnotVisualSettings _settings;
-        private readonly LineRenderer _outline;
-        // [0] — коренная часть, [k + 1] — шаг k.
-        private readonly LineRenderer[] _segments;
-        private readonly float[] _segmentStarts;
-        private readonly float[] _segmentEnds;
+        private readonly List<ChainView> _chains = new List<ChainView>();
+        // Для каждой цепочки раскладки — её представление; null — цепочку здесь не рисуют.
+        private readonly ChainView[] _byChain;
+        private readonly List<KnotLayout.CrossingDraw> _crossings;
         private readonly LineRenderer[] _crossingShadows;
         private readonly LineRenderer[] _crossingTops;
-        private readonly float[] _upperDistances;
-        private readonly float[] _movingDistances;
-        private readonly float[] _halfLengths;
         private readonly List<Vector2> _buffer = new List<Vector2>();
         // Главная прядь — петля: рабочая часть рисуется двойной линией (перехлёсты пока одинарные).
         private readonly BightLineView _bight;
@@ -29,7 +56,6 @@ namespace CaveGame
 
         public KnotRopeView(Transform parent, KnotDefinition knot, KnotLayout layout, Material material, KnotVisualSettings settings)
         {
-            _layout = layout;
             _settings = settings;
 
             var root = new GameObject("Rope").transform;
@@ -40,101 +66,122 @@ namespace CaveGame
             {
                 _bight = new BightLineView(root, material, width, width, settings.SegmentColor(0), KnotSorting.RopeOrder);
             }
-            _outline = LineFactory.Create(root, "Outline", material, width * settings.outlineScale, settings.outlineColor, KnotSorting.OutlineOrder);
 
-            int segmentCount = layout.StepCount + 1;
-            _segments = new LineRenderer[segmentCount];
-            _segmentStarts = new float[segmentCount];
-            _segmentEnds = new float[segmentCount];
-            _segments[0] = LineFactory.Create(root, "StandingPart", material, width,
-                settings.SegmentColor(KnotCrossing.StandingPart), KnotSorting.RopeOrder);
-            _segmentEnds[0] = layout.StandingPart.Length;
-            for (int k = 0; k < layout.StepCount; k++)
+            _byChain = new ChainView[layout.Chains.Count];
+            for (int c = 0; c < layout.Chains.Count; c++)
             {
-                _segments[k + 1] = LineFactory.Create(root, $"Step{k + 1}", material, width, settings.SegmentColor(k), KnotSorting.RopeOrder);
-                _segmentStarts[k + 1] = layout.StepStart(k);
-                _segmentEnds[k + 1] = layout.StepStart(k) + layout.Step(k).Length;
+                var chain = layout.Chains[c];
+                if (!IsDrawnHere(knot, c, chain)) continue;
+
+                bool primary = knot.PrimaryStrand != null && chain.StrandId == knot.PrimaryStrand.id;
+                var chainRoot = c == 0 ? root : new GameObject($"Strand{chain.StrandId}_{c}").transform;
+                if (c != 0) chainRoot.SetParent(root, false);
+
+                var view = new ChainView
+                {
+                    Chain = chain,
+                    Outline = LineFactory.Create(chainRoot, "Outline", material, width * settings.outlineScale,
+                        settings.outlineColor, KnotSorting.OutlineOrder),
+                    Parts = new LineRenderer[chain.Parts.Count]
+                };
+                for (int k = 0; k < chain.Parts.Count; k++)
+                {
+                    int step = chain.Parts[k].StepIndex;
+                    string name = step == KnotCrossing.StandingPart ? "StandingPart" : $"Step{step + 1}";
+                    view.Parts[k] = LineFactory.Create(chainRoot, name, material, width, PartColor(settings, primary, step),
+                        KnotSorting.RopeOrder);
+                }
+                _byChain[c] = view;
+                _chains.Add(view);
             }
 
             // Где верёвка проходит ПОД опорой, рисовать поверх нечего: опора и так лежит выше всей верёвки
-            // (KnotSorting.AnchorPassOrder).
-            var drawable = knot.crossings.FindAll(c => !(c.IsAnchor && !c.isOver));
-
-            // Все проходы верёвки через пересечения: по ним укорачиваем верхние участки в тесных местах.
-            var passes = new List<float>();
-            foreach (var crossing in knot.crossings)
-            {
-                passes.Add(layout.ToRopeDistance(crossing.stepIndex, crossing.distance));
-                if (!crossing.IsAnchor) passes.Add(layout.ToRopeDistance(crossing.otherStepIndex, crossing.otherDistance));
-            }
-
-            int count = drawable.Count;
+            // (KnotSorting.AnchorPassOrder). Перехлёсты на цепочках, которые рисуют другие, — тоже не здесь.
+            _crossings = layout.DrawableCrossings(knot, settings.crossingHalfLength, width);
+            int count = _crossings.Count;
             _crossingShadows = new LineRenderer[count];
             _crossingTops = new LineRenderer[count];
-            _upperDistances = new float[count];
-            _movingDistances = new float[count];
-            _halfLengths = new float[count];
             for (int i = 0; i < count; i++)
             {
+                if (_byChain[_crossings[i].UpperChain] == null) continue;
                 // У каждого перехлёста своя пара слоёв: тень, над ней верхний участок.
                 int order = KnotSorting.CrossingShadowOrder(i);
                 _crossingShadows[i] = CreateShadow(root, $"Crossing{i + 1}_Shadow", material, settings, order);
-                _upperDistances[i] = layout.UpperRopeDistance(drawable[i]);
                 // Верхний участок того же цвета, что и шаг, к которому он относится.
-                int upperStep = layout.FromRopeDistance(_upperDistances[i], out _);
+                bool primary = knot.PrimaryStrand != null && _crossings[i].UpperStrandId == knot.PrimaryStrand.id;
                 _crossingTops[i] = LineFactory.Create(root, $"Crossing{i + 1}_Top", material,
-                    width, settings.SegmentColor(upperStep), KnotSorting.CrossingTopOrder(i));
-                _movingDistances[i] = layout.ToRopeDistance(drawable[i].stepIndex, drawable[i].distance);
-                _halfLengths[i] = CrossingBridge.HalfLength(_upperDistances[i], passes, settings.crossingHalfLength, width);
+                    width, PartColor(settings, primary, _crossings[i].UpperStep), KnotSorting.CrossingTopOrder(i));
             }
         }
 
         /// <summary>Сколько перехлёстов рисуется поверх верёвки.</summary>
-        public int CrossingCount => _upperDistances.Length;
+        public int CrossingCount => _crossings.Count;
 
-        /// <summary>Где вдоль главной пряди лежит верхний участок i-го перехлёста.</summary>
-        public float CrossingUpperDistance(int index) => _upperDistances[index];
+        /// <summary>Верхний участок i-го перехлёста лежит на главной цепочке (главная прядь от коренной части).</summary>
+        public bool CrossingOnMainRope(int index) => _crossings[index].UpperChain == 0;
+
+        /// <summary>Где вдоль своей цепочки лежит верхний участок i-го перехлёста.</summary>
+        public float CrossingUpperDistance(int index) => _crossings[index].UpperDistance;
 
         /// <summary>Половина длины верхнего участка i-го перехлёста.</summary>
-        public float CrossingHalfLength(int index) => _halfLengths[index];
+        public float CrossingHalfLength(int index) => _crossings[index].HalfLength;
 
-        /// <param name="drawnDistance">Сколько верёвки уложено, расстояние вдоль всей верёвки.</param>
-        public void Render(float drawnDistance)
+        public void Render(KnotProgress progress)
         {
-            if (_bight != null)
+            foreach (var view in _chains)
             {
-                // Коренная часть — обычной линией, дальше петля из двух линий.
-                SetRange(_outline, 0f, _segmentEnds[0]);
-                SetRange(_segments[0], 0f, _segmentEnds[0]);
-                for (int s = 1; s < _segments.Length; s++) _segments[s].enabled = false;
-                _bight.Render(_layout.Rope, _segmentEnds[0], drawnDistance);
+                view.Drawn = DrawnLength(view.Chain, progress);
             }
-            else
+
+            for (int c = 0; c < _chains.Count; c++)
             {
-                SetRange(_outline, 0f, drawnDistance);
-                for (int s = 0; s < _segments.Length; s++)
+                var view = _chains[c];
+                if (c == 0 && _bight != null)
                 {
-                    SetRange(_segments[s], _segmentStarts[s], Mathf.Min(_segmentEnds[s], drawnDistance));
+                    // Коренная часть — обычной линией, дальше петля из двух линий.
+                    float standingEnd = view.Chain.HasStanding ? view.Chain.Parts[0].End : 0f;
+                    SetRange(view.Outline, view.Chain.Rope, 0f, standingEnd);
+                    for (int k = 0; k < view.Parts.Length; k++)
+                    {
+                        if (k == 0 && view.Chain.HasStanding) SetRange(view.Parts[k], view.Chain.Rope, 0f, standingEnd);
+                        else view.Parts[k].enabled = false;
+                    }
+                    _bight.Render(view.Chain.Rope, standingEnd, view.Drawn);
+                    continue;
+                }
+
+                SetRange(view.Outline, view.Chain.Rope, 0f, view.Drawn);
+                for (int k = 0; k < view.Parts.Length; k++)
+                {
+                    var part = view.Chain.Parts[k];
+                    SetRange(view.Parts[k], view.Chain.Rope, part.Start, Mathf.Min(part.End, view.Drawn));
                 }
             }
 
             float maxShadowHalf = _settings.ropeWidth * _settings.shadowLengthInWidths * 0.5f;
-            for (int i = 0; i < _upperDistances.Length; i++)
+            for (int i = 0; i < _crossings.Count; i++)
             {
-                float half = _halfLengths[i];
+                var upperView = _byChain[_crossings[i].UpperChain];
+                if (upperView == null) continue;
+
+                var crossing = _crossings[i];
+                float half = crossing.HalfLength;
+                var movingView = _byChain[crossing.MovingChain];
+                float movingDrawn = movingView != null ? movingView.Drawn : 0f;
                 // Пока ведущийся конец не дошёл до пересечения, перехлёста ещё нет.
-                if (drawnDistance < _movingDistances[i] - half)
+                if (movingDrawn < crossing.MovingDistance - half)
                 {
                     _crossingTops[i].enabled = false;
                     _crossingShadows[i].enabled = false;
                     continue;
                 }
 
-                float center = _upperDistances[i];
-                SetRange(_crossingTops[i], center - half, Mathf.Min(center + half, drawnDistance));
+                float center = crossing.UpperDistance;
+                var rope = upperView.Chain.Rope;
+                SetRange(_crossingTops[i], rope, center - half, Mathf.Min(center + half, upperView.Drawn));
                 // Тень только в зоне самого пересечения, иначе она темнит фон вокруг верхнего участка.
                 float shadowHalf = Mathf.Min(maxShadowHalf, half);
-                SetRange(_crossingShadows[i], center - shadowHalf, Mathf.Min(center + shadowHalf, drawnDistance));
+                SetRange(_crossingShadows[i], rope, center - shadowHalf, Mathf.Min(center + shadowHalf, upperView.Drawn));
             }
         }
 
@@ -151,15 +198,53 @@ namespace CaveGame
             return shadow;
         }
 
-        private void SetRange(LineRenderer line, float from, float to)
+        /// <summary>
+        /// Цепочку рисует этот вид, кроме коренной части второй пряди, которая начинается с повтора пути:
+        /// её вместе с дорожкой рисует <see cref="FollowStrandView"/>.
+        /// </summary>
+        private static bool IsDrawnHere(KnotDefinition knot, int index, KnotLayout.Chain chain)
         {
+            if (index == 0 || chain.HasSteps) return true;
+            if (knot.PrimaryStrand != null && chain.StrandId == knot.PrimaryStrand.id) return true;
+            var first = knot.steps.Find(s => s.strandId == chain.StrandId);
+            return !(first is FollowStep);
+        }
+
+        private static Color PartColor(KnotVisualSettings settings, bool primary, int stepIndex)
+        {
+            return stepIndex == KnotCrossing.StandingPart && !primary
+                ? settings.secondStandingColor
+                : settings.SegmentColor(stepIndex);
+        }
+
+        /// <summary>Докуда уложена цепочка: участки идут по порядку, первый неуложенный её обрывает.</summary>
+        private static float DrawnLength(KnotLayout.Chain chain, KnotProgress progress)
+        {
+            float drawn = 0f;
+            foreach (var part in chain.Parts)
+            {
+                float laid = progress.Laid(part.StepIndex);
+                if (laid >= part.Length)
+                {
+                    drawn = part.End;
+                    continue;
+                }
+                return laid > 0f ? part.Start + laid : drawn;
+            }
+            return drawn;
+        }
+
+        private void SetRange(LineRenderer line, Polyline rope, float from, float to)
+        {
+            from = Mathf.Max(0f, from);
+            to = Mathf.Min(rope.Length, to);
             if (to - from <= 0.01f)
             {
                 line.enabled = false;
                 return;
             }
 
-            _layout.Rope.CopyRange(from, to, _buffer);
+            rope.CopyRange(from, to, _buffer);
             LineFactory.SetPoints(line, _buffer, ref _positions);
             line.enabled = true;
         }

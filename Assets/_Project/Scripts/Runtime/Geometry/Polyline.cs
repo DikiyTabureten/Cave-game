@@ -186,6 +186,38 @@ namespace CaveGame
             return result;
         }
 
+        /// <summary>
+        /// Пересечения этой ломаной с другой: расстояние вдоль этой, вдоль другой и точка (на отрезке другой).
+        /// </summary>
+        /// <param name="joinedAfterOther">
+        /// Эта ломаная продолжает другую (начинается в её последней точке): их стыковые отрезки соседние
+        /// и друг с другом не проверяются — как соседние отрезки в <see cref="FindSelfIntersections"/>.
+        /// </param>
+        public List<(float distance, float otherDistance, Vector2 position)> FindIntersections(Polyline other,
+            bool joinedAfterOther = false)
+        {
+            var result = new List<(float distance, float otherDistance, Vector2 position)>();
+            for (int j = 0; j < other._points.Length - 1; j++)
+            {
+                for (int i = 0; i < _points.Length - 1; i++)
+                {
+                    if (joinedAfterOther && i == 0 && j == other._points.Length - 2) continue;
+                    if (!TryIntersect(other._points[j], other._points[j + 1], _points[i], _points[i + 1], out float u, out float t))
+                    {
+                        continue;
+                    }
+
+                    float distance = Mathf.Lerp(_cumulative[i], _cumulative[i + 1], t);
+                    float otherDistance = Mathf.Lerp(other._cumulative[j], other._cumulative[j + 1], u);
+                    // Пересечение точно в вершине из-за погрешности float находится в обоих соседних отрезках.
+                    if (result.Exists(r => Mathf.Abs(r.distance - distance) < SameHitDistance &&
+                                           Mathf.Abs(r.otherDistance - otherDistance) < SameHitDistance)) continue;
+                    result.Add((distance, otherDistance, Vector2.Lerp(other._points[j], other._points[j + 1], u)));
+                }
+            }
+            return result;
+        }
+
         private int SegmentAt(float distance)
         {
             int lo = 0;

@@ -31,10 +31,8 @@ namespace CaveGame
             var step = (FollowStep)knot.steps[stepIndex];
             var strand = knot.FindStrand(step.strandId);
 
-            // Опорная линия известна заранее: это коренная часть или шаги главной пряди по точкам —
-            // обмотку (след игрока) повтор пути не берёт.
-            var state = new RopeState(knot.strands);
-            foreach (var trace in knot.TraceSteps) state.Append(trace.strandId, trace.points);
+            // Опорная линия известна заранее: всё, что уложено к этому шагу по данным (обмотка — по пунктиру).
+            var state = new KnotGeometry(knot).StateBefore(stepIndex);
             var reference = FollowGeometry.Reference(step.AlongPath(state), step.reverse, step.trimStart, step.trimEnd);
             var lane = FollowGeometry.Offset(reference, step.laneOffset * FollowGeometry.SideSign(step.side));
 
@@ -61,6 +59,8 @@ namespace CaveGame
             int crossingCount = step.alongStandingPart ? 0 : mainView.CrossingCount;
             for (int i = 0; i < crossingCount; i++)
             {
+                // Повторяем слои только главной цепочки: вдоль неё и идёт опорная линия.
+                if (!mainView.CrossingOnMainRope(i)) continue;
                 // Где верхний участок перехлёста главной пряди лежит на опорной линии ведомой.
                 float worked = mainView.CrossingUpperDistance(i) - layout.StandingPart.Length;
                 if (worked < 0f) continue;

@@ -27,18 +27,18 @@ namespace CaveGame.EditorTools
         // Контрольные точки записаны в маленьком масштабе, в игре узел крупнее. Масштаб крупный, а коренные части
         // короткие: камера вписывает узел целиком, и витки с промежутками между ними видны крупно, а верёвка
         // на экране не тоньше, чем у других узлов.
-        private const float Scale = 2.6f;
+        private const float Scale = 3f;
         // Половина расстояния между верёвками в масштабе контрольных точек: между ними видна щель шире верёвки.
         private const float Gap = 0.15f;
 
         /// <summary>
         /// Верёвки ближе этого друг к другу витки обматывают как одну (<see cref="WrapStep.bundleGap"/>):
-        /// больше расстояния между верёвками (2 · <see cref="Gap"/> · <see cref="Scale"/> = 0.78) с запасом.
+        /// больше расстояния между верёвками (2 · <see cref="Gap"/> · <see cref="Scale"/> = 0.9) с запасом.
         /// </summary>
-        public const float BundleGap = 1f;
+        public const float BundleGap = 1.2f;
 
-        // Насколько далеко от пучка может уйти кончик при витках: верх первого витка — около 2 от осевой.
-        private const float WrapReach = 2.5f;
+        // Насколько далеко от пучка может уйти кончик при витках: верх первого витка — около 2.3 от осевой.
+        private const float WrapReach = 3f;
 
         private const string WrapHint = "Два витка вокруг обеих";
         private const string TuckHint = "Протяни под витками";
@@ -49,7 +49,7 @@ namespace CaveGame.EditorTools
         // Верёвка A: коренная слева, в середине — вдоль B, конец загибается вверх справа от центра.
         private static readonly Vector2[] StandingA =
         {
-            new Vector2(-3.2f, Gap), new Vector2(-1.2f, Gap), new Vector2(1.2f, Gap), new Vector2(1.5f, 0.3f),
+            new Vector2(-2.8f, Gap), new Vector2(-1.2f, Gap), new Vector2(1.2f, Gap), new Vector2(1.5f, 0.3f),
             new Vector2(1.65f, 0.55f)
         };
 

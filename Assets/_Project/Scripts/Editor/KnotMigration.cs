@@ -18,6 +18,7 @@ namespace CaveGame.EditorTools
             Check(BowlineRecipe.CreateOrUpdateAsset());
             Check(CounterFigureEightRecipe.CreateOrUpdateAsset());
             Check(FigureEightFollowThroughRecipe.CreateOrUpdateAsset());
+            Check(SquareKnotRecipe.CreateOrUpdateAsset());
             KnotCatalogBuilder.CreateOrUpdate();
         }
 

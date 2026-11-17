@@ -28,7 +28,8 @@ namespace CaveGame.EditorTools
                 TwoHalfHitchesWrapRecipe.AssetPath),
             ("Bowline", BowlineRecipe.CreateDefinition, BowlineRecipe.AssetPath),
             ("CounterFigureEight", () => CounterFigureEightRecipe.CreateDefinition(), CounterFigureEightRecipe.AssetPath),
-            ("FigureEightFollowThrough", FigureEightFollowThroughRecipe.CreateDefinition, FigureEightFollowThroughRecipe.AssetPath)
+            ("FigureEightFollowThrough", FigureEightFollowThroughRecipe.CreateDefinition, FigureEightFollowThroughRecipe.AssetPath),
+            ("SquareKnot", SquareKnotRecipe.CreateDefinition, SquareKnotRecipe.AssetPath)
         };
 
         public static string PathOf(string name) => $"{Folder}/{name}.txt";

@@ -72,7 +72,7 @@ namespace CaveGame.Tests
         public void SquareKnot_CanBeTiedOnNoisyTrajectory()
         {
             var session = new KnotSession(_knot);
-            var path = Trajectory(_knot.steps.Count, Seed);
+            var path = KnotTrajectories.Noisy(_knot, _knot.steps.Count, Seed);
             Assert.IsTrue(session.PointerDown(path[0]));
             for (int i = 1; i < path.Count; i++)
             {
@@ -152,31 +152,6 @@ namespace CaveGame.Tests
             Assert.IsTrue(deviated, "уход с пути подсвечивается");
             Assert.AreNotEqual(KnotSessionState.Completed, session.State);
             Assert.AreEqual(1, session.CurrentStepIndex, "второй полуузел не засчитан");
-        }
-
-        /// <summary>
-        /// Путь шагов, сдвинутый поперёк на случайную величину в пределах трети допуска (фиксированный seed).
-        /// </summary>
-        private List<Vector2> Trajectory(int stepCount, int seed)
-        {
-            var random = new System.Random(seed);
-            var result = new List<Vector2>();
-            for (int s = 0; s < stepCount; s++)
-            {
-                var step = _knot.Trace(s);
-                var points = step.points;
-                float amplitude = step.tolerance / 3f;
-                for (int i = s == 0 ? 0 : 1; i < points.Count; i++)
-                {
-                    Vector2 along = points[Mathf.Min(i + 1, points.Count - 1)] - points[Mathf.Max(i - 1, 0)];
-                    Vector2 normal = new Vector2(-along.y, along.x).normalized;
-                    // Начало и конец пути — без шума: там хват и стык шагов.
-                    bool edge = (s == 0 && i == 0) || (s == stepCount - 1 && i == points.Count - 1);
-                    float offset = edge ? 0f : ((float)random.NextDouble() * 2f - 1f) * amplitude;
-                    result.Add(points[i] + normal * offset);
-                }
-            }
-            return result;
         }
 
         private Vector2 Center()

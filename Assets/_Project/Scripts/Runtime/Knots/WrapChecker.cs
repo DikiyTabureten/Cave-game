@@ -65,6 +65,13 @@ namespace CaveGame
         private bool _hasPrevious;
         private WrapCrossing _previous;
 
+        // Режим пучка: с какой стороны от него кончик был в последний раз и где пересёк осевую.
+        private bool _hasSide;
+        private int _side;
+        private bool _hasCenterHit;
+        private float _centerHitDistance;
+        private Vector2 _centerHitPoint;
+
         public WrapChecker(WrapStep step, StepCheckerContext context)
         {
             _step = step;
@@ -119,6 +126,8 @@ namespace CaveGame
             _hasPrevious = false;
             _hasLastTurn = false;
             _rejected = false;
+            _hasSide = false;
+            _hasCenterHit = false;
             _turn = null;
 
             Target = WrapTarget.Build(_step, state, _anchors);
@@ -136,11 +145,13 @@ namespace CaveGame
                 // Ушли с пунктира: точка не учитывается, и дуга или пересечение через неё не продолжаются.
                 _turn?.Break();
                 _hasLast = false;
+                _hasSide = false;
                 IsDeviating = true;
                 return StepStatus.InProgress;
             }
 
-            return _turn != null ? OnPointerAroundCircle(sample) : OnPointerAroundLine(sample);
+            if (_turn != null) return OnPointerAroundCircle(sample);
+            return Target.Members.Count > 1 ? OnPointerAroundBundle(sample) : OnPointerAroundLine(sample);
         }
 
         /// <summary>Кончик в допуске от пунктира; заодно продвигает пройденное. Без пунктира — всегда да.</summary>
@@ -201,6 +212,67 @@ namespace CaveGame
                 {
                     OnCrossing(new WrapCrossing(distance, point, IsOverCrossing(distance, position - _last)));
                 }
+            }
+
+            _last = position;
+            _hasLast = true;
+            AddToTrail(position);
+            IsDeviating = _rejected;
+            return CompletedTurns >= _step.turns ? StepStatus.Completed : StepStatus.InProgress;
+        }
+
+        /// <summary>
+        /// Вокруг пучка: виток засчитывается, только когда кончик переходит пучок целиком — с одной его стороны
+        /// (дальше полуширины от осевой) на другую. Обойти одну линию пучка, вернувшись на ту же сторону, —
+        /// не пересечение. Место пересечения — где кончик прошёл осевую.
+        /// </summary>
+        private StepStatus OnPointerAroundBundle(KnotPointerSample sample)
+        {
+            if (sample.Phase != PointerPhase.Moved)
+            {
+                _hasLast = false;
+                _hasSide = false;
+                IsDeviating = false;
+                return StepStatus.InProgress;
+            }
+
+            Vector2 position = sample.Position;
+            float halfWidth = Target.HalfWidth;
+            float along = Line.ClosestDistance(position, 0f, Line.Length, out float gap);
+            if (gap > halfWidth + _reach)
+            {
+                _hasLast = false;
+                _hasSide = false;
+                IsDeviating = true;
+                return StepStatus.InProgress;
+            }
+
+            if (_hasLast)
+            {
+                foreach (var (distance, point) in Line.FindIntersections(_last, position))
+                {
+                    _hasCenterHit = true;
+                    _centerHitDistance = distance;
+                    _centerHitPoint = point;
+                }
+            }
+
+            if (gap > halfWidth)
+            {
+                Vector2 tangent = Line.PointAt(along + TangentProbe) - Line.PointAt(along - TangentProbe);
+                Vector2 offset = position - Line.PointAt(along);
+                int side = tangent.x * offset.y - tangent.y * offset.x > 0f ? 1 : -1;
+                if (_hasSide && side != _side)
+                {
+                    float distance = _hasCenterHit ? _centerHitDistance : along;
+                    Vector2 point = _hasCenterHit ? _centerHitPoint : Line.PointAt(along);
+                    // Слева (side > 0) направо — так же, как в IsOverCrossing.
+                    bool leftToRight = _side > 0;
+                    OnCrossing(new WrapCrossing(distance, point, leftToRight == _step.clockwise));
+                }
+                _side = side;
+                _hasSide = true;
+                _hasCenterHit = false;
             }
 
             _last = position;

@@ -42,7 +42,8 @@ namespace CaveGame
             _lineColor = settings.SegmentColor(KnotCrossing.StandingPart);
             if (_lineIsStrand)
             {
-                var target = knot.FindStrand(step.targetStrandId);
+                var ids = step.TargetStrandIds();
+                var target = ids.Count > 0 ? knot.FindStrand(ids[0]) : knot.FindStrand(step.strandId);
                 // Вторая прядь рисуется своим цветом коренной части — как в KnotRopeView.
                 if (target != null && target != knot.PrimaryStrand) _lineColor = settings.secondStandingColor;
                 if (target != null && target.IsFixedBight && target.startPath != null && target.startPath.Count >= 2)
@@ -110,6 +111,16 @@ namespace CaveGame
                     {
                         float center = _bightOutline.ClosestDistance(point, 0f, _bightOutline.Length, out _);
                         DrawTop(used++, _bightOutline, center, _lineColor, half, shadowHalf);
+                    }
+                }
+                else if (checker.Target != null && checker.Target.Members.Count > 1)
+                {
+                    // Под пучком: поверх следа — каждая его линия, что лежит у этого места.
+                    var target = checker.Target;
+                    foreach (var member in target.Members)
+                    {
+                        float center = member.ClosestDistance(crossing.Position, 0f, member.Length, out float gap);
+                        if (gap <= 2f * target.HalfWidth + 0.05f) DrawTop(used++, member, center, _lineColor, half, shadowHalf);
                     }
                 }
                 else if (_lineIsStrand)

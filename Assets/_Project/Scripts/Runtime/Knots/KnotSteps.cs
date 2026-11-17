@@ -242,11 +242,22 @@ namespace CaveGame
         /// <summary>0.8 толщины верёвки по умолчанию (<see cref="KnotVisualSettings.ropeWidth"/> = 0.22).</summary>
         public const float DefaultMinSpacing = 0.18f;
 
-        [Tooltip("Вокруг какой опоры обматываем. Пусто — вокруг пряди targetStrandId.")]
+        [Tooltip("Вокруг какой опоры обматываем. Пусто — вокруг пряди targetStrandId (или пучка прядей).")]
         public string targetAnchorId;
 
         [Tooltip("Вокруг какой пряди обматываем, если опора не задана")]
         public string targetStrandId;
+
+        [Tooltip("Пучок: какие ещё пряди обматываем вместе с targetStrandId. Линии, лежащие рядом, " +
+                 "обматываются как одна толстая: один оборот вокруг пучка — один виток.")]
+        public List<string> targetStrandIds = new List<string>();
+
+        [Tooltip("Пучок: в него входит и коренная часть своей пряди (грейпвайн: чужая верёвка и свой отрезок)")]
+        public bool includeOwnStandingPart;
+
+        [Tooltip("Пучок: линии ближе этого (в юнитах) друг к другу считаются лежащими рядом")]
+        [Min(0.05f)]
+        public float bundleGap = 0.6f;
 
         [Tooltip("Обматываем только коренную часть пряди (её исходное положение), без уложенного шагами")]
         public bool standingPartOnly = true;
@@ -289,17 +300,40 @@ namespace CaveGame
             return new WrapChecker(this, context);
         }
 
+        /// <summary>Пряди, которые обматываем: targetStrandId, затем пучок, без повторов. Своя коренная — отдельно.</summary>
+        public List<string> TargetStrandIds()
+        {
+            var ids = new List<string>();
+            if (!string.IsNullOrEmpty(targetStrandId)) ids.Add(targetStrandId);
+            if (targetStrandIds == null) return ids;
+            foreach (var id in targetStrandIds)
+            {
+                if (!ids.Contains(id)) ids.Add(id);
+            }
+            return ids;
+        }
+
         public override void Validate(KnotDefinition knot, int index, List<string> errors)
         {
             bool hasAnchor = !string.IsNullOrEmpty(targetAnchorId);
-            bool hasStrand = !string.IsNullOrEmpty(targetStrandId);
+            var strandIds = TargetStrandIds();
+            bool hasStrand = strandIds.Count > 0 || includeOwnStandingPart;
             if (hasAnchor == hasStrand)
             {
                 errors.Add($"Шаг {index + 1}: для обмотки нужно указать либо опору, либо прядь — ровно одно из двух.");
             }
-            else if (hasStrand && knot.FindStrand(targetStrandId) == null)
+            else if (!string.IsNullOrEmpty(targetStrandId) && knot.FindStrand(targetStrandId) == null)
             {
                 errors.Add($"Шаг {index + 1}: прядь «{targetStrandId}», вокруг которой нужно обмотать, не найдена.");
+            }
+
+            foreach (var id in targetStrandIds ?? new List<string>())
+            {
+                if (string.IsNullOrEmpty(id)) errors.Add($"Шаг {index + 1}: в пучке обмотки пустое имя пряди.");
+                else if (id != targetStrandId && knot.FindStrand(id) == null)
+                {
+                    errors.Add($"Шаг {index + 1}: прядь «{id}» из пучка обмотки не найдена среди прядей узла.");
+                }
             }
 
             if (guidePoints != null && guidePoints.Count == 1)

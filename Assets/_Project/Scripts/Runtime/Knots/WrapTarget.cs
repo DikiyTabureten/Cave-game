@@ -41,10 +41,56 @@ namespace CaveGame
                 return Single(new Polyline(new[] { anchor.shape.a, anchor.shape.b }));
             }
 
-            return Single(new Polyline(StrandLine(state, step.targetStrandId, step.standingPartOnly)));
+            var members = new List<Polyline>();
+            foreach (var id in step.TargetStrandIds())
+            {
+                members.Add(new Polyline(StrandLine(state, id, step.standingPartOnly)));
+            }
+            if (step.includeOwnStandingPart) members.Add(new Polyline(state.StartPath(step.strandId)));
+
+            if (members.Count == 0) throw new InvalidOperationException("У обмотки не задано, вокруг чего обматывать.");
+            return members.Count == 1 ? Single(members[0]) : Bundle(members, step.bundleGap);
         }
 
         private static WrapTarget Single(Polyline line) => new WrapTarget(line, 0f, new[] { line });
+
+        // Шаг, с которым берутся точки осевой пучка.
+        private const float BundleSampling = 0.1f;
+
+        /// <summary>
+        /// Пучок: осевая идёт вдоль первой линии; там, где рядом с ней (ближе <paramref name="gap"/>, сбоку, а не
+        /// впереди по ходу) лежат другие, осевая — их середина. Полуширина — насколько линии отходят от осевой.
+        /// </summary>
+        private static WrapTarget Bundle(List<Polyline> members, float gap)
+        {
+            var primary = members[0];
+            int count = Mathf.Max(1, Mathf.CeilToInt(primary.Length / BundleSampling));
+            var centers = new List<Vector2>(count + 1);
+            var near = new List<Vector2>();
+            float halfWidth = 0f;
+            for (int i = 0; i <= count; i++)
+            {
+                float distance = primary.Length * i / count;
+                Vector2 p = primary.PointAt(distance);
+                Vector2 tangent = (primary.PointAt(distance + 0.05f) - primary.PointAt(distance - 0.05f)).normalized;
+                near.Clear();
+                near.Add(p);
+                for (int m = 1; m < members.Count; m++)
+                {
+                    var member = members[m];
+                    Vector2 q = member.PointAt(member.ClosestDistance(p, 0f, member.Length, out float g));
+                    // Сбоку от первой линии, а не продолжение впереди неё: иначе это не «лежат рядом».
+                    if (g <= gap && Mathf.Abs(Vector2.Dot(q - p, tangent)) <= 0.5f * g + 1e-4f) near.Add(q);
+                }
+
+                Vector2 center = Vector2.zero;
+                foreach (var point in near) center += point;
+                center /= near.Count;
+                foreach (var point in near) halfWidth = Mathf.Max(halfWidth, Vector2.Distance(point, center));
+                centers.Add(center);
+            }
+            return new WrapTarget(new Polyline(centers), halfWidth, members);
+        }
 
         /// <summary>
         /// Линия пряди: коренная часть и, если нужно, уложенное шагами. У неподвижной петли это осевая: обе ветви

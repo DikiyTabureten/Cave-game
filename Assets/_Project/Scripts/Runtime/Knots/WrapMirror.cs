@@ -40,6 +40,9 @@ namespace CaveGame
                 hint = source.hint,
                 targetAnchorId = source.targetAnchorId,
                 targetStrandId = string.IsNullOrEmpty(source.targetStrandId) ? source.targetStrandId : Map(strandMap, source.targetStrandId),
+                targetStrandIds = new List<string>(),
+                includeOwnStandingPart = source.includeOwnStandingPart,
+                bundleGap = source.bundleGap,
                 standingPartOnly = source.standingPartOnly,
                 turns = source.turns,
                 clockwise = source.clockwise,
@@ -50,6 +53,10 @@ namespace CaveGame
                 guideTolerance = source.guideTolerance,
                 guidePoints = new List<Vector2>()
             };
+            if (source.targetStrandIds != null)
+            {
+                foreach (var id in source.targetStrandIds) mirrored.targetStrandIds.Add(Map(strandMap, id));
+            }
             if (source.guidePoints != null)
             {
                 foreach (var point in source.guidePoints) mirrored.guidePoints.Add(axis.Reflect(point));

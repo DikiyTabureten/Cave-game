@@ -227,6 +227,11 @@ namespace CaveGame
         private void CompleteStep()
         {
             int finished = CurrentStepIndex;
+            // Слои витков обмотки вокруг линии видны следующим шагам (проход под витками).
+            if (_checkers[finished] is WrapChecker wrap && wrap.Target != null)
+            {
+                _state.RecordWrap(_steps[finished].strandId, WrapRecord.From(wrap));
+            }
             // У обмотки с пунктиром есть и путь, и след: укладывается след — там, где на самом деле прошёл конец.
             if (_checkers[finished] is ITrailStepChecker trail)
             {

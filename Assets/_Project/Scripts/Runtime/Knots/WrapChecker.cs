@@ -87,8 +87,11 @@ namespace CaveGame
         /// <summary>Сколько оборотов уже сделано.</summary>
         public int CompletedTurns { get; private set; }
 
+        /// <summary>Что обматывают (линия, снятая при начале обмотки); null — опору-круг.</summary>
+        public WrapTarget Target { get; private set; }
+
         /// <summary>Линия, вокруг которой обматывают; null — обматывают опору-круг.</summary>
-        public Polyline Line { get; private set; }
+        public Polyline Line => Target?.Line;
 
         /// <summary>Засчитанные пересечения линии по порядку, парами витков. Для отрисовки слоёв.</summary>
         public IReadOnlyList<WrapCrossing> Crossings => _crossings;
@@ -117,23 +120,13 @@ namespace CaveGame
             _hasLastTurn = false;
             _rejected = false;
             _turn = null;
-            Line = null;
 
-            if (!string.IsNullOrEmpty(_step.targetAnchorId))
+            Target = WrapTarget.Build(_step, state, _anchors);
+            if (Target == null)
             {
                 var anchor = FindAnchor(_step.targetAnchorId);
-                if (anchor.shape.kind == AnchorShapeKind.Circle)
-                {
-                    _turn = new TurnAccumulator(anchor.shape.center, anchor.shape.radius, anchor.shape.radius + _reach);
-                }
-                else
-                {
-                    Line = new Polyline(new[] { anchor.shape.a, anchor.shape.b });
-                }
-                return;
+                _turn = new TurnAccumulator(anchor.shape.center, anchor.shape.radius, anchor.shape.radius + _reach);
             }
-
-            Line = new Polyline(StrandLine(state));
         }
 
         public StepStatus OnPointer(KnotPointerSample sample)
@@ -288,21 +281,6 @@ namespace CaveGame
                 if (anchor.id == id) return anchor;
             }
             throw new InvalidOperationException($"Опора «{id}» не найдена среди опор узла.");
-        }
-
-        /// <summary>
-        /// Линия пряди: коренная часть и, если нужно, уложенное шагами. У неподвижной петли это осевая: обе ветви
-        /// обматываются разом, как одна толстая линия (горло петли), — один оборот даёт один виток, а не два.
-        /// </summary>
-        private List<Vector2> StrandLine(RopeState state)
-        {
-            var points = new List<Vector2>(state.StartPath(_step.targetStrandId));
-            if (_step.standingPartOnly) return points;
-
-            var worked = state.Worked(_step.targetStrandId);
-            // Первая точка уложенного совпадает с концом исходного положения.
-            for (int i = 1; i < worked.Count; i++) points.Add(worked[i]);
-            return points;
         }
     }
 }

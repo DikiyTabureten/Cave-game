@@ -78,14 +78,34 @@ namespace CaveGame
         [Min(0.01f)]
         public float tolerance = 0.35f;
 
+        [Tooltip("Продеть под витки: шаг идёт сразу за обмоткой своей пряди вокруг линии и должен пройти " +
+                 "под каждым её витком (внутри витков, вдоль обмотанной линии)")]
+        public bool tuckUnderWraps;
+
+        [Tooltip("Продеть под витки: насколько далеко от обмотанной линии (сверх толщины пучка) можно пересечь " +
+                 "виток, чтобы это считалось проходом под ним. Дальше — поверх витка, шаг не засчитывается.")]
+        [Min(0.05f)]
+        public float tuckCorridor = 0.3f;
+
         public override IStepChecker CreateChecker(StepCheckerContext context)
         {
-            return new TraceChecker(points, tolerance * context.ToleranceScale, context.MaxAdvance);
+            var trace = new TraceChecker(points, tolerance * context.ToleranceScale, context.MaxAdvance);
+            return tuckUnderWraps ? new TuckChecker(trace, strandId, tuckCorridor * context.ToleranceScale) : (IStepChecker)trace;
         }
 
         public override void Validate(KnotDefinition knot, int index, List<string> errors)
         {
             if (points == null || points.Count < 2) errors.Add($"Шаг {index + 1}: у пути меньше двух точек.");
+            if (!tuckUnderWraps) return;
+
+            var previous = index > 0 ? knot.steps[index - 1] as WrapStep : null;
+            bool aroundCircle = previous != null && !string.IsNullOrEmpty(previous.targetAnchorId) &&
+                                knot.FindAnchor(previous.targetAnchorId)?.shape.kind == AnchorShapeKind.Circle;
+            if (previous == null || previous.strandId != strandId || aroundCircle)
+            {
+                errors.Add($"Шаг {index + 1}: «продеть под витки» должно идти сразу за обмоткой своей пряди " +
+                           "вокруг линии (пряди или опоры-отрезка).");
+            }
         }
     }
 

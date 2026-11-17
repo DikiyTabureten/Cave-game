@@ -13,6 +13,8 @@ namespace CaveGame
         private readonly Dictionary<string, List<Vector2>> _worked = new Dictionary<string, List<Vector2>>();
         // Сколько точек уложенного было после каждого пройденного шага пряди.
         private readonly Dictionary<string, List<int>> _stepEnds = new Dictionary<string, List<int>>();
+        // Последняя пройденная обмотка вокруг линии у каждой пряди.
+        private readonly Dictionary<string, WrapRecord> _lastWrap = new Dictionary<string, WrapRecord>();
 
         public RopeState(IEnumerable<Strand> strands)
         {
@@ -54,6 +56,20 @@ namespace CaveGame
             var start = Get(_start, strandId);
             if (start.Count == 0) throw new InvalidOperationException($"У пряди «{strandId}» не задано исходное положение.");
             return start[start.Count - 1];
+        }
+
+        /// <summary>Последняя пройденная обмотка пряди вокруг линии: слои её витков; null — такой не было.</summary>
+        public WrapRecord LastWrap(string strandId)
+        {
+            Get(_start, strandId);
+            return _lastWrap.TryGetValue(strandId, out var record) ? record : null;
+        }
+
+        /// <summary>Прядь прошла обмотку вокруг линии: её витки видны следующим шагам.</summary>
+        public void RecordWrap(string strandId, WrapRecord record)
+        {
+            Get(_start, strandId);
+            _lastWrap[strandId] = record;
         }
 
         /// <summary>Шаг пряди пройден: его путь продолжает уложенную часть.</summary>

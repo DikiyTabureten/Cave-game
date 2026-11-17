@@ -21,6 +21,8 @@ namespace CaveGame.EditorTools
             Check(SquareKnotRecipe.CreateOrUpdateAsset());
             Check(SheetBendRecipe.CreateOrUpdateAsset());
             Check(SheetBendRecipe.CreateOrUpdateDoubleAsset());
+            Check(GrapevineRecipe.CreateOrUpdateAsset());
+            Check(GrapevineRecipe.CreateOrUpdateWrapAsset());
             KnotCatalogBuilder.CreateOrUpdate();
         }
 

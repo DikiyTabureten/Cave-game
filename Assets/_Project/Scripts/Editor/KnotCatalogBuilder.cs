@@ -5,8 +5,8 @@ using UnityEngine;
 namespace CaveGame.EditorTools
 {
     /// <summary>
-    /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка, Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый, Брамшкотовый;
-    /// «Проверь себя»: Штык и Восьмёрка одним концом на обмотке. Дальше в каждой вкладке — узлы, добавленные
+    /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка, Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый, Брамшкотовый,
+    /// Грейпвайн; «Проверь себя»: Штык, Восьмёрка одним концом и Грейпвайн на обмотке. Дальше в каждой вкладке — узлы, добавленные
     /// в каталог вручную, в своём порядке.
     /// </summary>
     public static class KnotCatalogBuilder
@@ -24,12 +24,14 @@ namespace CaveGame.EditorTools
                 LoadOrCreate(CounterFigureEightRecipe.AssetPath, CounterFigureEightRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(SquareKnotRecipe.AssetPath, SquareKnotRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(SheetBendRecipe.AssetPath, SheetBendRecipe.CreateOrUpdateAsset),
-                LoadOrCreate(SheetBendRecipe.DoubleAssetPath, SheetBendRecipe.CreateOrUpdateDoubleAsset)
+                LoadOrCreate(SheetBendRecipe.DoubleAssetPath, SheetBendRecipe.CreateOrUpdateDoubleAsset),
+                LoadOrCreate(GrapevineRecipe.AssetPath, GrapevineRecipe.CreateOrUpdateAsset)
             };
             var selfCheck = new List<KnotDefinition>
             {
                 LoadOrCreate(TwoHalfHitchesWrapRecipe.AssetPath, TwoHalfHitchesWrapRecipe.CreateOrUpdateAsset),
-                LoadOrCreate(FigureEightFollowThroughRecipe.AssetPath, FigureEightFollowThroughRecipe.CreateOrUpdateAsset)
+                LoadOrCreate(FigureEightFollowThroughRecipe.AssetPath, FigureEightFollowThroughRecipe.CreateOrUpdateAsset),
+                LoadOrCreate(GrapevineRecipe.WrapAssetPath, GrapevineRecipe.CreateOrUpdateWrapAsset)
             };
 
             var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>(AssetPath);

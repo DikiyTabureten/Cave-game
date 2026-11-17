@@ -21,7 +21,7 @@ namespace CaveGame.Tests
         {
             var knots = Catalog().Available(KnotMode.Training);
             CollectionAssert.AreEqual(
-                new[] { "Восьмёрка", "Штык", "Булинь", "Встречная восьмёрка", "Прямой", "Шкотовый", "Брамшкотовый" },
+                new[] { "Восьмёрка", "Штык", "Булинь", "Встречная восьмёрка", "Прямой", "Шкотовый", "Брамшкотовый", "Грейпвайн" },
                 knots.Select(k => k.displayName).ToArray());
             foreach (var knot in knots)
             {
@@ -34,7 +34,7 @@ namespace CaveGame.Tests
         {
             var knots = Catalog().Available(KnotMode.SelfCheck);
             CollectionAssert.AreEqual(
-                new[] { "Штык", "Восьмёрка одним концом" },
+                new[] { "Штык", "Восьмёрка одним концом", "Грейпвайн" },
                 knots.Select(k => k.displayName).ToArray());
             foreach (var knot in knots)
             {

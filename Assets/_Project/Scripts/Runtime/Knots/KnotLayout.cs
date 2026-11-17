@@ -87,10 +87,12 @@ namespace CaveGame
             {
                 var points = new List<Vector2>();
                 var parts = new List<(int step, int count)>();
-                if (strand.startPath != null && strand.startPath.Count >= 2)
+                // Неподвижная петля — обе ветви и полукруг одной ломаной: так она и рисуется двойной линией.
+                var standing = strand.StandingLine();
+                if (standing != null && standing.Count >= 2)
                 {
-                    points.AddRange(strand.startPath);
-                    parts.Add((KnotCrossing.StandingPart, strand.startPath.Count));
+                    points.AddRange(standing);
+                    parts.Add((KnotCrossing.StandingPart, standing.Count));
                 }
 
                 for (int i = 0; i < steps.Count; i++)

@@ -7,6 +7,7 @@ namespace CaveGame
     /// Рисует обмотку (шаг <see cref="WrapStep"/>): след конца — там, где его провёл игрок. Вокруг линии в каждом
     /// засчитанном пересечении поверх рисуется верхний участок: на «над» — кусок следа, на «под» — кусок линии
     /// (у пряди; опора-отрезок и так лежит выше верёвки). Вокруг опоры-круга след проходит под ней.
+    /// Вокруг неподвижной петли пересечение одно на обе ветви (горло), а на «под» поверх следа рисуются обе ветви.
     /// </summary>
     public sealed class WrapTrailView
     {
@@ -19,6 +20,9 @@ namespace CaveGame
         private readonly bool _lineIsStrand;
         private readonly Color _trailColor;
         private readonly Color _lineColor;
+        // Обматываемая прядь — неподвижная петля: её ветви одной ломаной; null — обычная линия.
+        private readonly Polyline _bightOutline;
+        private readonly float _bightHalfGap;
         private readonly LineRenderer _outline;
         private readonly LineRenderer _trail;
         private readonly List<LineRenderer> _shadows = new List<LineRenderer>();
@@ -36,6 +40,17 @@ namespace CaveGame
             _lineIsStrand = string.IsNullOrEmpty(step.targetAnchorId);
             _trailColor = settings.SegmentColor(stepIndex);
             _lineColor = settings.SegmentColor(KnotCrossing.StandingPart);
+            if (_lineIsStrand)
+            {
+                var target = knot.FindStrand(step.targetStrandId);
+                // Вторая прядь рисуется своим цветом коренной части — как в KnotRopeView.
+                if (target != null && target != knot.PrimaryStrand) _lineColor = settings.secondStandingColor;
+                if (target != null && target.IsFixedBight && target.startPath != null && target.startPath.Count >= 2)
+                {
+                    _bightOutline = new Polyline(target.StandingLine());
+                    _bightHalfGap = target.bightHalfGap;
+                }
+            }
 
             _root = new GameObject($"Wrap{stepIndex + 1}").transform;
             _root.SetParent(parent, false);
@@ -80,31 +95,27 @@ namespace CaveGame
             for (int i = 0; i < crossings.Count; i++)
             {
                 var crossing = crossings[i];
-                Polyline upper;
-                float center;
-                Color color;
                 if (crossing.IsOver)
                 {
-                    upper = trail;
-                    center = trail.ClosestDistance(crossing.Position, 0f, trail.Length, out _);
-                    color = _trailColor;
+                    float center = trail.ClosestDistance(crossing.Position, 0f, trail.Length, out _);
+                    DrawTop(used++, trail, center, _trailColor, half, shadowHalf);
+                }
+                else if (_bightOutline != null)
+                {
+                    // Под горлом петли: поверх следа — обе ветви, каждая в своём месте рядом с осевой.
+                    var line = checker.Line;
+                    Vector2 tangent = (line.PointAt(crossing.Distance + 0.05f) - line.PointAt(crossing.Distance - 0.05f)).normalized;
+                    Vector2 normal = new Vector2(-tangent.y, tangent.x) * _bightHalfGap;
+                    foreach (var point in new[] { crossing.Position + normal, crossing.Position - normal })
+                    {
+                        float center = _bightOutline.ClosestDistance(point, 0f, _bightOutline.Length, out _);
+                        DrawTop(used++, _bightOutline, center, _lineColor, half, shadowHalf);
+                    }
                 }
                 else if (_lineIsStrand)
                 {
-                    upper = checker.Line;
-                    center = crossing.Distance;
-                    color = _lineColor;
+                    DrawTop(used++, checker.Line, crossing.Distance, _lineColor, half, shadowHalf);
                 }
-                else
-                {
-                    continue;
-                }
-
-                EnsureCrossing(used);
-                _tops[used].startColor = _tops[used].endColor = color;
-                SetRange(_tops[used], upper, center - half, center + half);
-                SetRange(_shadows[used], upper, center - shadowHalf, center + shadowHalf);
-                used++;
             }
 
             for (int i = used; i < _tops.Count; i++)
@@ -112,6 +123,14 @@ namespace CaveGame
                 _tops[i].enabled = false;
                 _shadows[i].enabled = false;
             }
+        }
+
+        private void DrawTop(int index, Polyline upper, float center, Color color, float half, float shadowHalf)
+        {
+            EnsureCrossing(index);
+            _tops[index].startColor = _tops[index].endColor = color;
+            SetRange(_tops[index], upper, center - half, center + half);
+            SetRange(_shadows[index], upper, center - shadowHalf, center + shadowHalf);
         }
 
         private void EnsureCrossing(int index)

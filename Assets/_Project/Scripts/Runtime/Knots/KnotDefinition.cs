@@ -131,6 +131,12 @@ namespace CaveGame
             {
                 if (string.IsNullOrEmpty(strand.id)) errors.Add("У пряди не задано имя.");
                 else if (!ids.Add(strand.id)) errors.Add($"Прядь «{strand.id}» описана дважды.");
+
+                if (strand.IsFixedBight && (strand.startPath == null || strand.startPath.Count < 2))
+                {
+                    errors.Add($"Прядь «{strand.id}» — неподвижная петля, но её осевая линия (startPath) не задана: " +
+                               "нужно хотя бы две точки, от коренной части к кончику петли.");
+                }
             }
 
             var anchorIds = new HashSet<string>();

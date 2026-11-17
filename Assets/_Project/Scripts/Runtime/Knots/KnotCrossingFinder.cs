@@ -50,11 +50,13 @@ namespace CaveGame
             var standing = new List<Part>();
             foreach (var strand in strands)
             {
-                if (strand.startPath != null && strand.startPath.Count >= 2)
+                // У неподвижной петли — обе ветви одной ломаной: пересечь петлю поперёк — два перехлёста.
+                var line = strand.StandingLine();
+                if (line != null && line.Count >= 2)
                 {
                     standing.Add(new Part
                     {
-                        StrandId = strand.id, StepIndex = KnotCrossing.StandingPart, Line = new Polyline(strand.startPath)
+                        StrandId = strand.id, StepIndex = KnotCrossing.StandingPart, Line = new Polyline(line)
                     });
                 }
             }

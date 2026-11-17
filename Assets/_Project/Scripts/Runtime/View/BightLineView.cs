@@ -8,7 +8,7 @@ namespace CaveGame
     /// </summary>
     public sealed class BightLineView
     {
-        private const int CapSegments = 10;
+        private const int CapSegments = BightGeometry.DefaultCapSegments;
 
         private readonly float _halfGap;
         private readonly LineRenderer _left;

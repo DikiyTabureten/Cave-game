@@ -290,7 +290,10 @@ namespace CaveGame
             throw new InvalidOperationException($"Опора «{id}» не найдена среди опор узла.");
         }
 
-        /// <summary>Линия пряди: коренная часть и, если нужно, уложенное шагами.</summary>
+        /// <summary>
+        /// Линия пряди: коренная часть и, если нужно, уложенное шагами. У неподвижной петли это осевая: обе ветви
+        /// обматываются разом, как одна толстая линия (горло петли), — один оборот даёт один виток, а не два.
+        /// </summary>
         private List<Vector2> StrandLine(RopeState state)
         {
             var points = new List<Vector2>(state.StartPath(_step.targetStrandId));

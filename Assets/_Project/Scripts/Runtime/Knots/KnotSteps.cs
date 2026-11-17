@@ -19,8 +19,26 @@ namespace CaveGame
         [Tooltip("Неподвижная прядь: её конец нельзя взять (опора, основная верёвка)")]
         public bool fixedOnly;
 
-        [Tooltip("Как прядь лежит до начала вязки, локальные координаты. Последняя точка — ходовой конец.")]
+        [Tooltip("Как прядь лежит до начала вязки, локальные координаты. Последняя точка — ходовой конец. " +
+                 "У неподвижной петли — осевая линия от коренной части к кончику петли.")]
         public List<Vector2> startPath = new List<Vector2>();
+
+        [Tooltip("Неподвижная петля: расстояние от осевой до каждой из двух ветвей (около толщины верёвки)")]
+        [Min(0.01f)]
+        public float bightHalfGap = 0.22f;
+
+        /// <summary>Неподвижная петля: лежит двумя ветвями, перехлёсты с ней — по каждой ветви.</summary>
+        public bool IsFixedBight => fixedOnly && isBight;
+
+        /// <summary>
+        /// Как исходное положение лежит на самом деле: у неподвижной петли — обе ветви и полукруг одной ломаной
+        /// (<see cref="BightGeometry.Outline"/>), у остальных — <see cref="startPath"/>.
+        /// </summary>
+        public IReadOnlyList<Vector2> StandingLine()
+        {
+            if (!IsFixedBight || startPath == null || startPath.Count < 2) return startPath;
+            return BightGeometry.Outline(startPath, bightHalfGap, out _);
+        }
     }
 
     /// <summary>

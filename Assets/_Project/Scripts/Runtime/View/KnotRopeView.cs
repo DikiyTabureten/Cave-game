@@ -62,7 +62,8 @@ namespace CaveGame
             root.SetParent(parent, false);
 
             float width = settings.ropeWidth;
-            if (knot.PrimaryStrand != null && knot.PrimaryStrand.isBight)
+            // Неподвижную петлю двумя ветвями уже выкладывает KnotLayout: её цепочка рисуется как обычно.
+            if (knot.PrimaryStrand != null && knot.PrimaryStrand.isBight && !knot.PrimaryStrand.fixedOnly)
             {
                 _bight = new BightLineView(root, material, width, width, settings.SegmentColor(0), KnotSorting.RopeOrder);
             }

@@ -4,12 +4,22 @@ using UnityEngine;
 
 namespace CaveGame
 {
+    /// <summary>Ветвь петли: слева или справа от осевой по ходу от коренной части к кончику.</summary>
+    public enum BightBranch
+    {
+        Left,
+        Right
+    }
+
     /// <summary>
     /// Геометрия петли (изгиба сложенной вдвое верёвки): две параллельные линии по бокам от осевой
     /// и полукруг на кончике. Проверка шагов идёт по осевой, это — только для отрисовки.
     /// </summary>
     public static class BightGeometry
     {
+        /// <summary>Число отрезков полукруга на кончике по умолчанию.</summary>
+        public const int DefaultCapSegments = 10;
+
         public sealed class Result
         {
             /// <summary>Линия слева от осевой по ходу движения.</summary>
@@ -53,6 +63,37 @@ namespace CaveGame
             result.Cap[0] = result.Left[result.Left.Count - 1];
             result.Cap[capSegments] = result.Right[result.Right.Count - 1];
             return result;
+        }
+
+        /// <summary>
+        /// Петля одной ломаной, как лежит сама верёвка: левая ветвь от начала осевой к кончику, полукруг,
+        /// правая ветвь обратно. По ней ищутся перехлёсты с неподвижной петлёй и рисуется она сама.
+        /// </summary>
+        /// <param name="tipDistance">Где вдоль ломаной середина полукруга: граница левой и правой ветви.</param>
+        public static List<Vector2> Outline(IReadOnlyList<Vector2> centerline, float halfGap, out float tipDistance,
+            int capSegments = DefaultCapSegments)
+        {
+            var bight = Build(centerline, halfGap, capSegments);
+            var outline = new List<Vector2>(bight.Left);
+            // Первая точка дуги — конец левой линии, последняя — конец правой: не дублируем.
+            for (int i = 1; i < bight.Cap.Count; i++) outline.Add(bight.Cap[i]);
+            for (int i = bight.Right.Count - 2; i >= 0; i--) outline.Add(bight.Right[i]);
+
+            tipDistance = Length(bight.Left) + Length(bight.Cap) * 0.5f;
+            return outline;
+        }
+
+        /// <summary>Ветвь петли, на которую приходится расстояние вдоль <see cref="Outline"/>.</summary>
+        public static BightBranch BranchAt(float distance, float tipDistance)
+        {
+            return distance < tipDistance ? BightBranch.Left : BightBranch.Right;
+        }
+
+        private static float Length(List<Vector2> points)
+        {
+            float length = 0f;
+            for (int i = 1; i < points.Count; i++) length += Vector2.Distance(points[i - 1], points[i]);
+            return length;
         }
 
         /// <summary>

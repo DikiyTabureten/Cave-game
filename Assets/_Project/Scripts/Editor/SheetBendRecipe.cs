@@ -18,6 +18,7 @@ namespace CaveGame.EditorTools
     public static class SheetBendRecipe
     {
         public const string AssetPath = "Assets/_Project/Data/Knots/SheetBend.asset";
+        public const string DoubleAssetPath = "Assets/_Project/Data/Knots/DoubleSheetBend.asset";
         public const string MovingStrandId = "B";
         public const string BightStrandId = "A";
 
@@ -79,6 +80,8 @@ namespace CaveGame.EditorTools
 
         public static KnotDefinition CreateDefinition() => CreateDefinition(1);
 
+        public static KnotDefinition CreateDoubleDefinition() => CreateDefinition(2);
+
         /// <param name="turns">Сколько оборотов вокруг петли: 1 — шкотовый, 2 — брамшкотовый.</param>
         public static KnotDefinition CreateDefinition(int turns)
         {
@@ -120,6 +123,12 @@ namespace CaveGame.EditorTools
         public static KnotDefinition CreateOrUpdateAsset()
         {
             return KnotAssetUtility.SaveOrUpdate(CreateDefinition(1), AssetPath);
+        }
+
+        [MenuItem("Tools/Cave Game/Create Double Sheet Bend")]
+        public static KnotDefinition CreateOrUpdateDoubleAsset()
+        {
+            return KnotAssetUtility.SaveOrUpdate(CreateDoubleDefinition(), DoubleAssetPath);
         }
 
         private static void Trace(KnotPlan plan, string hint, IEnumerable<Vector2> controls, params bool[] layers)

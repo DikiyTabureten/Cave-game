@@ -5,7 +5,7 @@ using UnityEngine;
 namespace CaveGame.EditorTools
 {
     /// <summary>
-    /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка, Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый;
+    /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка, Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый, Брамшкотовый;
     /// «Проверь себя»: Штык и Восьмёрка одним концом на обмотке. Дальше в каждой вкладке — узлы, добавленные
     /// в каталог вручную, в своём порядке.
     /// </summary>
@@ -23,7 +23,8 @@ namespace CaveGame.EditorTools
                 LoadOrCreate(BowlineRecipe.AssetPath, BowlineRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(CounterFigureEightRecipe.AssetPath, CounterFigureEightRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(SquareKnotRecipe.AssetPath, SquareKnotRecipe.CreateOrUpdateAsset),
-                LoadOrCreate(SheetBendRecipe.AssetPath, SheetBendRecipe.CreateOrUpdateAsset)
+                LoadOrCreate(SheetBendRecipe.AssetPath, SheetBendRecipe.CreateOrUpdateAsset),
+                LoadOrCreate(SheetBendRecipe.DoubleAssetPath, SheetBendRecipe.CreateOrUpdateDoubleAsset)
             };
             var selfCheck = new List<KnotDefinition>
             {

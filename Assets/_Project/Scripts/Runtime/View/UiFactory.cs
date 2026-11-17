@@ -121,6 +121,95 @@ namespace CaveGame
             rect.sizeDelta = size;
         }
 
+        /// <summary>Ширина полосы прокрутки в координатах 1920×1080: тонкая, но её можно взять пальцем.</summary>
+        public const float ScrollbarWidth = 28f;
+
+        /// <summary>Отступ между списком и полосой прокрутки.</summary>
+        public const float ScrollbarGap = 16f;
+
+        /// <summary>
+        /// Вертикальный прокручиваемый список: колесо мыши, перетаскивание пальцем или мышью, полоса прокрутки
+        /// справа (видна, только когда список не помещается). Видимая область растянута на весь объект, полоса
+        /// занимает правые <see cref="ScrollbarWidth"/>. Элементы кладутся в <see cref="ScrollRect.content"/>
+        /// от его верхнего края; высоту содержимого задаёт <see cref="SetListHeight"/>.
+        /// </summary>
+        public static ScrollRect CreateScrollList(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(ScrollRect));
+            go.transform.SetParent(parent, false);
+            var scroll = go.GetComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.inertia = true;
+            scroll.scrollSensitivity = 60f;
+
+            // Видимая область: прозрачная картинка ловит перетаскивание и между карточками, маска обрезает края.
+            var viewport = CreateImage(go.transform, "Viewport", Color.clear);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var viewportRect = viewport.rectTransform;
+            Stretch(viewportRect);
+            viewportRect.offsetMax = new Vector2(-(ScrollbarWidth + ScrollbarGap), 0f);
+            scroll.viewport = viewportRect;
+
+            var content = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
+            content.SetParent(viewportRect, false);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = Vector2.one;
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = Vector2.zero;
+            scroll.content = content;
+
+            scroll.verticalScrollbar = CreateScrollbar(go.transform);
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return scroll;
+        }
+
+        /// <summary>Высота содержимого списка и прокрутка к его началу.</summary>
+        public static void SetListHeight(ScrollRect scroll, float height)
+        {
+            scroll.StopMovement();
+            scroll.content.sizeDelta = new Vector2(scroll.content.sizeDelta.x, height);
+            scroll.content.anchoredPosition = new Vector2(scroll.content.anchoredPosition.x, 0f);
+        }
+
+        /// <summary>Высота списка из <paramref name="count"/> одинаковых элементов с промежутками между ними.</summary>
+        public static float ListHeight(int count, float itemHeight, float spacing)
+        {
+            return count <= 0 ? 0f : count * itemHeight + (count - 1) * spacing;
+        }
+
+        private static Scrollbar CreateScrollbar(Transform parent)
+        {
+            var track = CreateImage(parent, "Scrollbar", PanelColor);
+            var rect = track.rectTransform;
+            rect.anchorMin = new Vector2(1f, 0f);
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(ScrollbarWidth, 0f);
+
+            var area = new GameObject("Sliding Area", typeof(RectTransform)).GetComponent<RectTransform>();
+            area.SetParent(rect, false);
+            Stretch(area);
+
+            var handle = CreateImage(area, "Handle", Color.white);
+            Stretch(handle.rectTransform);
+
+            var bar = track.gameObject.AddComponent<Scrollbar>();
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.handleRect = handle.rectTransform;
+            bar.targetGraphic = handle;
+            var colors = bar.colors;
+            colors.normalColor = colors.selectedColor = ButtonColor;
+            colors.highlightedColor = Color.Lerp(ButtonColor, Color.white, 0.2f);
+            colors.pressedColor = Color.Lerp(ButtonColor, Color.white, 0.35f);
+            bar.colors = colors;
+            handle.CrossFadeColor(ButtonColor, 0f, true, true);
+            return bar;
+        }
+
         public static void Stretch(RectTransform rect)
         {
             rect.anchorMin = Vector2.zero;

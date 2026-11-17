@@ -9,6 +9,7 @@ namespace CaveGame
     /// <summary>
     /// Главное меню: заголовок, вкладки режимов («Обучение», «Проверь себя») и карточки узлов вкладки из каталога.
     /// Интерфейс собирается кодом на старте; открывается вкладка, из которой выбирали узел в прошлый раз.
+    /// Карточки лежат в прокручиваемом списке: колесо мыши, перетаскивание и полоса прокрутки справа.
     /// </summary>
     public class MainMenuController : MonoBehaviour
     {
@@ -16,6 +17,7 @@ namespace CaveGame
         private const float CardHeight = 130f; // не меньше UiFactory.MinButtonHeight — под палец
         private const float CardSpacing = 24f;
         private const float ListTop = -410f;
+        private const float ListBottom = 40f; // отступ списка от нижнего края экрана
         private const float TabWidth = 418f; // две вкладки во всю ширину карточек
         private const float TabSpacing = 24f;
 
@@ -33,7 +35,7 @@ namespace CaveGame
 
         private readonly Button[] _tabs = new Button[TabTitles.Length];
         private Text _hint;
-        private RectTransform _cards;
+        private ScrollRect _list;
         private KnotMode _mode;
 
         private void Awake()
@@ -82,9 +84,13 @@ namespace CaveGame
             _hint = CreateText(root, "Hint", "", 32, FontStyle.Normal, MutedTextColor, TextAnchor.MiddleCenter);
             Place(_hint.rectTransform, new Vector2(0.5f, 1), new Vector2(-700, -345), new Vector2(1400, 50));
 
-            _cards = new GameObject("Cards", typeof(RectTransform)).GetComponent<RectTransform>();
-            _cards.SetParent(root, false);
-            Stretch(_cards);
+            // Карточки по центру экрана, полоса прокрутки — справа от них.
+            _list = CreateScrollList(root, "Cards");
+            var list = (RectTransform)_list.transform;
+            list.anchorMin = new Vector2(0.5f, 0f);
+            list.anchorMax = new Vector2(0.5f, 1f);
+            list.offsetMin = new Vector2(-CardWidth / 2f, ListBottom);
+            list.offsetMax = new Vector2(CardWidth / 2f + ScrollbarGap + ScrollbarWidth, ListTop);
         }
 
         /// <summary>Показывает карточки узлов вкладки; активная вкладка подсвечена.</summary>
@@ -105,12 +111,14 @@ namespace CaveGame
             }
             _hint.text = TabHints[(int)mode];
 
-            for (int i = _cards.childCount - 1; i >= 0; i--) Destroy(_cards.GetChild(i).gameObject);
+            var cards = _list.content;
+            for (int i = cards.childCount - 1; i >= 0; i--) Destroy(cards.GetChild(i).gameObject);
             var knots = catalog.Available(mode);
             for (int i = 0; i < knots.Count; i++)
             {
-                CreateCard(_cards, knots, i);
+                CreateCard(cards, knots, i);
             }
+            SetListHeight(_list, ListHeight(knots.Count, CardHeight, CardSpacing));
         }
 
         private void CreateCard(RectTransform root, List<KnotDefinition> knots, int index)
@@ -118,7 +126,7 @@ namespace CaveGame
             var knot = knots[index];
             var mode = _mode;
             var card = CreatePlainButton(root, $"Card_{knot.name}", PanelColor, () => OpenKnot(knots, index, mode));
-            float top = ListTop - index * (CardHeight + CardSpacing);
+            float top = -index * (CardHeight + CardSpacing);
             Place((RectTransform)card.transform, new Vector2(0.5f, 1), new Vector2(-CardWidth / 2f, top),
                 new Vector2(CardWidth, CardHeight));
 

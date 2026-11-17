@@ -9,12 +9,23 @@ namespace CaveGame
         public readonly int CurrentStep;
         public readonly float StepDistance;
         public readonly bool Completed;
+        // Для каждого шага — сколько начала его пути из данных не рисуется (его заменил стык от следа обмотки).
+        private readonly IReadOnlyList<float> _joinFrom;
 
-        public KnotProgress(int currentStep, float stepDistance, bool completed)
+        /// <param name="stepDistance">Сколько уложено на текущем шаге вдоль его пути из данных.</param>
+        /// <param name="joinFrom">По шагам: сколько начала пути из данных не рисуется; null — у всех 0.</param>
+        public KnotProgress(int currentStep, float stepDistance, bool completed, IReadOnlyList<float> joinFrom = null)
         {
             CurrentStep = currentStep;
             StepDistance = stepDistance;
             Completed = completed;
+            _joinFrom = joinFrom;
+        }
+
+        /// <summary>Сколько начала шага не рисуется: после обмотки шаг начат стыком от конца следа.</summary>
+        public float JoinFrom(int stepIndex)
+        {
+            return _joinFrom != null && stepIndex >= 0 && stepIndex < _joinFrom.Count ? _joinFrom[stepIndex] : 0f;
         }
 
         /// <summary>Сколько уложено на шаге: весь (float.MaxValue), часть или ничего.</summary>
@@ -151,11 +162,14 @@ namespace CaveGame
                     continue;
                 }
 
-                SetRange(view.Outline, view.Chain.Rope, 0f, view.Drawn);
+                // Цепочка после обмотки начинается её первым шагом; если он начат стыком от следа, начало не рисуется.
+                float chainFrom = progress.JoinFrom(view.Chain.Parts[0].StepIndex);
+                SetRange(view.Outline, view.Chain.Rope, chainFrom, view.Drawn);
                 for (int k = 0; k < view.Parts.Length; k++)
                 {
                     var part = view.Chain.Parts[k];
-                    SetRange(view.Parts[k], view.Chain.Rope, part.Start, Mathf.Min(part.End, view.Drawn));
+                    SetRange(view.Parts[k], view.Chain.Rope, part.Start + progress.JoinFrom(part.StepIndex),
+                        Mathf.Min(part.End, view.Drawn));
                 }
             }
 

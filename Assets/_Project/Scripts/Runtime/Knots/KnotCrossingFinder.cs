@@ -6,7 +6,8 @@ namespace CaveGame
 {
     /// <summary>
     /// Ищет перехлёсты узла и раздаёт им слои. Ведомый участок — шаг хода по точкам; уложенный — его же
-    /// раньше пройденная часть, более ранний ход по точкам любой пряди, коренная часть любой пряди или опора-отрезок.
+    /// раньше пройденная часть, более ранний ход по точкам любой пряди, коренная часть любой пряди, опора-отрезок
+    /// или контур опоры-кольца (карабин, кольцо).
     /// Слои — строгое чередование «над/под» вдоль каждой пряди или явно заданные для каждого шага.
     /// </summary>
     public static class KnotCrossingFinder
@@ -70,6 +71,7 @@ namespace CaveGame
 
             var crossings = FindRopeCrossings(standing, traces);
             var anchorCrossings = FindAnchorCrossings(standing, traces, anchors);
+            var ringCrossings = FindRingCrossings(traces, anchors);
 
             if (stepLayers == null)
             {
@@ -78,12 +80,15 @@ namespace CaveGame
                 {
                     throw new InvalidOperationException("Верёвка пересекает опору: слои над/под нужно задать явно.");
                 }
+                // Сквозь кольцо слои известны сами: над одной его стороной, под другой.
+                crossings.AddRange(ringCrossings);
                 Sort(crossings);
                 return crossings;
             }
 
             AssignAlternatingLayers(crossings, steps, requireAlternation: false);
             crossings.AddRange(anchorCrossings);
+            crossings.AddRange(ringCrossings);
             ApplyLayers(crossings, stepLayers);
             Sort(crossings);
             return crossings;
@@ -204,6 +209,38 @@ namespace CaveGame
                             otherStepIndex = KnotCrossing.Anchor,
                             anchorId = anchor.id,
                             position = position
+                        });
+                    }
+                }
+            }
+            return crossings;
+        }
+
+        /// <summary>
+        /// Пересечения ходов по точкам с контуром опор-колец (<see cref="RingContour"/>): продетая верёвка идёт над
+        /// одной стороной кольца и под другой, слои вдоль шага чередуются, первый — НАД. Явные слои шага их переписывают.
+        /// Опоры-круги, в которые не продевают (столб), по-прежнему не пересекаются.
+        /// </summary>
+        private static List<KnotCrossing> FindRingCrossings(List<Part> traces, IReadOnlyList<AnchorDefinition> anchors)
+        {
+            var crossings = new List<KnotCrossing>();
+            if (anchors == null) return crossings;
+
+            foreach (var anchor in anchors)
+            {
+                if (!RingContour.IsRing(anchor)) continue;
+                foreach (var part in traces)
+                {
+                    foreach (var hit in RingContour.Crossings(part.Line, anchor))
+                    {
+                        crossings.Add(new KnotCrossing
+                        {
+                            stepIndex = part.StepIndex,
+                            distance = hit.Distance,
+                            otherStepIndex = KnotCrossing.Anchor,
+                            anchorId = anchor.id,
+                            position = hit.Position,
+                            isOver = hit.IsOver
                         });
                     }
                 }

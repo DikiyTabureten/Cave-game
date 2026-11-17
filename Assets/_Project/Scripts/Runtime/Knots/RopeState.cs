@@ -15,6 +15,8 @@ namespace CaveGame
         private readonly Dictionary<string, List<int>> _stepEnds = new Dictionary<string, List<int>>();
         // Последняя пройденная обмотка вокруг линии у каждой пряди.
         private readonly Dictionary<string, WrapRecord> _lastWrap = new Dictionary<string, WrapRecord>();
+        // Пряди, у которых последний уложенный шаг — след игрока.
+        private readonly HashSet<string> _endsWithTrail = new HashSet<string>();
 
         public RopeState(IEnumerable<Strand> strands)
         {
@@ -72,9 +74,22 @@ namespace CaveGame
             _lastWrap[strandId] = record;
         }
 
-        /// <summary>Шаг пряди пройден: его путь продолжает уложенную часть.</summary>
-        public void Append(string strandId, IReadOnlyList<Vector2> points)
+        /// <summary>
+        /// Последний уложенный шаг пряди — след игрока (обмотка), а не путь из данных: следующий ход по точкам
+        /// начинается из реального конца следа.
+        /// </summary>
+        public bool EndsWithTrail(string strandId)
         {
+            Get(_start, strandId);
+            return _endsWithTrail.Contains(strandId);
+        }
+
+        /// <summary>Шаг пряди пройден: его путь продолжает уложенную часть.</summary>
+        /// <param name="isTrail">Уложен след игрока, а не путь из данных.</param>
+        public void Append(string strandId, IReadOnlyList<Vector2> points, bool isTrail = false)
+        {
+            if (isTrail) _endsWithTrail.Add(strandId);
+            else _endsWithTrail.Remove(strandId);
             var worked = Get(_worked, strandId);
             // Первая точка шага совпадает с концом предыдущего: не дублируем её.
             for (int i = worked.Count == 0 ? 0 : 1; i < points.Count; i++)

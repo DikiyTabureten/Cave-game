@@ -55,6 +55,23 @@ namespace CaveGame
     }
 
     /// <summary>
+    /// Ход по точкам, который может начаться не с начала своего пути из данных: после обмотки путь перестраивается
+    /// от реального конца следа — коротким стыком в ближайшую точку пути данных, дальше по данным.
+    /// <see cref="IPathStepChecker.Path"/> — уже перестроенный путь; без стыка он совпадает с данными.
+    /// </summary>
+    public interface IJoinedPathChecker : IPathStepChecker
+    {
+        /// <summary>Где на пути данных кончается стык: начало данных до этого места не укладывается.</summary>
+        float JoinFrom { get; }
+
+        /// <summary>Длина стыка в начале пути; 0 — стыка нет.</summary>
+        float JoinLength { get; }
+
+        /// <summary>Расстояние вдоль пути данных для расстояния вдоль перестроенного пути.</summary>
+        float DataDistance(float pathDistance);
+    }
+
+    /// <summary>
     /// Шаг без заранее известной линии: конец идёт за указателем, а то, где он прошёл, становится верёвкой.
     /// </summary>
     public interface ITrailStepChecker : IStepChecker

@@ -10,7 +10,7 @@ namespace CaveGame
     /// поверх него: шаг проваливается. Шаг засчитывается, когда пройден весь путь и под каждым витком.
     /// Пересечения с нижними половинами витков (они под линией) не учитываются: конец лежит над ними.
     /// </summary>
-    public sealed class TuckChecker : IPathStepChecker
+    public sealed class TuckChecker : IJoinedPathChecker
     {
         // Стык со следом: начало и конец следа обмотки — не витки.
         private const float JointSkip = 0.1f;
@@ -38,6 +38,9 @@ namespace CaveGame
         public Polyline Path => _trace.Path;
         public float Distance => _trace.Distance;
         public float Tolerance => _trace.Tolerance;
+        public float JoinFrom => _trace.JoinFrom;
+        public float JoinLength => _trace.JoinLength;
+        public float DataDistance(float pathDistance) => _trace.DataDistance(pathDistance);
         public bool IsDeviating { get; private set; }
 
         /// <summary>Перехлёсты с витками по порядку вдоль хода: расстояние — вдоль пути шага, слой — всегда «под».</summary>

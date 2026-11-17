@@ -10,8 +10,7 @@ namespace CaveGame
     public sealed class KnotAnchorView
     {
         private const float OutlineExtra = 0.08f;
-        // Толщина кольца опоры-круга относительно её радиуса и число отрезков окружности.
-        private const float RingWidthFraction = 0.35f;
+        // Число отрезков окружности. Толщина кольца — как у контура продевания (RingContour).
         private const int CircleSegments = 40;
 
         public KnotAnchorView(Transform parent, IReadOnlyList<AnchorDefinition> anchors, Material material,
@@ -42,8 +41,8 @@ namespace CaveGame
                 }
                 else
                 {
-                    float width = anchor.shape.radius * RingWidthFraction;
-                    var circle = Circle(anchor.shape.center, anchor.shape.radius - width * 0.5f);
+                    float width = anchor.shape.radius * RingContour.BodyWidthFraction;
+                    var circle = Circle(anchor.shape.center, RingContour.ContourRadius(anchor.shape));
                     CreateLine(anchorRoot, "Outline", material, width + OutlineExtra * 2f, settings.supportOutlineColor,
                         outlineOrder, circle, true);
                     CreateLine(anchorRoot, "Ring", material, width, settings.supportColor, order, circle, true);

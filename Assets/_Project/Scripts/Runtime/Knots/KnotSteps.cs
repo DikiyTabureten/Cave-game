@@ -89,7 +89,7 @@ namespace CaveGame
 
         public override IStepChecker CreateChecker(StepCheckerContext context)
         {
-            var trace = new TraceChecker(points, tolerance * context.ToleranceScale, context.MaxAdvance);
+            var trace = new TraceChecker(points, tolerance * context.ToleranceScale, context.MaxAdvance, strandId);
             return tuckUnderWraps ? new TuckChecker(trace, strandId, tuckCorridor * context.ToleranceScale) : (IStepChecker)trace;
         }
 

@@ -45,6 +45,9 @@ namespace CaveGame
         private IPointerInput _input;
         private Vector2 _pointer;
         private bool _ignoreUntilRelease;
+        // Переиспользуемые буферы отрисовки: начало каждого шага, которое заменил стык, и продолжение следа обмотки.
+        private float[] _joinFrom = new float[0];
+        private readonly List<Vector2> _continuation = new List<Vector2>();
 
         public KnotSession Session => _session;
         public KnotLayout Layout => _layout;
@@ -176,7 +179,9 @@ namespace CaveGame
         {
             bool completed = _session.State == KnotSessionState.Completed;
             int current = _session.CurrentStepIndex;
-            _ropeView.Render(new KnotProgress(current, _session.StepDistance, completed));
+            if (_joinFrom.Length != _session.StepCount) _joinFrom = new float[_session.StepCount];
+            for (int i = 0; i < _joinFrom.Length; i++) _joinFrom[i] = _session.StepJoinFrom(i);
+            _ropeView.Render(new KnotProgress(current, _session.LaidStepDistance, completed, _joinFrom));
 
             foreach (var (stepIndex, view) in _followViews)
             {
@@ -194,18 +199,25 @@ namespace CaveGame
                     continue;
                 }
 
-                // Обмотка пройдена: след продолжается к началу следующего шага той же пряди, когда до него дошли,
+                // Обмотка пройдена: след продолжается к следующему шагу той же пряди, когда до него дошли,
                 // чтобы верёвка не рвалась.
-                Vector2? continueTo = null;
+                _continuation.Clear();
                 int nextIndex = NextStepOfStrand(stepIndex);
                 bool reached = nextIndex >= 0 && (completed || current >= nextIndex);
                 // Следующая обмотка сама начинается с конца этого следа — продолжать его не нужно.
                 var nextChecker = nextIndex >= 0 ? _session.Checker(nextIndex) : null;
-                if (reached && !(nextChecker is ITrailStepChecker) && nextChecker is IPathStepChecker next && next.Path != null)
+                if (reached && nextChecker is IJoinedPathChecker joined && joined.JoinLength > 0f)
                 {
-                    continueTo = next.Path.Start;
+                    // Ход по точкам начат стыком от конца следа: след тянется по уложенной части стыка.
+                    float laid = completed || current > nextIndex ? joined.JoinLength
+                        : Mathf.Min(_session.StepDistance, joined.JoinLength);
+                    _continuation.Add(joined.Path.PointAt(laid));
                 }
-                view.Render((WrapChecker)_session.Checker(stepIndex), continueTo);
+                else if (reached && !(nextChecker is ITrailStepChecker) && nextChecker is IPathStepChecker next && next.Path != null)
+                {
+                    _continuation.Add(next.Path.Start);
+                }
+                view.Render((WrapChecker)_session.Checker(stepIndex), _continuation);
             }
 
             if (completed)

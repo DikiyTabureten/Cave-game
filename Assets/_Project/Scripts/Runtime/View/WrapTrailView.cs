@@ -6,7 +6,8 @@ namespace CaveGame
     /// <summary>
     /// Рисует обмотку (шаг <see cref="WrapStep"/>): след конца — там, где его провёл игрок. Вокруг линии в каждом
     /// засчитанном пересечении поверх рисуется верхний участок: на «над» — кусок следа, на «под» — кусок линии
-    /// (у пряди; опора-отрезок и так лежит выше верёвки). Вокруг опоры-круга след проходит под ней.
+    /// (у пряди; опора-отрезок и так лежит выше верёвки). Слой пересечения рисуется сразу, до закрытия витка.
+    /// Вокруг опоры-круга след проходит под ней; сквозь кольцо (карабин) — над одной его стороной и под другой.
     /// Вокруг неподвижной петли пересечение одно на обе ветви (горло), а на «под» поверх следа рисуются обе ветви.
     /// </summary>
     public sealed class WrapTrailView
@@ -73,12 +74,21 @@ namespace CaveGame
             }
         }
 
-        /// <param name="continueTo">Куда продолжить след после обмотки: начало следующего шага; null — никуда.</param>
-        public void Render(WrapChecker checker, Vector2? continueTo)
+        /// <param name="continuation">
+        /// Чем продолжить след после обмотки: уложенная часть стыка со следующим шагом или прямой отрезок до его начала;
+        /// null — ничем.
+        /// </param>
+        public void Render(WrapChecker checker, IReadOnlyList<Vector2> continuation)
         {
             _points.Clear();
             _points.AddRange(checker.Trail);
-            if (continueTo.HasValue && _points.Count > 0) _points.Add(continueTo.Value);
+            if (continuation != null && _points.Count > 0)
+            {
+                foreach (var point in continuation)
+                {
+                    if (Vector2.Distance(_points[_points.Count - 1], point) > 1e-4f) _points.Add(point);
+                }
+            }
             if (_points.Count < 2)
             {
                 Hide();
@@ -89,10 +99,21 @@ namespace CaveGame
             SetRange(_outline, trail, 0f, trail.Length);
             SetRange(_trail, trail, 0f, trail.Length);
 
-            var crossings = checker.Crossings;
+            // Слой виден сразу после пересечения, не дожидаясь закрытия витка.
+            var crossings = checker.LiveCrossings;
             float half = _settings.crossingHalfLength;
             float shadowHalf = Mathf.Min(half, _settings.ropeWidth * _settings.shadowLengthInWidths * 0.5f);
             int used = 0;
+
+            if (checker.Ring != null)
+            {
+                // Сквозь кольцо: над одной его стороной — кусок следа поверх кольца, под другой — кольцо и так выше.
+                foreach (var crossing in RingContour.Crossings(trail, checker.Ring))
+                {
+                    if (crossing.IsOver) DrawTop(used++, trail, crossing.Distance, _trailColor, half, shadowHalf);
+                }
+            }
+
             for (int i = 0; i < crossings.Count; i++)
             {
                 var crossing = crossings[i];

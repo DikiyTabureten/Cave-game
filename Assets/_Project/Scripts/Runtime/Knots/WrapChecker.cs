@@ -50,6 +50,7 @@ namespace CaveGame
         private readonly float _reach;
         private readonly float _maxAdvance;
         private readonly List<WrapCrossing> _crossings = new List<WrapCrossing>();
+        private readonly List<WrapCrossing> _live = new List<WrapCrossing>();
         private readonly List<Vector2> _trail = new List<Vector2>();
 
         private TurnAccumulator _turn;
@@ -103,6 +104,24 @@ namespace CaveGame
         /// <summary>Засчитанные пересечения линии по порядку, парами витков. Для отрисовки слоёв.</summary>
         public IReadOnlyList<WrapCrossing> Crossings => _crossings;
 
+        /// <summary>
+        /// Засчитанные пересечения и первое пересечение незакрытого витка: его слой известен сразу, по ожидаемому
+        /// направлению обмотки, и рисуется, не дожидаясь закрытия оборота.
+        /// </summary>
+        public IReadOnlyList<WrapCrossing> LiveCrossings
+        {
+            get
+            {
+                _live.Clear();
+                _live.AddRange(_crossings);
+                if (_hasPending) _live.Add(_pending);
+                return _live;
+            }
+        }
+
+        /// <summary>Опора-кольцо (карабин, кольцо), вокруг которой обносят: сквозь неё можно продеть; иначе null.</summary>
+        public AnchorDefinition Ring { get; private set; }
+
         public IReadOnlyList<Vector2> Trail => _trail;
 
         public float Progress => Mathf.Clamp01((float)CompletedTurns / _step.turns);
@@ -129,12 +148,16 @@ namespace CaveGame
             _hasSide = false;
             _hasCenterHit = false;
             _turn = null;
+            Ring = null;
 
             Target = WrapTarget.Build(_step, state, _anchors);
             if (Target == null)
             {
                 var anchor = FindAnchor(_step.targetAnchorId);
-                _turn = new TurnAccumulator(anchor.shape.center, anchor.shape.radius, anchor.shape.radius + _reach);
+                // Сквозь кольцо можно продеть: точки в его отверстии тоже учитываются.
+                if (RingContour.IsRing(anchor)) Ring = anchor;
+                float minRadius = Ring != null ? 0f : anchor.shape.radius;
+                _turn = new TurnAccumulator(anchor.shape.center, minRadius, anchor.shape.radius + _reach);
             }
         }
 

@@ -97,6 +97,17 @@ namespace CaveGame
             ? 0f
             : CurrentPathChecker.Distance;
 
+        /// <summary>
+        /// Пройденное на текущем шаге вдоль пути из данных (у хода по точкам после обмотки путь начинается стыком
+        /// от конца следа, <see cref="IJoinedPathChecker"/>). По нему рисуется верёвка, уложенная по данным.
+        /// </summary>
+        public float LaidStepDistance => State != KnotSessionState.Completed && CurrentChecker is IJoinedPathChecker joined
+            ? joined.DataDistance(joined.Distance)
+            : StepDistance;
+
+        /// <summary>Сколько начала пути данных шага не укладывается: его заменил стык от конца следа.</summary>
+        public float StepJoinFrom(int index) => _checkers[index] is IJoinedPathChecker joined ? joined.JoinFrom : 0f;
+
         /// <summary>Прогресс текущего шага от 0 до 1.</summary>
         public float StepProgress
         {
@@ -235,7 +246,7 @@ namespace CaveGame
             // У обмотки с пунктиром есть и путь, и след: укладывается след — там, где на самом деле прошёл конец.
             if (_checkers[finished] is ITrailStepChecker trail)
             {
-                if (trail.Trail.Count > 0) _state.Append(_steps[finished].strandId, trail.Trail);
+                if (trail.Trail.Count > 0) _state.Append(_steps[finished].strandId, trail.Trail, isTrail: true);
             }
             else if (_checkers[finished] is IPathStepChecker path)
             {

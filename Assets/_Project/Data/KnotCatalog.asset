@@ -26,6 +26,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f397d381f257b9f4b9547980ef0c37ce, type: 2}
   - {fileID: 11400000, guid: b346563088007924094e080af25e164c, type: 2}
   - {fileID: 11400000, guid: 6adb1ba0306ac3a4987891e9ff79c83a, type: 2}
+  - {fileID: 11400000, guid: b9f700a72c4dae14ba3912746b6ead00, type: 2}
   selfCheckKnots:
   - {fileID: 11400000, guid: 2f7770544aca779409ab1c874d44af2b, type: 2}
   - {fileID: 11400000, guid: fb22d30e35a8fc740b312ca119687e0b, type: 2}

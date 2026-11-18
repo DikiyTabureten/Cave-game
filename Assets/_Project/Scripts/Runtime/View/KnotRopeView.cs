@@ -74,6 +74,9 @@ namespace CaveGame
         // Верхний участок на ведомой петле — обе ветви: закрывает все пересечения линий одним слоем.
         private readonly BightLineView[] _bightShadows;
         private readonly BightLineView[] _bightTops;
+        // Верхний участок на ушах: первое ухо — в _bightTops, второе (если сверху оба) — здесь.
+        private readonly BightLineView[] _secondEarShadows;
+        private readonly BightLineView[] _secondEarTops;
         private readonly List<Vector2> _buffer = new List<Vector2>();
         private Vector3[] _positions = new Vector3[256];
 
@@ -145,6 +148,8 @@ namespace CaveGame
             _crossingTops = new LineRenderer[count];
             _bightShadows = new BightLineView[count];
             _bightTops = new BightLineView[count];
+            _secondEarShadows = new BightLineView[count];
+            _secondEarTops = new BightLineView[count];
             for (int i = 0; i < count; i++)
             {
                 var upperView = _byChain[_crossings[i].UpperChain];
@@ -154,12 +159,20 @@ namespace CaveGame
                 // Верхний участок того же цвета, что и шаг, к которому он относится.
                 bool primary = knot.PrimaryStrand != null && _crossings[i].UpperStrandId == knot.PrimaryStrand.id;
                 Color color = PartColor(settings, primary, _crossings[i].UpperStep);
-                if (upperView.IsDoubleAt(_crossings[i].UpperStep))
+                bool onEars = upperView.Formed != null && upperView.Formed.IsEarsAt(_crossings[i].UpperStep);
+                if (onEars || upperView.IsDoubleAt(_crossings[i].UpperStep))
                 {
                     _bightShadows[i] = new BightLineView(root, $"Crossing{i + 1}_Shadow", material, width * settings.shadowScale,
                         upperView.BightHalfGap, settings.shadowColor, order, flatEnds: true);
                     _bightTops[i] = new BightLineView(root, $"Crossing{i + 1}_Top", material, width,
                         upperView.BightHalfGap, color, KnotSorting.CrossingTopOrder(i));
+                    if (onEars && UpperEar(_crossings[i]) == BightEar.None)
+                    {
+                        _secondEarShadows[i] = new BightLineView(root, $"Crossing{i + 1}_Shadow2", material,
+                            width * settings.shadowScale, upperView.BightHalfGap, settings.shadowColor, order, flatEnds: true);
+                        _secondEarTops[i] = new BightLineView(root, $"Crossing{i + 1}_Top2", material, width,
+                            upperView.BightHalfGap, color, KnotSorting.CrossingTopOrder(i));
+                    }
                     continue;
                 }
 
@@ -167,6 +180,12 @@ namespace CaveGame
                 _crossingTops[i] = LineFactory.Create(root, $"Crossing{i + 1}_Top", material,
                     width, color, KnotSorting.CrossingTopOrder(i));
             }
+        }
+
+        /// <summary>Какое ухо сверху в перехлёсте: None — сверху ведомый участок ушами, то есть оба.</summary>
+        private static BightEar UpperEar(KnotLayout.CrossingDraw draw)
+        {
+            return draw.Crossing.isOver ? BightEar.None : draw.Crossing.otherEar;
         }
 
         /// <summary>Цепочка ведомой петли: коренная часть и шаги двойной линией, каждый участок своим цветом.</summary>
@@ -269,6 +288,8 @@ namespace CaveGame
                     {
                         _bightTops[i].Hide();
                         _bightShadows[i].Hide();
+                        _secondEarTops[i]?.Hide();
+                        _secondEarShadows[i]?.Hide();
                         continue;
                     }
                     _crossingTops[i].enabled = false;
@@ -280,6 +301,19 @@ namespace CaveGame
                 var rope = upperView.Chain.Rope;
                 // Тень только в зоне самого пересечения, иначе она темнит фон вокруг верхнего участка.
                 float shadowHalf = Mathf.Min(maxShadowHalf, half);
+                if (upperView.Formed != null && upperView.Formed.IsEarsAt(crossing.UpperStep))
+                {
+                    var ear = UpperEar(crossing);
+                    upperView.Formed.RenderEarTop(_bightTops[i], _bightShadows[i], crossing.UpperStep,
+                        ear == BightEar.None ? BightEar.Left : ear, center, half, shadowHalf);
+                    if (_secondEarTops[i] != null)
+                    {
+                        upperView.Formed.RenderEarTop(_secondEarTops[i], _secondEarShadows[i], crossing.UpperStep,
+                            BightEar.Right, center, half, shadowHalf);
+                    }
+                    continue;
+                }
+
                 if (doubleTop)
                 {
                     _bightTops[i].Render(rope, center - half, Mathf.Min(center + half, upperView.Drawn), showCap: false);

@@ -129,6 +129,7 @@ namespace CaveGame
             }
 
             var strands = _strands.ConvertAll(s => s.Strand);
+            var allSteps = _steps.ConvertAll(s => s.Step);
             var state = new RopeState(strands);
             for (int i = 0; i < _steps.Count; i++)
             {
@@ -137,6 +138,10 @@ namespace CaveGame
                 Vector2 tip = state.EndOf(id);
                 switch (entry.Step)
                 {
+                    case TraceStep lead when lead.leadTip:
+                        // Кончик ведут от того места, где он лежит; уши и их вершина остаются на месте.
+                        SampleRun(i, new[] { LeadForms.TipStart(allSteps, i) }, null, out _);
+                        continue;
                     case TraceStep _:
                         if (entry.Segment == null) SampleRun(i, new[] { tip }, PreviousPoint(state, id), out _);
                         break;
@@ -190,8 +195,11 @@ namespace CaveGame
             for (int i = first; i < _steps.Count; i++)
             {
                 if (_steps[i].Step.strandId != strandId) continue;
-                if (!(_steps[i].Step is TraceStep)) break;
+                if (!(_steps[i].Step is TraceStep trace)) break;
+                // Ведение кончика — свой сплайн: и с предыдущими шагами, и со следующими он не связан.
+                if (trace.leadTip && i != first) break;
                 run.Add(i);
+                if (trace.leadTip) break;
             }
 
             var controls = new List<Vector2>();

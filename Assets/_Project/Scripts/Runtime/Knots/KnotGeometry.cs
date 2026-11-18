@@ -44,9 +44,12 @@ namespace CaveGame
                 }
 
                 _segments.Add(segment);
-                state.Append(step.strandId, segment);
+                if (!IsTipLead(step)) state.Append(step.strandId, segment);
             }
         }
+
+        // Ведение кончика не двигает вершину ушей: следующий шаг пряди продолжается от неё.
+        private static bool IsTipLead(KnotStep step) => step is TraceStep trace && trace.leadTip;
 
         /// <summary>Где ложится шаг <paramref name="stepIndex"/>.</summary>
         public IReadOnlyList<Vector2> Segment(int stepIndex) => _segments[stepIndex];
@@ -55,7 +58,10 @@ namespace CaveGame
         public RopeState StateBefore(int stepIndex)
         {
             var state = new RopeState(_strands);
-            for (int i = 0; i < stepIndex; i++) state.Append(_steps[i].strandId, _segments[i]);
+            for (int i = 0; i < stepIndex; i++)
+            {
+                if (!IsTipLead(_steps[i])) state.Append(_steps[i].strandId, _segments[i]);
+            }
             return state;
         }
 

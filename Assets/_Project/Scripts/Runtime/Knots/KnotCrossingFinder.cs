@@ -20,6 +20,8 @@ namespace CaveGame
             public string StrandId;
             public int StepIndex;
             public Polyline Line;
+            // Участок лежит двумя ушами на таком расстоянии от пути; 0 — ушей нет.
+            public float EarOffset;
         }
 
         /// <summary>Проход пряди через пересечение: какой участок и где вдоль него.</summary>
@@ -120,7 +122,11 @@ namespace CaveGame
             for (int i = 0; i < steps.Count; i++)
             {
                 if (segments[i] == null || segments[i].Count < 2) continue;
-                traces.Add(new Part { StrandId = steps[i].strandId, StepIndex = i, Line = new Polyline(segments[i]) });
+                traces.Add(new Part
+                {
+                    StrandId = steps[i].strandId, StepIndex = i, Line = new Polyline(segments[i]),
+                    EarOffset = LeadForms.EarOffsetAt(strands, steps, i)
+                });
             }
         }
 
@@ -182,6 +188,13 @@ namespace CaveGame
                 {
                     bool joined = other.StrandId == moving.StrandId &&
                                   Vector2.Distance(other.Line.End, moving.Line.Start) < JointDistance;
+                    if (other.EarOffset > 0f && !joined)
+                    {
+                        AddEarCrossings(crossings, moving, other, BightEar.Left);
+                        AddEarCrossings(crossings, moving, other, BightEar.Right);
+                        continue;
+                    }
+
                     foreach (var (distance, otherDistance, position) in moving.Line.FindIntersections(other.Line, joined))
                     {
                         crossings.Add(Crossing(moving, distance, other, otherDistance, position));
@@ -189,6 +202,22 @@ namespace CaveGame
                 }
             }
             return crossings;
+        }
+
+        /// <summary>
+        /// Перехлёсты с осевой одного уха: у каждого уха свой слой. Место на уложенном — вдоль пути шага,
+        /// по нему перехлёст находится в цепочке.
+        /// </summary>
+        private static void AddEarCrossings(List<KnotCrossing> crossings, Part moving, Part other, BightEar ear)
+        {
+            var earLine = FollowGeometry.Offset(other.Line, other.EarOffset * LeadForms.EarSign(ear));
+            foreach (var (distance, _, position) in moving.Line.FindIntersections(earLine))
+            {
+                var crossing = Crossing(moving, distance, other, other.Line.ClosestDistance(position, 0f, other.Line.Length, out _),
+                    position);
+                crossing.otherEar = ear;
+                crossings.Add(crossing);
+            }
         }
 
         private static KnotCrossing Crossing(Part moving, float distance, Part other, float otherDistance, Vector2 position)

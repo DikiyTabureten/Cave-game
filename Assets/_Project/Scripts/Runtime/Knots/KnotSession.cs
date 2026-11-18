@@ -171,11 +171,11 @@ namespace CaveGame
         {
             if (State == KnotSessionState.Completed) return false;
 
-            // Кончик лежит рядом с вершиной изгиба: нажатие достаётся тому, что ближе.
-            var pinned = PinnedTip(CurrentStrandId);
+            // Неподвижная часть может лежать рядом с тем, что ведём: нажатие достаётся тому, что ближе.
             float toEnd = Vector2.Distance(position, EndPosition);
-            bool nearerPinned = pinned.HasValue && Vector2.Distance(position, pinned.Value) < toEnd;
-            IsHolding = toEnd <= _grabRadius && !nearerPinned;
+            bool nearerResting = false;
+            foreach (var resting in RestingHeads()) nearerResting |= Vector2.Distance(position, resting) < toEnd;
+            IsHolding = toEnd <= _grabRadius && !nearerResting;
             IsDeviating = false;
             WrongStrandId = null;
             if (IsHolding)
@@ -200,10 +200,10 @@ namespace CaveGame
         private string FindWrongGrab(Vector2 position, out Vector2 grabbed)
         {
             string current = CurrentStrandId;
-            var pinned = PinnedTip(current);
-            if (pinned.HasValue && Vector2.Distance(position, pinned.Value) <= _grabRadius)
+            foreach (var resting in RestingHeads())
             {
-                grabbed = pinned.Value;
+                if (Vector2.Distance(position, resting) > _grabRadius) continue;
+                grabbed = resting;
                 return current;
             }
 
@@ -233,6 +233,20 @@ namespace CaveGame
 
             grabbed = default;
             return null;
+        }
+
+        /// <summary>
+        /// Что у активной пряди лежит неподвижно и взять нельзя: зафиксированный кончик,
+        /// а пока ведут кончик — вершина ушей.
+        /// </summary>
+        private List<Vector2> RestingHeads()
+        {
+            var heads = new List<Vector2>();
+            string current = CurrentStrandId;
+            var pinned = PinnedTip(current);
+            if (pinned.HasValue) heads.Add(pinned.Value);
+            if (_steps[CurrentIndex] is TraceStep trace && trace.leadTip) heads.Add(_state.EndOf(current));
+            return heads;
         }
 
         public void PointerMove(Vector2 position)
@@ -289,8 +303,9 @@ namespace CaveGame
             {
                 if (trail.Trail.Count > 0) _state.Append(_steps[finished].strandId, trail.Trail, isTrail: true);
             }
-            else if (_checkers[finished] is IPathStepChecker path)
+            else if (_checkers[finished] is IPathStepChecker path && !IsTipLead(finished))
             {
+                // Ведение кончика не двигает вершину ушей: следующий шаг пряди продолжается от неё.
                 _state.Append(_steps[finished].strandId, ToList(path.Path));
             }
 
@@ -306,14 +321,17 @@ namespace CaveGame
 
             CurrentStepIndex++;
             _checkers[CurrentStepIndex].Begin(_state);
-            // Следующий шаг ведёт другую прядь: её конец нужно взять заново.
-            if (_steps[CurrentStepIndex].strandId != _steps[finished].strandId)
+            // Следующий шаг ведёт другую прядь или другую часть этой (кончик, уши): её нужно взять заново.
+            if (_steps[CurrentStepIndex].strandId != _steps[finished].strandId ||
+                IsTipLead(CurrentStepIndex) || IsTipLead(finished))
             {
                 IsHolding = false;
                 IsDeviating = false;
             }
             StepCompleted?.Invoke(finished);
         }
+
+        private bool IsTipLead(int stepIndex) => _steps[stepIndex] is TraceStep trace && trace.leadTip;
 
         private static List<Vector2> ToList(Polyline line)
         {

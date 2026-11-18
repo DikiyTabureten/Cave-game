@@ -87,6 +87,7 @@ namespace CaveGame
             {
                 var points = new List<Vector2>();
                 var parts = new List<(int step, int count)>();
+                bool afterTip = false;
                 // Неподвижная петля — обе ветви и полукруг одной ломаной: так она и рисуется двойной линией.
                 var standing = strand.StandingLine();
                 if (standing != null && standing.Count >= 2)
@@ -105,10 +106,13 @@ namespace CaveGame
                         continue;
                     }
 
-                    if (points.Count > 0 && Vector2.Distance(points[points.Count - 1], trace.points[0]) > JointDistance)
+                    // Ведение кончика — отдельная линия: уши остаются на месте, следующий шаг продолжает их, а не кончик.
+                    if (trace.leadTip || afterTip ||
+                        (points.Count > 0 && Vector2.Distance(points[points.Count - 1], trace.points[0]) > JointDistance))
                     {
                         Flush(strand.id, points, parts);
                     }
+                    afterTip = trace.leadTip;
                     parts.Add((i, trace.points.Count));
                     points.AddRange(trace.points);
                 }
@@ -229,6 +233,7 @@ namespace CaveGame
             Polyline other;
             float otherDistance;
             float otherHalfGap = 0f;
+            float otherEarOffset = 0f;
             if (crossing.IsAnchor)
             {
                 other = AnchorLine(knot.FindAnchor(crossing.anchorId));
@@ -244,10 +249,12 @@ namespace CaveGame
                 }
                 other = _chains[otherChain].Rope;
                 otherHalfGap = LineHalfGap(knot, otherId, crossing.otherStepIndex);
+                otherEarOffset = LeadForms.EarOffsetAt(knot.strands, knot.steps, crossing.otherStepIndex);
             }
 
             return BightCrossings.Expand(_chains[movingChain].Rope, moving, LineHalfGap(knot, movingId, crossing.stepIndex),
-                other, otherDistance, otherHalfGap, crossing.isOver);
+                other, otherDistance, otherHalfGap, crossing.isOver,
+                LeadForms.EarOffsetAt(knot.strands, knot.steps, crossing.stepIndex), otherEarOffset, crossing.otherEar);
         }
 
         /// <summary>

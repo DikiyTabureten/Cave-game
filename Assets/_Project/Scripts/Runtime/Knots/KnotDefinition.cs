@@ -37,6 +37,9 @@ namespace CaveGame
         [Tooltip("Расстояние вдоль пути уложенного участка (для опоры не используется)")]
         public float otherDistance;
 
+        [Tooltip("Какое ухо уложенного участка пересекается (изгиб изгиба). None — участок лежит одной линией или изгибом.")]
+        public BightEar otherEar;
+
         public Vector2 position;
 
         public bool IsAnchor => otherStepIndex == Anchor;

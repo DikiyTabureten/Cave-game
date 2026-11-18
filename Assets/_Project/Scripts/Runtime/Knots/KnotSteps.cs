@@ -112,6 +112,14 @@ namespace CaveGame
                  "Ноль — короткий хвост поперёк пути, слева по ходу.")]
         public Vector2 tailOffset;
 
+        [Tooltip("Изгиб изгиба (asBight у пряди-петли): на каком расстоянии от пути лежит осевая каждого уха")]
+        [Min(0.01f)]
+        public float earOffset = 0.3f;
+
+        [Tooltip("Ведение кончика: шаг ведёт кончик, оставшийся у точки смены, от того места, где он лежит. " +
+                 "Уши при этом неподвижны.")]
+        public bool leadTip;
+
         /// <summary>Где лежит кончик, зафиксированный на этом шаге (<see cref="asBight"/>).</summary>
         public Vector2 PinnedTipPoint()
         {
@@ -140,6 +148,17 @@ namespace CaveGame
                 else if (LeadForms.SwitchBefore(knot.steps, strandId, index) >= 0)
                 {
                     errors.Add($"Шаг {index + 1}: прядь «{strandId}» уже сменила способ ведения, второй смены быть не может.");
+                }
+            }
+            if (leadTip)
+            {
+                if (asBight)
+                {
+                    errors.Add($"Шаг {index + 1}: один шаг не может и сменить способ ведения, и вести кончик.");
+                }
+                else if (!LeadForms.HasEarsBefore(knot.strands, knot.steps, index))
+                {
+                    errors.Add($"Шаг {index + 1}: вести кончик можно только после изгиба изгиба своей пряди, один раз.");
                 }
             }
             if (!tuckUnderWraps) return;

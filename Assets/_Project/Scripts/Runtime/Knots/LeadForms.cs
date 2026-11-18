@@ -10,11 +10,26 @@ namespace CaveGame
         End,
 
         /// <summary>Изгиб сложенной вдвое верёвки: двойная линия.</summary>
-        Bight
+        Bight,
+
+        /// <summary>Изгиб изгиба: середина изгиба ведётся двумя ушами, каждое — двойная линия.</summary>
+        Ears,
+
+        /// <summary>Кончик, оставшийся у точки смены: двойная линия, уши неподвижны.</summary>
+        Tip
+    }
+
+    /// <summary>Ухо изгиба изгиба: слева или справа от пути по ходу движения.</summary>
+    public enum BightEar
+    {
+        None,
+        Left,
+        Right
     }
 
     /// <summary>
-    /// Как меняется способ ведения пряди вдоль шагов: всё следует из данных узла (<see cref="TraceStep.asBight"/>).
+    /// Как меняется способ ведения пряди вдоль шагов: всё следует из данных узла
+    /// (<see cref="TraceStep.asBight"/>, <see cref="TraceStep.leadTip"/>).
     /// </summary>
     public static class LeadForms
     {
@@ -31,9 +46,10 @@ namespace CaveGame
             var form = Start(Find(strands, strandId));
             for (int i = 0; i <= index; i++)
             {
-                if (steps[i].strandId == strandId && steps[i] is TraceStep trace && trace.asBight) form = LeadForm.Bight;
+                if (steps[i].strandId != strandId || !(steps[i] is TraceStep trace) || !trace.asBight) continue;
+                form = form == LeadForm.End ? LeadForm.Bight : LeadForm.Ears;
             }
-            return form;
+            return steps[index] is TraceStep current && current.leadTip ? LeadForm.Tip : form;
         }
 
         /// <summary>Есть ли у пряди смена способа ведения.</summary>
@@ -52,21 +68,104 @@ namespace CaveGame
             return -1;
         }
 
-        /// <summary>Где лежит зафиксированный кончик пряди на шаге <paramref name="index"/>; null — смены ещё не было.</summary>
+        /// <summary>Шаг, который вёл кончик пряди раньше шага <paramref name="index"/>; −1 — такого не было.</summary>
+        public static int TipStepBefore(IReadOnlyList<KnotStep> steps, string strandId, int index)
+        {
+            for (int i = Mathf.Min(index, steps.Count) - 1; i >= 0; i--)
+            {
+                if (steps[i].strandId == strandId && steps[i] is TraceStep trace && trace.leadTip) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>Перед шагом есть уши его пряди, а кончик ещё не вели.</summary>
+        public static bool HasEarsBefore(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps, int index)
+        {
+            string strandId = steps[index].strandId;
+            int change = SwitchBefore(steps, strandId, index);
+            return change >= 0 && At(strands, steps, change) == LeadForm.Ears &&
+                   TipStepBefore(steps, strandId, index) < 0;
+        }
+
+        /// <summary>
+        /// Где лежит неподвижный кончик пряди на шаге <paramref name="index"/>; null — смены ещё не было
+        /// или кончик ведут на этом шаге. После ведения кончик лежит там, куда его довели.
+        /// </summary>
         public static Vector2? PinnedTip(IReadOnlyList<KnotStep> steps, string strandId, int index)
         {
+            if (index < steps.Count && steps[index].strandId == strandId && steps[index] is TraceStep current && current.leadTip)
+            {
+                return null;
+            }
+
+            int led = TipStepBefore(steps, strandId, index);
+            if (led >= 0)
+            {
+                var points = ((TraceStep)steps[led]).points;
+                return points[points.Count - 1];
+            }
+
             int change = SwitchBefore(steps, strandId, index + 1);
             return change >= 0 ? ((TraceStep)steps[change]).PinnedTipPoint() : (Vector2?)null;
         }
 
-        /// <summary>Полуширина линии на участке пряди: у изгиба — до ветви, у одиночной линии — 0.</summary>
+        /// <summary>Откуда начинается ведение кончика на шаге <paramref name="index"/>.</summary>
+        public static Vector2 TipStart(IReadOnlyList<KnotStep> steps, int index)
+        {
+            string strandId = steps[index].strandId;
+            int change = SwitchBefore(steps, strandId, index);
+            if (change < 0)
+            {
+                throw new System.InvalidOperationException($"Шаг {index + 1}: кончик пряди «{strandId}» ещё не зафиксирован.");
+            }
+            return ((TraceStep)steps[change]).PinnedTipPoint();
+        }
+
+        /// <summary>Следующий шаг пряди, который ведёт ту же вершину; −1 — такого нет.</summary>
+        public static int NextHeadStep(IReadOnlyList<KnotStep> steps, int index)
+        {
+            for (int i = index + 1; i < steps.Count; i++)
+            {
+                if (steps[i].strandId != steps[index].strandId || !(steps[i] is TraceStep trace)) continue;
+                if (!trace.leadTip) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>Полуширина линии на участке пряди: у изгиба и уха — до ветви, у одиночной линии — 0.</summary>
         /// <param name="stepIndex">Индекс шага или <see cref="KnotCrossing.StandingPart"/>.</param>
         public static float HalfGapAt(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps, string strandId, int stepIndex)
         {
             var strand = Find(strands, strandId);
             if (strand == null) return 0f;
             var form = stepIndex >= 0 ? At(strands, steps, stepIndex) : Start(strand);
-            return form == LeadForm.Bight ? strand.bightHalfGap : 0f;
+            return form == LeadForm.End ? 0f : strand.bightHalfGap;
+        }
+
+        /// <summary>На каком расстоянии от пути лежат осевые ушей на шаге; 0 — на шаге нет ушей.</summary>
+        public static float EarOffsetAt(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps, int stepIndex)
+        {
+            if (stepIndex < 0 || !(steps[stepIndex] is TraceStep trace)) return 0f;
+            if (At(strands, steps, stepIndex) != LeadForm.Ears) return 0f;
+
+            // Уши продолжаются и на шагах после смены: расстояние задано на самой смене.
+            int change = SwitchBefore(steps, trace.strandId, stepIndex + 1);
+            return ((TraceStep)steps[change]).earOffset;
+        }
+
+        /// <summary>Знак сдвига уха от пути: левое — положительный.</summary>
+        public static float EarSign(BightEar ear) => ear == BightEar.Right ? -1f : 1f;
+
+        /// <summary>Осевая уха на шаге: путь шага, сдвинутый вбок.</summary>
+        public static List<Vector2> EarCenterline(TraceStep step, BightEar ear)
+        {
+            return FollowGeometry.Offset(step.points, step.earOffset * EarSign(ear));
+        }
+
+        /// <summary>Контур уха одной ломаной: обе ветви и полукруг на вершине.</summary>
+        public static List<Vector2> EarOutline(TraceStep step, BightEar ear, float halfGap)
+        {
+            return BightGeometry.Outline(EarCenterline(step, ear), halfGap, out _);
         }
 
         private static Strand Find(IReadOnlyList<Strand> strands, string strandId)

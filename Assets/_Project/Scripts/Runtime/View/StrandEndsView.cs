@@ -6,7 +6,7 @@ namespace CaveGame
     /// <summary>
     /// Концы неактивных прядей: приглушённые кружки, чтобы было видно, где второй конец.
     /// Если игрок схватил не тот конец, кружок на нём краснеет. Конец неподвижной пряди кружком не отмечен —
-    /// он появляется, только когда его схватили по ошибке.
+    /// он появляется, только когда его схватили по ошибке. Так же появляется хвост ведомой петли.
     /// </summary>
     public sealed class StrandEndsView
     {
@@ -19,7 +19,10 @@ namespace CaveGame
             float diameter)
         {
             _settings = settings;
-            if (strands.Count < 2) return;
+            // У одной пряди отмечать нечего, кроме ошибочно схваченного хвоста петли.
+            bool hasMovingBight = false;
+            foreach (var strand in strands) hasMovingBight |= strand.IsMovingBight;
+            if (strands.Count < 2 && !hasMovingBight) return;
 
             var root = new GameObject("StrandEnds").transform;
             root.SetParent(parent, false);
@@ -40,10 +43,10 @@ namespace CaveGame
                 var end = _ends[i];
                 // Конец активной пряди рисует хват.
                 bool wrong = id == session.WrongStrandId;
-                end.enabled = !completed && id != session.CurrentStrandId && (!_fixed[i] || wrong);
+                end.enabled = !completed && (wrong || (id != session.CurrentStrandId && !_fixed[i]));
                 if (!end.enabled) continue;
 
-                end.transform.localPosition = session.StrandEnd(id);
+                end.transform.localPosition = wrong ? session.WrongGrabPosition : session.StrandEnd(id);
                 Color color = wrong ? _settings.errorColor : _settings.gripColor;
                 if (!wrong) color.a *= _settings.inactiveEndAlpha;
                 end.color = color;

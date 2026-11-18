@@ -20,15 +20,29 @@ namespace CaveGame
         public bool fixedOnly;
 
         [Tooltip("Как прядь лежит до начала вязки, локальные координаты. Последняя точка — ходовой конец. " +
-                 "У неподвижной петли — осевая линия от коренной части к кончику петли.")]
+                 "У петли — осевая линия от хвостов (коренной части) к вершине изгиба.")]
         public List<Vector2> startPath = new List<Vector2>();
 
-        [Tooltip("Неподвижная петля: расстояние от осевой до каждой из двух ветвей (около толщины верёвки)")]
+        [Tooltip("Петля: расстояние от осевой до каждой из двух ветвей (около толщины верёвки)")]
         [Min(0.01f)]
         public float bightHalfGap = 0.22f;
 
         /// <summary>Неподвижная петля: лежит двумя ветвями, перехлёсты с ней — по каждой ветви.</summary>
         public bool IsFixedBight => fixedOnly && isBight;
+
+        /// <summary>Ведомая петля: игрок ведёт вершину изгиба, шаги и перехлёсты считаются по осевой.</summary>
+        public bool IsMovingBight => isBight && !fixedOnly;
+
+        /// <summary>Свободные хвосты петли: слева и справа от начала осевой. Взять за них нельзя.</summary>
+        public IReadOnlyList<Vector2> BightTails()
+        {
+            if (!isBight || startPath == null || startPath.Count < 2) return Array.Empty<Vector2>();
+            return new[]
+            {
+                FollowGeometry.Offset(startPath, bightHalfGap)[0],
+                FollowGeometry.Offset(startPath, -bightHalfGap)[0]
+            };
+        }
 
         /// <summary>
         /// Как исходное положение лежит на самом деле: у неподвижной петли — обе ветви и полукруг одной ломаной

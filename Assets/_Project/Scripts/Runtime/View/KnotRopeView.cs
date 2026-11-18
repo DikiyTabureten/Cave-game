@@ -50,7 +50,13 @@ namespace CaveGame
             public LineRenderer Outline;
             // [k] — участок Chain.Parts[k].
             public LineRenderer[] Parts;
+            // Ведомая петля: вместо Outline и Parts — двойная линия, [k] — участок Chain.Parts[k].
+            public BightLineView[] BightOutlines;
+            public BightLineView[] BightParts;
+            public float BightHalfGap;
             public float Drawn;
+
+            public bool IsBight => BightParts != null;
         }
 
         private readonly KnotVisualSettings _settings;
@@ -60,9 +66,10 @@ namespace CaveGame
         private readonly List<KnotLayout.CrossingDraw> _crossings;
         private readonly LineRenderer[] _crossingShadows;
         private readonly LineRenderer[] _crossingTops;
+        // Верхний участок на ведомой петле — обе ветви: закрывает все пересечения линий одним слоем.
+        private readonly BightLineView[] _bightShadows;
+        private readonly BightLineView[] _bightTops;
         private readonly List<Vector2> _buffer = new List<Vector2>();
-        // Главная прядь — петля: рабочая часть рисуется двойной линией (перехлёсты пока одинарные).
-        private readonly BightLineView _bight;
         private Vector3[] _positions = new Vector3[256];
 
         public KnotRopeView(Transform parent, KnotDefinition knot, KnotLayout layout, Material material, KnotVisualSettings settings)
@@ -73,11 +80,6 @@ namespace CaveGame
             root.SetParent(parent, false);
 
             float width = settings.ropeWidth;
-            // Неподвижную петлю двумя ветвями уже выкладывает KnotLayout: её цепочка рисуется как обычно.
-            if (knot.PrimaryStrand != null && knot.PrimaryStrand.isBight && !knot.PrimaryStrand.fixedOnly)
-            {
-                _bight = new BightLineView(root, material, width, width, settings.SegmentColor(0), KnotSorting.RopeOrder);
-            }
 
             _byChain = new ChainView[layout.Chains.Count];
             for (int c = 0; c < layout.Chains.Count; c++)
@@ -88,6 +90,16 @@ namespace CaveGame
                 bool primary = knot.PrimaryStrand != null && chain.StrandId == knot.PrimaryStrand.id;
                 var chainRoot = c == 0 ? root : new GameObject($"Strand{chain.StrandId}_{c}").transform;
                 if (c != 0) chainRoot.SetParent(root, false);
+
+                // Неподвижную петлю двумя ветвями уже выкладывает KnotLayout: её цепочка рисуется как обычно.
+                var strand = knot.FindStrand(chain.StrandId);
+                if (strand != null && strand.IsMovingBight)
+                {
+                    var bightView = CreateBightChain(chainRoot, chain, strand.bightHalfGap, material, settings, primary);
+                    _byChain[c] = bightView;
+                    _chains.Add(bightView);
+                    continue;
+                }
 
                 var view = new ChainView
                 {
@@ -113,16 +125,66 @@ namespace CaveGame
             int count = _crossings.Count;
             _crossingShadows = new LineRenderer[count];
             _crossingTops = new LineRenderer[count];
+            _bightShadows = new BightLineView[count];
+            _bightTops = new BightLineView[count];
             for (int i = 0; i < count; i++)
             {
-                if (_byChain[_crossings[i].UpperChain] == null) continue;
+                var upperView = _byChain[_crossings[i].UpperChain];
+                if (upperView == null) continue;
                 // У каждого перехлёста своя пара слоёв: тень, над ней верхний участок.
                 int order = KnotSorting.CrossingShadowOrder(i);
-                _crossingShadows[i] = CreateShadow(root, $"Crossing{i + 1}_Shadow", material, settings, order);
                 // Верхний участок того же цвета, что и шаг, к которому он относится.
                 bool primary = knot.PrimaryStrand != null && _crossings[i].UpperStrandId == knot.PrimaryStrand.id;
+                Color color = PartColor(settings, primary, _crossings[i].UpperStep);
+                if (upperView.IsBight)
+                {
+                    _bightShadows[i] = new BightLineView(root, $"Crossing{i + 1}_Shadow", material, width * settings.shadowScale,
+                        upperView.BightHalfGap, settings.shadowColor, order, flatEnds: true);
+                    _bightTops[i] = new BightLineView(root, $"Crossing{i + 1}_Top", material, width,
+                        upperView.BightHalfGap, color, KnotSorting.CrossingTopOrder(i));
+                    continue;
+                }
+
+                _crossingShadows[i] = CreateShadow(root, $"Crossing{i + 1}_Shadow", material, settings, order);
                 _crossingTops[i] = LineFactory.Create(root, $"Crossing{i + 1}_Top", material,
-                    width, PartColor(settings, primary, _crossings[i].UpperStep), KnotSorting.CrossingTopOrder(i));
+                    width, color, KnotSorting.CrossingTopOrder(i));
+            }
+        }
+
+        /// <summary>Цепочка ведомой петли: коренная часть и шаги двойной линией, каждый участок своим цветом.</summary>
+        private static ChainView CreateBightChain(Transform parent, KnotLayout.Chain chain, float halfGap, Material material,
+            KnotVisualSettings settings, bool primary)
+        {
+            float width = settings.ropeWidth;
+            var view = new ChainView
+            {
+                Chain = chain,
+                BightHalfGap = halfGap,
+                BightOutlines = new BightLineView[chain.Parts.Count],
+                BightParts = new BightLineView[chain.Parts.Count]
+            };
+            for (int k = 0; k < chain.Parts.Count; k++)
+            {
+                int step = chain.Parts[k].StepIndex;
+                string name = step == KnotCrossing.StandingPart ? "StandingPart" : $"Step{step + 1}";
+                view.BightOutlines[k] = new BightLineView(parent, $"{name}_Outline", material, width * settings.outlineScale,
+                    halfGap, settings.outlineColor, KnotSorting.OutlineOrder);
+                view.BightParts[k] = new BightLineView(parent, name, material, width, halfGap,
+                    PartColor(settings, primary, step), KnotSorting.RopeOrder);
+            }
+            return view;
+        }
+
+        private static void RenderBightChain(ChainView view)
+        {
+            for (int k = 0; k < view.BightParts.Length; k++)
+            {
+                var part = view.Chain.Parts[k];
+                float to = Mathf.Min(part.End, view.Drawn);
+                // Вершина изгиба — на участке, где сейчас кончается уложенное.
+                bool hasApex = view.Drawn <= part.End;
+                view.BightOutlines[k].Render(view.Chain.Rope, part.Start, to, hasApex);
+                view.BightParts[k].Render(view.Chain.Rope, part.Start, to, hasApex);
             }
         }
 
@@ -148,17 +210,9 @@ namespace CaveGame
             for (int c = 0; c < _chains.Count; c++)
             {
                 var view = _chains[c];
-                if (c == 0 && _bight != null)
+                if (view.IsBight)
                 {
-                    // Коренная часть — обычной линией, дальше петля из двух линий.
-                    float standingEnd = view.Chain.HasStanding ? view.Chain.Parts[0].End : 0f;
-                    SetRange(view.Outline, view.Chain.Rope, 0f, standingEnd);
-                    for (int k = 0; k < view.Parts.Length; k++)
-                    {
-                        if (k == 0 && view.Chain.HasStanding) SetRange(view.Parts[k], view.Chain.Rope, 0f, standingEnd);
-                        else view.Parts[k].enabled = false;
-                    }
-                    _bight.Render(view.Chain.Rope, standingEnd, view.Drawn);
+                    RenderBightChain(view);
                     continue;
                 }
 
@@ -186,6 +240,12 @@ namespace CaveGame
                 // Пока ведущийся конец не дошёл до пересечения, перехлёста ещё нет.
                 if (movingDrawn < crossing.MovingDistance - half)
                 {
+                    if (upperView.IsBight)
+                    {
+                        _bightTops[i].Hide();
+                        _bightShadows[i].Hide();
+                        continue;
+                    }
                     _crossingTops[i].enabled = false;
                     _crossingShadows[i].enabled = false;
                     continue;
@@ -193,9 +253,16 @@ namespace CaveGame
 
                 float center = crossing.UpperDistance;
                 var rope = upperView.Chain.Rope;
-                SetRange(_crossingTops[i], rope, center - half, Mathf.Min(center + half, upperView.Drawn));
                 // Тень только в зоне самого пересечения, иначе она темнит фон вокруг верхнего участка.
                 float shadowHalf = Mathf.Min(maxShadowHalf, half);
+                if (upperView.IsBight)
+                {
+                    _bightTops[i].Render(rope, center - half, Mathf.Min(center + half, upperView.Drawn), showCap: false);
+                    _bightShadows[i].Render(rope, center - shadowHalf, Mathf.Min(center + shadowHalf, upperView.Drawn), showCap: false);
+                    continue;
+                }
+
+                SetRange(_crossingTops[i], rope, center - half, Mathf.Min(center + half, upperView.Drawn));
                 SetRange(_crossingShadows[i], rope, center - shadowHalf, Mathf.Min(center + shadowHalf, upperView.Drawn));
             }
         }

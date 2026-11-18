@@ -74,6 +74,9 @@ namespace CaveGame
         /// <summary>Прядь, конец которой ошибочно держат сейчас; null — такой нет.</summary>
         public string WrongStrandId { get; private set; }
 
+        /// <summary>Где лежит то, что ошибочно схватили: конец другой пряди или хвост петли.</summary>
+        public Vector2 WrongGrabPosition { get; private set; }
+
         public IReadOnlyList<Strand> Strands => _strands;
 
         public KnotSessionState State { get; private set; } = KnotSessionState.InProgress;
@@ -174,23 +177,47 @@ namespace CaveGame
                 return true;
             }
 
-            WrongStrandId = FindOtherStrandEnd(position);
-            if (WrongStrandId != null) WrongStrandGrabbed?.Invoke(WrongStrandId);
+            WrongStrandId = FindWrongGrab(position, out Vector2 grabbed);
+            if (WrongStrandId != null)
+            {
+                WrongGrabPosition = grabbed;
+                WrongStrandGrabbed?.Invoke(WrongStrandId);
+            }
             return false;
         }
 
         /// <summary>
-        /// Конец какой неактивной пряди лежит под указателем; null — никакой. Неподвижная прядь тоже считается:
-        /// взять её нельзя, но захват — та же мягкая ошибка «не тот конец».
+        /// Что лишнее лежит под указателем: конец неактивной пряди или хвост ведомой петли (в том числе активной);
+        /// null — ничего. Неподвижная прядь тоже считается: взять её нельзя, но захват — та же мягкая ошибка «не тот конец».
         /// </summary>
-        private string FindOtherStrandEnd(Vector2 position)
+        private string FindWrongGrab(Vector2 position, out Vector2 grabbed)
         {
             string current = CurrentStrandId;
             foreach (var strand in _strands)
             {
-                if (strand.id == current) continue;
-                if (Vector2.Distance(position, _state.EndOf(strand.id)) <= _grabRadius) return strand.id;
+                if (strand.id != current)
+                {
+                    grabbed = _state.EndOf(strand.id);
+                    if (Vector2.Distance(position, grabbed) <= _grabRadius) return strand.id;
+                }
+                if (!strand.IsMovingBight) continue;
+
+                // Хвосты лежат рядом, оба могут попасть в радиус захвата: отмечаем ближайший.
+                float nearest = _grabRadius;
+                bool found = false;
+                grabbed = default;
+                foreach (var tail in strand.BightTails())
+                {
+                    float distance = Vector2.Distance(position, tail);
+                    if (distance > nearest) continue;
+                    nearest = distance;
+                    grabbed = tail;
+                    found = true;
+                }
+                if (found) return strand.id;
             }
+
+            grabbed = default;
             return null;
         }
 

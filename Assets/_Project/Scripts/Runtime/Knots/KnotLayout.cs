@@ -208,10 +208,74 @@ namespace CaveGame
                 if (crossing.IsAnchor && !crossing.isOver) continue;
                 int upperChain = crossing.isOver ? movingChain : otherChain;
                 float upper = crossing.isOver ? moving : other;
+                float half = Mathf.Max(CrossingBridge.HalfLength(upper, passes[upperChain], maxHalf, ropeWidth),
+                    BightCoverHalf(knot, crossing, upper, ropeWidth));
                 result.Add(new CrossingDraw(crossing, _chains[upperChain].StrandId, StepAt(upperChain, upper), upperChain, upper,
-                    movingChain, moving, CrossingBridge.HalfLength(upper, passes[upperChain], maxHalf, ropeWidth)));
+                    movingChain, moving, half));
             }
             return result;
+        }
+
+        /// <summary>
+        /// Пересечения настоящих линий в перехлёсте: у ведомой петли две ветви, поэтому перехлёст её осевой
+        /// раскрывается в четыре пересечения с другой петлёй и в два — с одиночной прядью или опорой. Слой у всех общий.
+        /// </summary>
+        public List<BightLineCrossing> LineCrossings(KnotDefinition knot, KnotCrossing crossing)
+        {
+            var none = new List<BightLineCrossing>();
+            string movingId = knot.MovingStrandOf(crossing);
+            if (!TryLocate(movingId, crossing.stepIndex, crossing.distance, out int movingChain, out float moving)) return none;
+
+            Polyline other;
+            float otherDistance;
+            float otherHalfGap = 0f;
+            if (crossing.IsAnchor)
+            {
+                other = AnchorLine(knot.FindAnchor(crossing.anchorId));
+                if (other == null) return none;
+                otherDistance = other.ClosestDistance(crossing.position, 0f, other.Length, out _);
+            }
+            else
+            {
+                string otherId = knot.OtherStrandOf(crossing);
+                if (!TryLocate(otherId, crossing.otherStepIndex, crossing.otherDistance, out int otherChain, out otherDistance))
+                {
+                    return none;
+                }
+                other = _chains[otherChain].Rope;
+                otherHalfGap = LineHalfGap(knot.FindStrand(otherId));
+            }
+
+            return BightCrossings.Expand(_chains[movingChain].Rope, moving, LineHalfGap(knot.FindStrand(movingId)),
+                other, otherDistance, otherHalfGap, crossing.isOver);
+        }
+
+        /// <summary>Полуширина линии на осевой: у ведомой петли — до ветви. Неподвижная петля уже лежит двумя ветвями.</summary>
+        private static float LineHalfGap(Strand strand) => strand != null && strand.IsMovingBight ? strand.bightHalfGap : 0f;
+
+        private static Polyline AnchorLine(AnchorDefinition anchor)
+        {
+            if (anchor == null) return null;
+            if (anchor.shape.kind == AnchorShapeKind.Segment) return new Polyline(new[] { anchor.shape.a, anchor.shape.b });
+            return RingContour.IsRing(anchor) ? RingContour.Contour(anchor.shape) : null;
+        }
+
+        /// <summary>
+        /// Какой длины должен быть верхний участок, чтобы закрыть все пересечения линий с ведомой петлёй; 0 — петли в перехлёсте нет.
+        /// </summary>
+        private float BightCoverHalf(KnotDefinition knot, KnotCrossing crossing, float upper, float ropeWidth)
+        {
+            bool hasBight = LineHalfGap(knot.FindStrand(knot.MovingStrandOf(crossing))) > 0f ||
+                            (!crossing.IsAnchor && LineHalfGap(knot.FindStrand(knot.OtherStrandOf(crossing))) > 0f);
+            if (!hasBight) return 0f;
+
+            float cover = 0f;
+            foreach (var line in LineCrossings(knot, crossing))
+            {
+                float along = crossing.isOver ? line.MovingDistance : line.OtherDistance;
+                cover = Mathf.Max(cover, Mathf.Abs(along - upper) + ropeWidth);
+            }
+            return cover;
         }
 
         private static void AddPass(Dictionary<int, List<float>> passes, int chain, float distance)

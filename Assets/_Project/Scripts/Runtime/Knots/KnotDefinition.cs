@@ -137,6 +137,11 @@ namespace CaveGame
                     errors.Add($"Прядь «{strand.id}» — неподвижная петля, но её осевая линия (startPath) не задана: " +
                                "нужно хотя бы две точки, от коренной части к кончику петли.");
                 }
+                if (strand.IsMovingBight && (strand.startPath == null || strand.startPath.Count < 2))
+                {
+                    errors.Add($"Прядь «{strand.id}» ведётся петлёй, но её осевая линия (startPath) не задана: " +
+                               "нужно хотя бы две точки, от хвостов к вершине изгиба.");
+                }
             }
 
             var anchorIds = new HashSet<string>();

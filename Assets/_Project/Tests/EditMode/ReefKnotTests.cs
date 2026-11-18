@@ -202,7 +202,25 @@ namespace CaveGame.Tests
         }
 
         [Test]
-        public void GrabbingPinnedTip_IsSoftError()
+        public void GrabbingFreeEnd_AfterBightLeftTheSwitch_IsSoftError()
+        {
+            var knot = Knot();
+            var session = new KnotSession(knot);
+            var first = knot.Trace(0).points;
+            session.PointerDown(first[0]);
+            foreach (var point in first.Skip(1)) session.PointerMove(point);
+            var second = knot.Trace(SwitchStep).points;
+            foreach (var point in second.Take(second.Count / 2)) session.PointerMove(point);
+            session.PointerUp();
+
+            Assert.IsFalse(session.PointerDown(second[0] + (knot.Trace(SwitchStep).PinnedTipPoint() - second[0])));
+
+            Assert.AreEqual("A", session.WrongStrandId);
+            Assert.AreEqual(SwitchStep, session.CurrentStepIndex);
+        }
+
+        [Test]
+        public void RegrabRightAtTheSwitch_OnTheFreeEndSide_TakesTheBight()
         {
             var knot = Knot();
             var session = new KnotSession(knot);
@@ -211,70 +229,31 @@ namespace CaveGame.Tests
             foreach (var point in first.Skip(1)) session.PointerMove(point);
             session.PointerUp();
 
-            Assert.IsFalse(session.PointerDown(knot.Trace(SwitchStep).PinnedTipPoint()));
-
-            Assert.AreEqual("A", session.WrongStrandId);
-            Assert.AreEqual(SwitchStep, session.CurrentStepIndex);
+            Assert.IsTrue(session.PointerDown(knot.Trace(SwitchStep).PinnedTipPoint()), "у точки смены берётся петля");
+            Assert.IsNull(session.WrongStrandId);
         }
 
         [TestCase(1)]
         [TestCase(2)]
-        public void Tail_StaysOutsideTheKnot(int bights)
-        {
-            var knot = Knot(bights);
-            var lines = RopeLines(knot);
-
-            foreach (var step in knot.steps.Cast<TraceStep>().Where(s => s.asBight))
-            {
-                // Начало хвоста лежит на своей ветке: там верёвка продолжается, это не пересечение.
-                var full = LeadForms.TailLine(step, ReefKnotRecipe.HalfGap);
-                var tail = new Polyline(full.Where(p => Vector2.Distance(p, full[0]) > 0.05f).ToList());
-
-                foreach (var line in lines)
-                {
-                    CollectionAssert.IsEmpty(tail.FindIntersections(new Polyline(line)),
-                        $"хвостик пряди {step.strandId} пересекает узел");
-                }
-            }
-        }
-
-        [TestCase(1)]
-        [TestCase(2)]
-        public void Tail_HugsTheIncomingRope_OnTheOuterSide(int bights)
-        {
-            var knot = Knot(bights);
-            foreach (var step in knot.steps.Cast<TraceStep>().Where(s => s.asBight))
-            {
-                bool isA = step.strandId == "A";
-                var incoming = isA ? knot.Trace(0).points : knot.strands[1].startPath;
-                float outer = isA ? 1f : -1f;
-
-                foreach (var point in LeadForms.TailLine(step, ReefKnotRecipe.HalfGap))
-                {
-                    Vector2 nearest = incoming.OrderBy(p => (p - point).sqrMagnitude).First();
-                    float distance = Vector2.Distance(point, nearest);
-                    Assert.Greater(distance, 0.1f, $"хвостик пряди {step.strandId} лёг на верёвку в {point}");
-                    Assert.Less(distance, 0.35f, $"хвостик пряди {step.strandId} топорщится в {point}");
-                    Assert.Greater((point - nearest).y * outer, 0f, $"хвостик пряди {step.strandId} не с внешней стороны");
-                }
-            }
-        }
-
-        [TestCase(1)]
-        [TestCase(2)]
-        public void Tail_LiesAlongTheRope_AndDoesNotStickOut(int bights)
+        public void FreeEnd_StartsWhereTheSingleLineEnds_OnTheOuterBranch(int bights)
         {
             foreach (var step in Knot(bights).steps.Cast<TraceStep>().Where(s => s.asBight))
             {
-                Vector2 offset = step.PinnedTipPoint() - step.points[0];
-                Assert.Less(offset.x, 0f, $"хвостик пряди {step.strandId} уходит назад вдоль верёвки");
-                Assert.Greater(Mathf.Abs(offset.x), Mathf.Abs(offset.y), $"хвостик пряди {step.strandId} торчит поперёк");
+                Vector2 from = step.points[0];
+                Vector2 tip = step.PinnedTipPoint();
+                float outer = step.strandId == "A" ? 1f : -1f;
+
+                Assert.AreEqual(ReefKnotRecipe.HalfGap, Vector2.Distance(from, tip), 1e-3f,
+                    $"свободный конец пряди {step.strandId} лежит у точки смены");
+                Assert.Greater((tip - from).y * outer, 0f, $"свободный конец пряди {step.strandId} — на внешней ветке");
+                CollectionAssert.IsEmpty(LeadForms.TailLine(step, ReefKnotRecipe.HalfGap),
+                    $"у пряди {step.strandId} нет отдельного хвоста");
             }
         }
 
-        [TestCase(1, "Step2_Tail/Line")]
-        [TestCase(2, "StrandB_1/Step4_Tail/Line")]
-        public void RopeView_ShowsTailOnlyAfterSwitch(int bights, string lastTail)
+        [TestCase(1, "Step2_Tail")]
+        [TestCase(2, "StrandB_1/Step4_Tail")]
+        public void RopeView_DrawsDoubleLineFromTheSwitch_WithoutSeparateTail(int bights, string lastTail)
         {
             var knot = Knot(bights);
             var root = new GameObject("Root");
@@ -284,12 +263,10 @@ namespace CaveGame.Tests
             var view = new KnotRopeView(root.transform, knot, new KnotLayout(knot), material, new KnotVisualSettings());
             LineRenderer Line(string path) => root.transform.Find("Rope/" + path).GetComponent<LineRenderer>();
 
-            view.Render(new KnotProgress(0, 1f, false));
-            Assert.IsFalse(Line("Step2_Tail/Line").enabled, "до смены хвостика нет");
-
             view.Render(new KnotProgress(knot.steps.Count - 1, 1f, false));
-            Assert.IsTrue(Line("Step2_Tail/Line").enabled, "хвостик A виден");
-            Assert.IsTrue(Line(lastTail).enabled, "хвостик последней петли виден");
+
+            Assert.IsNull(root.transform.Find("Rope/Step2_Tail"), "хвоста A нет");
+            Assert.IsNull(root.transform.Find("Rope/" + lastTail), "хвоста последней петли нет");
             Assert.IsTrue(Line("Step2/Left").enabled && Line("Step2/Right").enabled, "после смены — двойная линия");
         }
 
@@ -319,25 +296,6 @@ namespace CaveGame.Tests
         private static string TopStrand(KnotDefinition knot, KnotCrossing crossing)
         {
             return crossing.isOver ? knot.MovingStrandOf(crossing) : knot.OtherStrandOf(crossing);
-        }
-
-        // Все линии готового узла: одиночные — по оси, после смены — обе ветви изгиба.
-        private static List<List<Vector2>> RopeLines(KnotDefinition knot)
-        {
-            var lines = knot.strands.Select(s => s.startPath.ToList()).ToList();
-            for (int i = 0; i < knot.steps.Count; i++)
-            {
-                var step = knot.Trace(i);
-                float halfGap = LeadForms.HalfGapAt(knot.strands, knot.steps, step.strandId, i);
-                if (halfGap <= 0f)
-                {
-                    lines.Add(step.points.ToList());
-                    continue;
-                }
-                lines.Add(FollowGeometry.Offset(step.points, halfGap).ToList());
-                lines.Add(FollowGeometry.Offset(step.points, -halfGap).ToList());
-            }
-            return lines;
         }
 
         // Путь шага, сдвинутый поперёк в пределах трети допуска. Концы без шума: там хват и стык шагов.

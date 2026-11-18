@@ -20,12 +20,10 @@ namespace CaveGame.EditorTools
         /// <summary>От осевой до каждой ветви петли.</summary>
         public const float HalfGap = FigureEightBightRecipe.HalfGap;
 
-        // Хвостик лежит вплотную к подходящей одинарной линии, с внешней стороны изгиба: как продолжение двойной линии.
-        private const float TailLength = 1.1f;
-        private const float TailGap = HalfGap * 2f;
-        // С какой стороны от хода пряди лежит хвостик: у A внешняя сторона изгиба слева, у B — справа.
-        private const FollowSide OuterSideA = FollowSide.Left;
-        private const FollowSide OuterSideB = FollowSide.Right;
+        // Отдельного хвоста нет: свободный конец — начало внешней ветви изгиба, там, где кончается одинарная линия.
+        // Внешняя сторона изгиба по ходу пряди: у A слева, у B справа.
+        private const float OuterSideA = 1f;
+        private const float OuterSideB = -1f;
 
         // Подсказки — из схемы.
         private static readonly string[] Hints =
@@ -78,11 +76,8 @@ namespace CaveGame.EditorTools
             }
 
             var built = plan.Build();
-            LayTailBeside((TraceStep)built.Steps[SwitchStep], ((TraceStep)built.Steps[0]).points, OuterSideA);
-            if (bothBights)
-            {
-                LayTailBeside((TraceStep)built.Steps[controls.Length], built.Strands[1].startPath, OuterSideB);
-            }
+            PinFreeEnd((TraceStep)built.Steps[SwitchStep], OuterSideA);
+            if (bothBights) PinFreeEnd((TraceStep)built.Steps[controls.Length], OuterSideB);
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "ReefKnot";
@@ -95,13 +90,10 @@ namespace CaveGame.EditorTools
             return knot;
         }
 
-        // Кончик хвостика: рядом с подходящей линией, на длину хвостика назад от точки смены.
-        private static void LayTailBeside(TraceStep step, System.Collections.Generic.IReadOnlyList<Vector2> incoming,
-            FollowSide outerSide)
+        // Свободный конец лежит в начале внешней ветви изгиба.
+        private static void PinFreeEnd(TraceStep step, float outerSide)
         {
-            var beside = new Polyline(FollowGeometry.Offset(incoming, TailGap * FollowGeometry.SideSign(outerSide)));
-            step.tailSide = outerSide;
-            step.tailOffset = beside.PointAt(beside.Length - TailLength) - step.points[0];
+            step.tailOffset = FollowGeometry.Offset(step.points, HalfGap * outerSide)[0] - step.points[0];
         }
 
         [MenuItem("Tools/Cave Game/Create Reef Knot")]

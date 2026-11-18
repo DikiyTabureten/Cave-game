@@ -7,8 +7,8 @@ using UnityEngine;
 namespace CaveGame.Tests
 {
     /// <summary>
-    /// Рифовый 14.1 (схема № 7 в claude/knots/KNOT-SCHEMES-2.0.md): вяжется одним концом. Конец проходит второй полуузел,
-    /// разворачивается за узлом и идёт обратно рядом со своей веткой. Старый рифовый остаётся отдельным узлом.
+    /// Рифовый узел (схема № 7 в claude/knots/KNOT-SCHEMES-2.0.md): вяжется одним концом. Конец проходит второй полуузел,
+    /// разворачивается за узлом и идёт обратно рядом со своей веткой.
     /// </summary>
     public class ReefKnotSingleEndTests
     {
@@ -47,11 +47,11 @@ namespace CaveGame.Tests
         }
 
         [Test]
-        public void IsMarked14_1_WithHintsFromScheme()
+        public void IsNamedReef_WithHintsFromScheme()
         {
             var knot = Knot();
 
-            Assert.AreEqual("Рифовый 14.1", knot.displayName);
+            Assert.AreEqual("Рифовый", knot.displayName);
             CollectionAssert.IsEmpty(knot.Validate());
             CollectionAssert.AreEqual(new[] { "A", "B" }, knot.strands.Select(s => s.id).ToArray());
             Assert.IsTrue(knot.strands[1].fixedOnly, "B лежит неподвижно");
@@ -74,16 +74,6 @@ namespace CaveGame.Tests
             Assert.IsFalse(knot.strands.Any(s => s.isBight), "прядей-петель в узле нет");
             Assert.IsFalse(knot.steps.Cast<TraceStep>().Any(s => s.asBight), "смены «конец → петля» нет");
             Assert.IsFalse(knot.steps.Cast<TraceStep>().Any(s => s.leadTip), "кончик заново не берут");
-        }
-
-        [Test]
-        public void OldReefKnot_StaysInTheEngine_WithItsBight()
-        {
-            var old = ReefKnotRecipe.CreateDefinition();
-            _created.Add(old);
-
-            Assert.AreEqual("Рифовый", old.displayName);
-            Assert.IsTrue(old.steps.Cast<TraceStep>().Any(s => s.asBight));
         }
 
         [Test]

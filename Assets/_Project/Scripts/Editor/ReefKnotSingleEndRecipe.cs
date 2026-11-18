@@ -7,10 +7,9 @@ using UnityEngine;
 namespace CaveGame.EditorTools
 {
     /// <summary>
-    /// Рифовый 14.1 (схема № 7 в claude/knots/KNOT-SCHEMES-2.0.md): вяжется одним концом. Раскладка и первый полуузел —
+    /// Рифовый узел (схема № 7 в claude/knots/KNOT-SCHEMES-2.0.md): вяжется одним концом. Раскладка и первый полуузел —
     /// <see cref="SquareKnotRecipe"/>. Во втором полуузле конец A проходит изгиб B, разворачивается за узлом и идёт
     /// обратно рядом со своей веткой, повторяя её НАД и ПОД. Сдвоение — два участка одной пряди, петель-прядей в узле нет.
-    /// Старый рифовый (<see cref="ReefKnotRecipe"/>) остаётся отдельным узлом.
     /// </summary>
     public static class ReefKnotSingleEndRecipe
     {
@@ -115,7 +114,7 @@ namespace CaveGame.EditorTools
             var squareCrossings = square.crossings;
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "ReefKnotSingleEnd";
-            knot.displayName = "Рифовый 14.1";
+            knot.displayName = "Рифовый";
             // TODO: проверить инструктором — черновик по первой строке схемы и её пункту «проверь».
             knot.description = "Прямой узел, в котором ходовой конец во втором полуузле не протянут до конца, " +
                                "а развёрнут и проведён обратно рядом с собой. Снаружи остаётся петелька, " +
@@ -201,7 +200,7 @@ namespace CaveGame.EditorTools
             throw new InvalidOperationException($"Лишний перехлёст шага {crossing.stepIndex + 1} в {crossing.position}.");
         }
 
-        [MenuItem("Tools/Cave Game/Create Reef Knot 14.1")]
+        [MenuItem("Tools/Cave Game/Create Reef Knot")]
         public static KnotDefinition CreateOrUpdateAsset()
         {
             return KnotAssetUtility.SaveOrUpdate(CreateDefinition(), AssetPath);

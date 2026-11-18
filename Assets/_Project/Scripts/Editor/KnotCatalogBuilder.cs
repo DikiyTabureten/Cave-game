@@ -6,7 +6,7 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка (концом), Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый, Брамшкотовый,
-    /// Грейпвайн, Стремя одним концом, Восьмёрка одним концом, Восьмёрка-проводник, Девятка, Рифовый, Рифовый 14.1; «Проверь себя»: Штык, Восьмёрка одним концом и Грейпвайн на обмотке. Дальше в каждой вкладке — узлы, добавленные
+    /// Грейпвайн, Стремя одним концом, Восьмёрка одним концом, Восьмёрка-проводник, Девятка, Рифовый; «Проверь себя»: Штык, Восьмёрка одним концом и Грейпвайн на обмотке. Дальше в каждой вкладке — узлы, добавленные
     /// в каталог вручную, в своём порядке.
     /// </summary>
     public static class KnotCatalogBuilder
@@ -30,7 +30,6 @@ namespace CaveGame.EditorTools
                 LoadOrCreate(FigureEightFollowThroughTraceRecipe.AssetPath, FigureEightFollowThroughTraceRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(FigureEightBightRecipe.AssetPath, FigureEightBightRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(FigureNineRecipe.AssetPath, FigureNineRecipe.CreateOrUpdateAsset),
-                LoadOrCreate(ReefKnotRecipe.AssetPath, ReefKnotRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(ReefKnotSingleEndRecipe.AssetPath, ReefKnotSingleEndRecipe.CreateOrUpdateAsset)
             };
             var selfCheck = new List<KnotDefinition>

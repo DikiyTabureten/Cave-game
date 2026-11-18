@@ -27,7 +27,6 @@ namespace CaveGame.EditorTools
             Check(FigureEightFollowThroughTraceRecipe.CreateOrUpdateAsset());
             Check(FigureEightBightRecipe.CreateOrUpdateAsset());
             Check(FigureNineRecipe.CreateOrUpdateAsset());
-            Check(ReefKnotRecipe.CreateOrUpdateAsset());
             Check(ReefKnotSingleEndRecipe.CreateOrUpdateAsset());
             KnotCatalogBuilder.CreateOrUpdate();
         }

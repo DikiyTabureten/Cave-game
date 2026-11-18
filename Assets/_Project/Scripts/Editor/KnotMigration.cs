@@ -26,6 +26,7 @@ namespace CaveGame.EditorTools
             Check(CloveHitchRecipe.CreateOrUpdateAsset());
             Check(FigureEightFollowThroughTraceRecipe.CreateOrUpdateAsset());
             Check(FigureEightBightRecipe.CreateOrUpdateAsset());
+            Check(FigureNineRecipe.CreateOrUpdateAsset());
             KnotCatalogBuilder.CreateOrUpdate();
         }
 

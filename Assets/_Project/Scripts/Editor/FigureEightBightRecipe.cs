@@ -32,13 +32,18 @@ namespace CaveGame.EditorTools
             return FigureEightRecipe.PathControls.Take(LayoutStepCount).ToList();
         }
 
-        /// <summary>Узел петлёй: раскладка восьмёрки-проводника и свои шаги после неё. Имя и описание задаёт вызывающий.</summary>
+        /// <summary>
+        /// Узел петлёй: раскладка восьмёрки-проводника и свои шаги после неё. Имя и описание задаёт вызывающий.
+        /// <paramref name="layoutHints"/> — подсказки раскладки из схемы узла; без них берутся <see cref="LayoutHints"/>.
+        /// <paramref name="stepLayers"/> — слои всех шагов по порядку (true — изгиб НАД); без них слои чередуются автоматически.
+        /// </summary>
         public static KnotDefinition Compose(IReadOnlyList<IReadOnlyList<Vector2>> finishControls,
-            IReadOnlyList<string> finishHints)
+            IReadOnlyList<string> finishHints, IReadOnlyList<string> layoutHints = null,
+            IReadOnlyList<IReadOnlyList<bool>> stepLayers = null)
         {
             var controls = LayoutControls().Concat(finishControls).ToList();
-            var hints = LayoutHints.Concat(finishHints).ToList();
-            var built = KnotBuilder.Build(FigureEightRecipe.StandingPath, controls, FigureEightRecipe.PathSpacing);
+            var hints = (layoutHints ?? LayoutHints).Concat(finishHints).ToList();
+            var built = KnotBuilder.Build(FigureEightRecipe.StandingPath, controls, FigureEightRecipe.PathSpacing, stepLayers);
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             KnotAssetUtility.FillSingleStrand(knot, built, hints, FigureEightRecipe.StepTolerance);

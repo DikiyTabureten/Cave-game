@@ -226,20 +226,32 @@ namespace CaveGame.Tests
 
             foreach (var step in knot.steps.Cast<TraceStep>().Where(s => s.asBight))
             {
-                Vector2 from = step.points[0];
                 Vector2 tip = step.PinnedTipPoint();
-                // Начало хвоста лежит на самой точке смены: там верёвка продолжается, это не пересечение.
-                Vector2 start = from + (tip - from).normalized * 0.05f;
+                // Начало хвоста лежит на своей ветке: там верёвка продолжается, это не пересечение.
+                var full = LeadForms.TailLine(step, ReefKnotRecipe.HalfGap);
+                var tail = new Polyline(full.Where(p => Vector2.Distance(p, full[0]) > 0.05f).ToList());
 
                 foreach (var line in lines)
                 {
-                    CollectionAssert.IsEmpty(new Polyline(line).FindIntersections(start, tip),
+                    CollectionAssert.IsEmpty(tail.FindIntersections(new Polyline(line)),
                         $"хвостик пряди {step.strandId} пересекает узел");
                 }
 
                 float side = Mathf.Sign(tip.y);
                 float outermost = lines.SelectMany(l => l).Max(p => p.y * side);
                 Assert.Greater(tip.y * side, outermost, $"кончик пряди {step.strandId} лежит снаружи узла");
+            }
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        public void Tail_LiesAlongTheRope_AndDoesNotStickOut(int bights)
+        {
+            foreach (var step in Knot(bights).steps.Cast<TraceStep>().Where(s => s.asBight))
+            {
+                Vector2 offset = step.PinnedTipPoint() - step.points[0];
+                Assert.Less(offset.x, 0f, $"хвостик пряди {step.strandId} уходит назад вдоль верёвки");
+                Assert.Greater(Mathf.Abs(offset.x), Mathf.Abs(offset.y), $"хвостик пряди {step.strandId} торчит поперёк");
             }
         }
 

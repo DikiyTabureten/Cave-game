@@ -33,6 +33,10 @@ namespace CaveGame
     /// </summary>
     public static class LeadForms
     {
+        // Форма свободного хвоста: на сколько отрезков он разбит и какую долю пути идёт назад вдоль верёвки.
+        private const int TailSegments = 16;
+        private const float TailBendShare = 0.5f;
+
         /// <summary>С чего прядь начинается: ведомая петля — с изгиба, остальные — с конца.</summary>
         public static LeadForm Start(Strand strand)
         {
@@ -119,6 +123,29 @@ namespace CaveGame
                 throw new System.InvalidOperationException($"Шаг {index + 1}: кончик пряди «{strandId}» ещё не зафиксирован.");
             }
             return ((TraceStep)steps[change]).PinnedTipPoint();
+        }
+
+        /// <summary>
+        /// Линия свободного хвоста после смены «конец → петля»: хвост — продолжение той ветви изгиба, что ближе к кончику.
+        /// Выходит из её начала назад вдоль пути и плавно отводится к зафиксированному кончику.
+        /// </summary>
+        public static List<Vector2> TailLine(TraceStep step, float halfGap)
+        {
+            Vector2 tip = step.PinnedTipPoint();
+            Vector2 left = FollowGeometry.Offset(step.points, halfGap)[0];
+            Vector2 right = FollowGeometry.Offset(step.points, -halfGap)[0];
+            Vector2 start = Vector2.Distance(left, tip) <= Vector2.Distance(right, tip) ? left : right;
+            Vector2 back = (step.points[0] - step.points[1]).normalized;
+            Vector2 control = start + back * (Vector2.Distance(start, tip) * TailBendShare);
+
+            var line = new List<Vector2>(TailSegments + 1);
+            for (int i = 0; i <= TailSegments; i++)
+            {
+                float t = i / (float)TailSegments;
+                float u = 1f - t;
+                line.Add(u * u * start + 2f * u * t * control + t * t * tip);
+            }
+            return line;
         }
 
         /// <summary>Следующий шаг пряди, который ведёт ту же вершину; −1 — такого нет.</summary>

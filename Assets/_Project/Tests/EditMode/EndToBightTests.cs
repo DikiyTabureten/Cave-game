@@ -129,6 +129,29 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void TailLine_ContinuesTheBranchOnTheTipSide_AndEndsAtTip()
+        {
+            var step = (TraceStep)Steps()[1];
+
+            var tail = LeadForms.TailLine(step, HalfGap);
+
+            PolylineTests.AssertVector(SwitchPoint + new Vector2(0f, -HalfGap), tail[0]);
+            PolylineTests.AssertVector(step.PinnedTipPoint(), tail[tail.Count - 1]);
+        }
+
+        [Test]
+        public void TailLine_LeavesBackAlongThePath_WithoutSharpTurns()
+        {
+            var tail = LeadForms.TailLine((TraceStep)Steps()[1], HalfGap);
+
+            Assert.Greater(Vector2.Dot((tail[1] - tail[0]).normalized, Vector2.left), 0.95f, "хвост продолжает ветку назад");
+            for (int i = 2; i < tail.Count; i++)
+            {
+                Assert.Less(Vector2.Angle(tail[i - 1] - tail[i - 2], tail[i] - tail[i - 1]), 30f, $"излом в точке {i}");
+            }
+        }
+
+        [Test]
         public void GrabAfterSwitch_AtBightApex_Holds()
         {
             var session = SessionAtSwitch();

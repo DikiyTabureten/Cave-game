@@ -20,10 +20,10 @@ namespace CaveGame.EditorTools
         /// <summary>От осевой до каждой ветви петли.</summary>
         public const float HalfGap = FigureEightBightRecipe.HalfGap;
 
-        // Хвостики от точки смены: наружу от узла и чуть назад по ходу, чтобы не пересечь ветви своего изгиба.
-        // Обе пряди идут через точку смены вправо: A уходит вверх, B — вниз.
-        private static readonly Vector2 TailOffsetA = new Vector2(-0.5f, 1.2f);
-        private static readonly Vector2 TailOffsetB = new Vector2(-0.5f, -1.2f);
+        // Хвостики от точки смены: назад вдоль верёвки и немного наружу от узла.
+        // Обе пряди идут через точку смены вправо: хвостик A отходит вверх, B — вниз.
+        private static readonly Vector2 TailOffsetA = new Vector2(-1.1f, 0.7f);
+        private static readonly Vector2 TailOffsetB = new Vector2(-1.1f, -0.7f);
 
         // Подсказки — из схемы.
         private static readonly string[] Hints =

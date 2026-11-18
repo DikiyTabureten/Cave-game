@@ -88,7 +88,7 @@ namespace CaveGame
                 if (step >= 0 && knot.steps[step] is TraceStep trace && trace.asBight)
                 {
                     if (part.Form == LeadForm.Ears) CreateTipStub(part, parent, name, trace, knot, material, settings, halfGap, color);
-                    else CreateTail(part, parent, name, trace, material, settings, color);
+                    else CreateTail(part, parent, name, trace, material, settings, color, halfGap);
                 }
                 _parts.Add(part);
             }
@@ -114,17 +114,15 @@ namespace CaveGame
         }
 
         private void CreateTail(Part part, Transform parent, string name, TraceStep trace, Material material,
-            KnotVisualSettings settings, Color color)
+            KnotVisualSettings settings, Color color, float halfGap)
         {
             var root = Holder(parent, $"{name}_Tail");
             part.TailOutline = LineFactory.Create(root, "Outline", material, settings.ropeWidth * settings.outlineScale,
                 settings.outlineColor, KnotSorting.OutlineOrder);
             part.Tail = LineFactory.Create(root, "Line", material, settings.ropeWidth, color, KnotSorting.RopeOrder);
-            _buffer.Clear();
-            _buffer.Add(trace.points[0]);
-            _buffer.Add(trace.PinnedTipPoint());
-            LineFactory.SetPoints(part.TailOutline, _buffer, ref _positions);
-            LineFactory.SetPoints(part.Tail, _buffer, ref _positions);
+            var line = LeadForms.TailLine(trace, halfGap);
+            LineFactory.SetPoints(part.TailOutline, line, ref _positions);
+            LineFactory.SetPoints(part.Tail, line, ref _positions);
         }
 
         private static void CreateTipStub(Part part, Transform parent, string name, TraceStep trace, KnotDefinition knot,

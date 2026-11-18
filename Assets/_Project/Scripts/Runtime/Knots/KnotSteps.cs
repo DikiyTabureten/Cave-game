@@ -117,7 +117,7 @@ namespace CaveGame
         public float earOffset = 0.3f;
 
         [Tooltip("Ведение кончика: шаг ведёт кончик, оставшийся у точки смены, от того места, где он лежит. " +
-                 "Уши при этом неподвижны.")]
+                 "Уши или изгиб при этом неподвижны.")]
         public bool leadTip;
 
         /// <summary>Где лежит кончик, зафиксированный на этом шаге (<see cref="asBight"/>).</summary>
@@ -156,9 +156,9 @@ namespace CaveGame
                 {
                     errors.Add($"Шаг {index + 1}: один шаг не может и сменить способ ведения, и вести кончик.");
                 }
-                else if (!LeadForms.HasEarsBefore(knot.strands, knot.steps, index))
+                else if (!LeadForms.HasPinnedTipBefore(knot.steps, index))
                 {
-                    errors.Add($"Шаг {index + 1}: вести кончик можно только после изгиба изгиба своей пряди, один раз.");
+                    errors.Add($"Шаг {index + 1}: вести кончик можно только после смены способа ведения своей пряди, один раз.");
                 }
             }
             if (!tuckUnderWraps) return;

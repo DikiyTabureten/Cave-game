@@ -151,6 +151,39 @@ namespace CaveGame.Tests
             }
         }
 
+        private static List<KnotStep> StepsWithLedTail()
+        {
+            var steps = Steps();
+            Vector2 tip = SwitchPoint + TailOffset;
+            steps.Add(new TraceStep
+            {
+                strandId = "A", hint = "Хвостик", leadTip = true,
+                points = new List<Vector2> { tip, tip + Vector2.left, tip + Vector2.left * 2f }
+            });
+            return steps;
+        }
+
+        [Test]
+        public void LeadingTheFreeEnd_AfterSwitch_IsASingleLine()
+        {
+            var strands = Strands();
+            var steps = StepsWithLedTail();
+
+            Assert.AreEqual(LeadForm.Tail, LeadForms.At(strands, steps, 2));
+            Assert.AreEqual(0f, LeadForms.HalfGapAt(strands, steps, "A", 2));
+        }
+
+        [Test]
+        public void Validate_LeadingTheFreeEnd_AfterSwitch_IsAllowed()
+        {
+            var knot = ScriptableObject.CreateInstance<KnotDefinition>();
+            _created.Add(knot);
+            knot.strands = Strands();
+            knot.steps = StepsWithLedTail();
+
+            CollectionAssert.IsEmpty(knot.Validate());
+        }
+
         [Test]
         public void GrabAfterSwitch_AtBightApex_Holds()
         {

@@ -20,18 +20,25 @@ namespace CaveGame.EditorTools
         /// <summary>От осевой до каждой ветви петли.</summary>
         public const float HalfGap = FigureEightBightRecipe.HalfGap;
 
-        // Хвостики от точки смены: назад вдоль верёвки и немного наружу от узла.
-        // Обе пряди идут через точку смены вправо: хвостик A отходит вверх, B — вниз.
-        private static readonly Vector2 TailOffsetA = new Vector2(-1.1f, 0.7f);
-        private static readonly Vector2 TailOffsetB = new Vector2(-1.1f, -0.7f);
+        // Внешняя сторона изгиба по ходу пряди: у A слева (вверх), у B справа (вниз).
+        private const float OuterSideA = 1f;
+        private const float OuterSideB = -1f;
+
+        // Путь хвостика от точки смены: назад вдоль верёвки и наружу от узла. Записан для A, у B отражён по вертикали.
+        private static readonly Vector2[] TailPath =
+        {
+            new Vector2(-0.45f, 0.14f), new Vector2(-0.85f, 0.36f), new Vector2(-1.1f, 0.7f)
+        };
 
         // Подсказки — из схемы.
         private static readonly string[] Hints =
         {
             "Правый над левым — и под",
             "Протяни петлёй, а не концом",
-            "Хвостик снаружи — за него развязывают"
+            "Затяни"
         };
+
+        private const string TailHint = "Хвостик снаружи — за него развязывают";
 
         private const int SwitchStep = 1;
 
@@ -61,20 +68,25 @@ namespace CaveGame.EditorTools
                     hint = Hints[i],
                     tolerance = SquareKnotRecipe.Tolerance,
                     asBight = i == SwitchStep,
-                    tailOffset = i == SwitchStep ? TailOffsetA : Vector2.zero
+                    tailOffset = i == SwitchStep
+                        ? RestOffset(controls[0][controls[0].Length - 2], controls[SwitchStep][0], OuterSideA)
+                        : Vector2.zero
                 }, controls[i]);
             }
+            AddTailStep(plan, KnotAssetUtility.PrimaryStrandId, controls[0][controls[0].Length - 1], OuterSideA);
 
             if (bothBights)
             {
+                int bend = SquareKnotRecipe.ShapeBLowerBendCount;
                 plan.Trace(new TraceStep
                 {
                     strandId = SquareKnotRecipe.SecondStrandId,
                     hint = Hints[SwitchStep],
                     tolerance = SquareKnotRecipe.Tolerance,
                     asBight = true,
-                    tailOffset = TailOffsetB
-                }, shapeB.Skip(SquareKnotRecipe.ShapeBLowerBendCount).ToArray());
+                    tailOffset = RestOffset(shapeB[bend - 2], shapeB[bend], OuterSideB)
+                }, shapeB.Skip(bend).ToArray());
+                AddTailStep(plan, SquareKnotRecipe.SecondStrandId, shapeB[bend - 1], OuterSideB);
             }
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
@@ -86,6 +98,25 @@ namespace CaveGame.EditorTools
                                "Проверь: концы каждой верёвки выходят из узла вместе, с одной стороны.";
             plan.Build().ApplyTo(knot);
             return knot;
+        }
+
+        // Пока хвостик не вели, свободный конец лежит в начале внешней ветви изгиба, у конца одинарной линии.
+        private static Vector2 RestOffset(Vector2 before, Vector2 after, float outerSide)
+        {
+            Vector2 along = (after - before).normalized;
+            return new Vector2(-along.y, along.x) * (HalfGap * outerSide);
+        }
+
+        // Хвостик — отдельный шаг: игрок берёт свободный конец и выводит его наружу узла.
+        private static void AddTailStep(KnotPlan plan, string strandId, Vector2 switchPoint, float outerSide)
+        {
+            plan.Trace(new TraceStep
+            {
+                strandId = strandId,
+                hint = TailHint,
+                tolerance = SquareKnotRecipe.Tolerance,
+                leadTip = true
+            }, TailPath.Select(p => switchPoint + new Vector2(p.x, p.y * outerSide)).ToArray());
         }
 
         [MenuItem("Tools/Cave Game/Create Reef Knot")]

@@ -68,6 +68,7 @@ namespace CaveGame
                 switch (part.Form)
                 {
                     case LeadForm.End:
+                    case LeadForm.Tail:
                         var root = Holder(parent, name);
                         part.Outline = LineFactory.Create(root, "Outline", material, outlineWidth, settings.outlineColor,
                             KnotSorting.OutlineOrder);
@@ -88,7 +89,10 @@ namespace CaveGame
                 if (step >= 0 && knot.steps[step] is TraceStep trace && trace.asBight)
                 {
                     if (part.Form == LeadForm.Ears) CreateTipStub(part, parent, name, trace, knot, material, settings, halfGap, color);
-                    else CreateTail(part, parent, name, trace, material, settings, color, halfGap);
+                    else if (!LeadForms.HasLedTip(knot.steps, trace.strandId))
+                    {
+                        CreateTail(part, parent, name, trace, material, settings, color, halfGap);
+                    }
                 }
                 _parts.Add(part);
             }

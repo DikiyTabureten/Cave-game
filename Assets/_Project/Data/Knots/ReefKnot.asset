@@ -926,9 +926,10 @@ MonoBehaviour:
     - {x: 6.4, y: -0.4}
     bightHalfGap: 0.13
   steps:
-  - rid: 880807080526610856
-  - rid: 880807080526610857
-  - rid: 880807080526610858
+  - rid: 880807080526610868
+  - rid: 880807080526610869
+  - rid: 880807080526610870
+  - rid: 880807080526610871
   crossings:
   - stepIndex: 0
     distance: 0.6187081
@@ -990,7 +991,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 880807080526610856
+    - rid: 880807080526610868
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -1186,7 +1187,7 @@ MonoBehaviour:
         tailOffset: {x: 0, y: 0}
         earOffset: 0.3
         leadTip: 0
-    - rid: 880807080526610857
+    - rid: 880807080526610869
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
@@ -1372,15 +1373,14 @@ MonoBehaviour:
         tuckUnderWraps: 0
         tuckCorridor: 0.3
         asBight: 1
-        tailOffset: {x: -1.1, y: 0.7}
+        tailOffset: {x: -0.013609025, y: 0.12928571}
         earOffset: 0.3
         leadTip: 0
-    - rid: 880807080526610858
+    - rid: 880807080526610870
       type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
       data:
         strandId: A
-        hint: "\u0425\u0432\u043E\u0441\u0442\u0438\u043A \u0441\u043D\u0430\u0440\u0443\u0436\u0438
-          \u2014 \u0437\u0430 \u043D\u0435\u0433\u043E \u0440\u0430\u0437\u0432\u044F\u0437\u044B\u0432\u0430\u044E\u0442"
+        hint: "\u0417\u0430\u0442\u044F\u043D\u0438"
         points:
         - {x: 1.7600001, y: -1.6}
         - {x: 1.716908, y: -1.5969524}
@@ -1616,3 +1616,46 @@ MonoBehaviour:
         tailOffset: {x: 0, y: 0}
         earOffset: 0.3
         leadTip: 0
+    - rid: 880807080526610871
+      type: {class: TraceStep, ns: CaveGame, asm: CaveGame.Runtime}
+      data:
+        strandId: A
+        hint: "\u0425\u0432\u043E\u0441\u0442\u0438\u043A \u0441\u043D\u0430\u0440\u0443\u0436\u0438
+          \u2014 \u0437\u0430 \u043D\u0435\u0433\u043E \u0440\u0430\u0437\u0432\u044F\u0437\u044B\u0432\u0430\u044E\u0442"
+        points:
+        - {x: 1.746391, y: 1.7292857}
+        - {x: 1.6976575, y: 1.729367}
+        - {x: 1.648556, y: 1.727785}
+        - {x: 1.5992703, y: 1.725371}
+        - {x: 1.5499847, y: 1.7229571}
+        - {x: 1.5008832, y: 1.7213748}
+        - {x: 1.45215, y: 1.721456}
+        - {x: 1.4039687, y: 1.724033}
+        - {x: 1.3565242, y: 1.729937}
+        - {x: 1.3100002, y: 1.74}
+        - {x: 1.2674631, y: 1.7528257}
+        - {x: 1.2247221, y: 1.7682915}
+        - {x: 1.182065, y: 1.7861717}
+        - {x: 1.1397802, y: 1.8062408}
+        - {x: 1.0981551, y: 1.8282733}
+        - {x: 1.0574775, y: 1.8520441}
+        - {x: 1.0180354, y: 1.8773274}
+        - {x: 0.9801166, y: 1.9038984}
+        - {x: 0.9440088, y: 1.931531}
+        - {x: 0.9100001, y: 1.96}
+        - {x: 0.87643015, y: 1.9922491}
+        - {x: 0.84557545, y: 2.0270898}
+        - {x: 0.8168928, y: 2.0640037}
+        - {x: 0.78983885, y: 2.1024723}
+        - {x: 0.7638712, y: 2.1419783}
+        - {x: 0.73844635, y: 2.1820018}
+        - {x: 0.7130216, y: 2.2220256}
+        - {x: 0.68705386, y: 2.2615309}
+        - {x: 0.6600001, y: 2.3}
+        tolerance: 0.35
+        tuckUnderWraps: 0
+        tuckCorridor: 0.3
+        asBight: 0
+        tailOffset: {x: 0, y: 0}
+        earOffset: 0.3
+        leadTip: 1

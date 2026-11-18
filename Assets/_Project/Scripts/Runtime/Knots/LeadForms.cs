@@ -16,7 +16,10 @@ namespace CaveGame
         Ears,
 
         /// <summary>Кончик, оставшийся у точки смены: двойная линия, уши неподвижны.</summary>
-        Tip
+        Tip,
+
+        /// <summary>Свободный конец после смены «конец → петля»: одиночная линия, изгиб неподвижен.</summary>
+        Tail
     }
 
     /// <summary>Ухо изгиба изгиба: слева или справа от пути по ходу движения.</summary>
@@ -53,7 +56,8 @@ namespace CaveGame
                 if (steps[i].strandId != strandId || !(steps[i] is TraceStep trace) || !trace.asBight) continue;
                 form = form == LeadForm.End ? LeadForm.Bight : LeadForm.Ears;
             }
-            return steps[index] is TraceStep current && current.leadTip ? LeadForm.Tip : form;
+            if (!(steps[index] is TraceStep current) || !current.leadTip) return form;
+            return form == LeadForm.Ears ? LeadForm.Tip : LeadForm.Tail;
         }
 
         /// <summary>Есть ли у пряди смена способа ведения.</summary>
@@ -82,13 +86,17 @@ namespace CaveGame
             return -1;
         }
 
-        /// <summary>Перед шагом есть уши его пряди, а кончик ещё не вели.</summary>
-        public static bool HasEarsBefore(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps, int index)
+        /// <summary>Перед шагом кончик его пряди уже зафиксирован сменой, а вести его ещё не вели.</summary>
+        public static bool HasPinnedTipBefore(IReadOnlyList<KnotStep> steps, int index)
         {
             string strandId = steps[index].strandId;
-            int change = SwitchBefore(steps, strandId, index);
-            return change >= 0 && At(strands, steps, change) == LeadForm.Ears &&
-                   TipStepBefore(steps, strandId, index) < 0;
+            return SwitchBefore(steps, strandId, index) >= 0 && TipStepBefore(steps, strandId, index) < 0;
+        }
+
+        /// <summary>Ведут ли свободный конец пряди отдельным шагом: тогда сам по себе он не рисуется.</summary>
+        public static bool HasLedTip(IReadOnlyList<KnotStep> steps, string strandId)
+        {
+            return TipStepBefore(steps, strandId, steps.Count) >= 0;
         }
 
         /// <summary>
@@ -166,7 +174,7 @@ namespace CaveGame
             var strand = Find(strands, strandId);
             if (strand == null) return 0f;
             var form = stepIndex >= 0 ? At(strands, steps, stepIndex) : Start(strand);
-            return form == LeadForm.End ? 0f : strand.bightHalfGap;
+            return form == LeadForm.End || form == LeadForm.Tail ? 0f : strand.bightHalfGap;
         }
 
         /// <summary>На каком расстоянии от пути лежат осевые ушей на шаге; 0 — на шаге нет ушей.</summary>

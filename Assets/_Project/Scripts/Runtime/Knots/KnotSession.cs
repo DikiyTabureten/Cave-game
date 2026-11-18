@@ -16,9 +16,6 @@ namespace CaveGame
     /// </summary>
     public sealed class KnotSession
     {
-        // Ближе этого к ведомой части зафиксированный кончик отдельно не хватается.
-        private const float PinnedTouchDistance = 0.3f;
-
         private readonly IReadOnlyList<Strand> _strands;
         private readonly IReadOnlyList<KnotStep> _steps;
         private readonly IStepChecker[] _checkers;
@@ -247,8 +244,7 @@ namespace CaveGame
             var heads = new List<Vector2>();
             string current = CurrentStrandId;
             var pinned = PinnedTip(current);
-            // Пока ведомая часть лежит вплотную к кончику, нажатие рядом — это хват за неё.
-            if (pinned.HasValue && Vector2.Distance(pinned.Value, EndPosition) > PinnedTouchDistance) heads.Add(pinned.Value);
+            if (pinned.HasValue) heads.Add(pinned.Value);
             if (_steps[CurrentIndex] is TraceStep trace && trace.leadTip) heads.Add(_state.EndOf(current));
             return heads;
         }

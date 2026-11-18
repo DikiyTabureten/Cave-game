@@ -20,10 +20,10 @@ namespace CaveGame.EditorTools
         /// <summary>От осевой до каждой ветви петли.</summary>
         public const float HalfGap = FigureEightBightRecipe.HalfGap;
 
-        // Отдельного хвоста нет: свободный конец — начало внешней ветви изгиба, там, где кончается одинарная линия.
-        // Внешняя сторона изгиба по ходу пряди: у A слева, у B справа.
-        private const float OuterSideA = 1f;
-        private const float OuterSideB = -1f;
+        // Хвостики от точки смены: назад вдоль верёвки и немного наружу от узла.
+        // Обе пряди идут через точку смены вправо: хвостик A отходит вверх, B — вниз.
+        private static readonly Vector2 TailOffsetA = new Vector2(-1.1f, 0.7f);
+        private static readonly Vector2 TailOffsetB = new Vector2(-1.1f, -0.7f);
 
         // Подсказки — из схемы.
         private static readonly string[] Hints =
@@ -60,7 +60,8 @@ namespace CaveGame.EditorTools
                     strandId = KnotAssetUtility.PrimaryStrandId,
                     hint = Hints[i],
                     tolerance = SquareKnotRecipe.Tolerance,
-                    asBight = i == SwitchStep
+                    asBight = i == SwitchStep,
+                    tailOffset = i == SwitchStep ? TailOffsetA : Vector2.zero
                 }, controls[i]);
             }
 
@@ -71,13 +72,10 @@ namespace CaveGame.EditorTools
                     strandId = SquareKnotRecipe.SecondStrandId,
                     hint = Hints[SwitchStep],
                     tolerance = SquareKnotRecipe.Tolerance,
-                    asBight = true
+                    asBight = true,
+                    tailOffset = TailOffsetB
                 }, shapeB.Skip(SquareKnotRecipe.ShapeBLowerBendCount).ToArray());
             }
-
-            var built = plan.Build();
-            PinFreeEnd((TraceStep)built.Steps[SwitchStep], OuterSideA);
-            if (bothBights) PinFreeEnd((TraceStep)built.Steps[controls.Length], OuterSideB);
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "ReefKnot";
@@ -86,14 +84,8 @@ namespace CaveGame.EditorTools
             knot.description = "Прямой узел, в котором конец во втором полуузле протянут петлёй. " +
                                "Развязывается рывком за свободный хвостик. " +
                                "Проверь: концы каждой верёвки выходят из узла вместе, с одной стороны.";
-            built.ApplyTo(knot);
+            plan.Build().ApplyTo(knot);
             return knot;
-        }
-
-        // Свободный конец лежит в начале внешней ветви изгиба.
-        private static void PinFreeEnd(TraceStep step, float outerSide)
-        {
-            step.tailOffset = FollowGeometry.Offset(step.points, HalfGap * outerSide)[0] - step.points[0];
         }
 
         [MenuItem("Tools/Cave Game/Create Reef Knot")]

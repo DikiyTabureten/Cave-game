@@ -116,13 +116,11 @@ namespace CaveGame
         private void CreateTail(Part part, Transform parent, string name, TraceStep trace, Material material,
             KnotVisualSettings settings, Color color, float halfGap)
         {
-            var line = LeadForms.TailLine(trace, halfGap);
-            if (line.Count == 0) return;
-
             var root = Holder(parent, $"{name}_Tail");
             part.TailOutline = LineFactory.Create(root, "Outline", material, settings.ropeWidth * settings.outlineScale,
                 settings.outlineColor, KnotSorting.OutlineOrder);
             part.Tail = LineFactory.Create(root, "Line", material, settings.ropeWidth, color, KnotSorting.RopeOrder);
+            var line = LeadForms.TailLine(trace, halfGap);
             LineFactory.SetPoints(part.TailOutline, line, ref _positions);
             LineFactory.SetPoints(part.Tail, line, ref _positions);
         }

@@ -6,7 +6,7 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка, Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый, Брамшкотовый,
-    /// Грейпвайн; «Проверь себя»: Штык, Восьмёрка одним концом и Грейпвайн на обмотке. Дальше в каждой вкладке — узлы, добавленные
+    /// Грейпвайн, Стремя одним концом; «Проверь себя»: Штык, Восьмёрка одним концом и Грейпвайн на обмотке. Дальше в каждой вкладке — узлы, добавленные
     /// в каталог вручную, в своём порядке.
     /// </summary>
     public static class KnotCatalogBuilder
@@ -25,7 +25,8 @@ namespace CaveGame.EditorTools
                 LoadOrCreate(SquareKnotRecipe.AssetPath, SquareKnotRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(SheetBendRecipe.AssetPath, SheetBendRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(SheetBendRecipe.DoubleAssetPath, SheetBendRecipe.CreateOrUpdateDoubleAsset),
-                LoadOrCreate(GrapevineRecipe.AssetPath, GrapevineRecipe.CreateOrUpdateAsset)
+                LoadOrCreate(GrapevineRecipe.AssetPath, GrapevineRecipe.CreateOrUpdateAsset),
+                LoadOrCreate(CloveHitchRecipe.AssetPath, CloveHitchRecipe.CreateOrUpdateAsset)
             };
             var selfCheck = new List<KnotDefinition>
             {

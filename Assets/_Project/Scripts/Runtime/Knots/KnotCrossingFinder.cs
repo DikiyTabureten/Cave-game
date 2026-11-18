@@ -48,26 +48,7 @@ namespace CaveGame
             IReadOnlyList<IReadOnlyList<Vector2>> segments, IReadOnlyList<AnchorDefinition> anchors,
             IReadOnlyList<IReadOnlyList<bool>> stepLayers)
         {
-            var standing = new List<Part>();
-            foreach (var strand in strands)
-            {
-                // У неподвижной петли — обе ветви одной ломаной: пересечь петлю поперёк — два перехлёста.
-                var line = strand.StandingLine();
-                if (line != null && line.Count >= 2)
-                {
-                    standing.Add(new Part
-                    {
-                        StrandId = strand.id, StepIndex = KnotCrossing.StandingPart, Line = new Polyline(line)
-                    });
-                }
-            }
-
-            var traces = new List<Part>();
-            for (int i = 0; i < steps.Count; i++)
-            {
-                if (segments[i] == null || segments[i].Count < 2) continue;
-                traces.Add(new Part { StrandId = steps[i].strandId, StepIndex = i, Line = new Polyline(segments[i]) });
-            }
+            CollectParts(strands, steps, segments, out var standing, out var traces);
 
             var crossings = FindRopeCrossings(standing, traces);
             var anchorCrossings = FindAnchorCrossings(standing, traces, anchors);
@@ -92,6 +73,55 @@ namespace CaveGame
             ApplyLayers(crossings, stepLayers);
             Sort(crossings);
             return crossings;
+        }
+
+        /// <summary>
+        /// Те же пересечения, но слой каждого решает <paramref name="layerOf"/> (true — НАД): когда слои зависят от
+        /// места, а не от порядка вдоль шага (ветка, идущая рядом с другой, повторяет её слои). Правилу приходит
+        /// пересечение с уже найденным слоем кольца; у верёвки и опор-отрезков слой ещё не задан.
+        /// </summary>
+        public static List<KnotCrossing> FindWithLayerRule(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps,
+            IReadOnlyList<IReadOnlyList<Vector2>> segments, IReadOnlyList<AnchorDefinition> anchors,
+            Func<KnotCrossing, bool> layerOf)
+        {
+            CollectParts(strands, steps, segments, out var standing, out var traces);
+
+            var crossings = FindRopeCrossings(standing, traces);
+            crossings.AddRange(FindAnchorCrossings(standing, traces, anchors));
+            crossings.AddRange(FindRingCrossings(traces, anchors));
+            for (int i = 0; i < crossings.Count; i++)
+            {
+                var crossing = crossings[i];
+                crossing.isOver = layerOf(crossing);
+                crossings[i] = crossing;
+            }
+            Sort(crossings);
+            return crossings;
+        }
+
+        private static void CollectParts(IReadOnlyList<Strand> strands, IReadOnlyList<KnotStep> steps,
+            IReadOnlyList<IReadOnlyList<Vector2>> segments, out List<Part> standing, out List<Part> traces)
+        {
+            standing = new List<Part>();
+            foreach (var strand in strands)
+            {
+                // У неподвижной петли — обе ветви одной ломаной: пересечь петлю поперёк — два перехлёста.
+                var line = strand.StandingLine();
+                if (line != null && line.Count >= 2)
+                {
+                    standing.Add(new Part
+                    {
+                        StrandId = strand.id, StepIndex = KnotCrossing.StandingPart, Line = new Polyline(line)
+                    });
+                }
+            }
+
+            traces = new List<Part>();
+            for (int i = 0; i < steps.Count; i++)
+            {
+                if (segments[i] == null || segments[i].Count < 2) continue;
+                traces.Add(new Part { StrandId = steps[i].strandId, StepIndex = i, Line = new Polyline(segments[i]) });
+            }
         }
 
         /// <summary>

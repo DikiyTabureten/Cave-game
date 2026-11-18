@@ -45,12 +45,9 @@ namespace CaveGame.EditorTools
 
             var tail = built.Steps[built.Steps.Count - 1];
             Vector2 tailEnd = tail[tail.Count - 1];
-            Vector2 tailDirection = (tailEnd - tail[Mathf.Max(0, tail.Count - 6)]).normalized;
-            Vector2 center = tailEnd + tailDirection * CarabinerDistance;
-            knot.anchors = new List<AnchorDefinition>
-            {
-                AnchorDefinition.Circle(CarabinerAnchorId, AnchorKind.Carabiner, center, CarabinerRadius)
-            };
+            var carabiner = CreateCarabiner(built);
+            Vector2 center = carabiner.shape.center;
+            knot.anchors = new List<AnchorDefinition> { carabiner };
 
             knot.steps.Add(new WrapStep
             {
@@ -66,6 +63,16 @@ namespace CaveGame.EditorTools
                 corridor = Corridor, side = FollowSide.Any, laneOffset = LaneOffset
             });
             return knot;
+        }
+
+        /// <summary>Карабин за концом хвоста восьмёрки, по его направлению. Общий с вариантом для «Обучения».</summary>
+        public static AnchorDefinition CreateCarabiner(KnotBuilder.Result built)
+        {
+            var tail = built.Steps[built.Steps.Count - 1];
+            Vector2 tailEnd = tail[tail.Count - 1];
+            Vector2 tailDirection = (tailEnd - tail[Mathf.Max(0, tail.Count - 6)]).normalized;
+            Vector2 center = tailEnd + tailDirection * CarabinerDistance;
+            return AnchorDefinition.Circle(CarabinerAnchorId, AnchorKind.Carabiner, center, CarabinerRadius);
         }
 
         /// <summary>Полный круг по часовой (на экране) вокруг <paramref name="center"/>, от <paramref name="start"/> до него же.</summary>

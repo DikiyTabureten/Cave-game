@@ -17,8 +17,11 @@ namespace CaveGame.EditorTools
         public const string AssetPath = "Assets/_Project/Data/Knots/SquareKnot.asset";
         public const string SecondStrandId = "B";
 
-        private const float Spacing = 0.05f;
-        private const float Tolerance = 0.35f;
+        /// <summary>Сколько контрольных точек B лежит до нижнего края её изгиба: дальше — ветка к ходовому концу.</summary>
+        internal const int ShapeBLowerBendCount = 10;
+
+        internal const float Spacing = 0.05f;
+        internal const float Tolerance = 0.35f;
         // Контрольные точки записаны в маленьком масштабе, в игре узел крупнее.
         private const float Scale = 1.6f;
 
@@ -82,6 +85,15 @@ namespace CaveGame.EditorTools
         {
             return KnotAssetUtility.SaveOrUpdate(CreateDefinition(), AssetPath);
         }
+
+        /// <summary>Коренная часть A в координатах узла: раскладка общая с рифовым.</summary>
+        internal static Vector2[] StandingControlsA() => StandingA.Select(Lay).ToArray();
+
+        /// <summary>Контрольные точки шагов A в координатах узла.</summary>
+        internal static Vector2[][] StepControlsA() => StepControls.Select(s => s.Select(Lay).ToArray()).ToArray();
+
+        /// <summary>Итоговая форма B в координатах узла.</summary>
+        internal static Vector2[] ShapeControlsB() => ShapeB.Select(Lay).ToArray();
 
         private static Vector2 Lay(Vector2 point) => point * Scale;
     }

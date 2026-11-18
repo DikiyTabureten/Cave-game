@@ -25,7 +25,7 @@ namespace CaveGame.Tests
         [Test]
         public void HasFourStepsWithRussianHints()
         {
-            Assert.AreEqual("Восьмёрка", _knot.displayName);
+            Assert.AreEqual("Восьмёрка (концом)", _knot.displayName);
             Assert.AreEqual(4, _knot.steps.Count);
             foreach (var step in _knot.TraceSteps)
             {

@@ -57,6 +57,15 @@ namespace CaveGame.EditorTools
 
         public const float StepTolerance = Tolerance;
 
+        /// <summary>Расстояние между точками пути: узлы на основе восьмёрки строятся с ним же.</summary>
+        public const float PathSpacing = Spacing;
+
+        /// <summary>Контрольные точки коренной части.</summary>
+        public static IReadOnlyList<Vector2> StandingPath => StandingControls;
+
+        /// <summary>Контрольные точки шагов: узлы на основе восьмёрки берут их, а не рисуют путь заново.</summary>
+        public static IReadOnlyList<IReadOnlyList<Vector2>> PathControls => StepControls;
+
         /// <summary>Путь восьмёрки: коренная часть, шаги и перехлёсты. Его же переиспользуют узлы на основе восьмёрки.</summary>
         public static KnotBuilder.Result Build()
         {
@@ -69,7 +78,7 @@ namespace CaveGame.EditorTools
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "FigureEight";
-            knot.displayName = "Восьмёрка";
+            knot.displayName = "Восьмёрка (концом)";
             knot.description = "Простой стопорный узел. Завязывается на конце верёвки, " +
                                "чтобы она не выскользнула из спускового устройства или карабина.";
             KnotAssetUtility.FillSingleStrand(knot, built, Hints, Tolerance);

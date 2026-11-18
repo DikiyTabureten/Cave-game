@@ -226,7 +226,6 @@ namespace CaveGame.Tests
 
             foreach (var step in knot.steps.Cast<TraceStep>().Where(s => s.asBight))
             {
-                Vector2 tip = step.PinnedTipPoint();
                 // Начало хвоста лежит на своей ветке: там верёвка продолжается, это не пересечение.
                 var full = LeadForms.TailLine(step, ReefKnotRecipe.HalfGap);
                 var tail = new Polyline(full.Where(p => Vector2.Distance(p, full[0]) > 0.05f).ToList());
@@ -236,10 +235,28 @@ namespace CaveGame.Tests
                     CollectionAssert.IsEmpty(tail.FindIntersections(new Polyline(line)),
                         $"хвостик пряди {step.strandId} пересекает узел");
                 }
+            }
+        }
 
-                float side = Mathf.Sign(tip.y);
-                float outermost = lines.SelectMany(l => l).Max(p => p.y * side);
-                Assert.Greater(tip.y * side, outermost, $"кончик пряди {step.strandId} лежит снаружи узла");
+        [TestCase(1)]
+        [TestCase(2)]
+        public void Tail_HugsTheIncomingRope_OnTheOuterSide(int bights)
+        {
+            var knot = Knot(bights);
+            foreach (var step in knot.steps.Cast<TraceStep>().Where(s => s.asBight))
+            {
+                bool isA = step.strandId == "A";
+                var incoming = isA ? knot.Trace(0).points : knot.strands[1].startPath;
+                float outer = isA ? 1f : -1f;
+
+                foreach (var point in LeadForms.TailLine(step, ReefKnotRecipe.HalfGap))
+                {
+                    Vector2 nearest = incoming.OrderBy(p => (p - point).sqrMagnitude).First();
+                    float distance = Vector2.Distance(point, nearest);
+                    Assert.Greater(distance, 0.1f, $"хвостик пряди {step.strandId} лёг на верёвку в {point}");
+                    Assert.Less(distance, 0.35f, $"хвостик пряди {step.strandId} топорщится в {point}");
+                    Assert.Greater((point - nearest).y * outer, 0f, $"хвостик пряди {step.strandId} не с внешней стороны");
+                }
             }
         }
 

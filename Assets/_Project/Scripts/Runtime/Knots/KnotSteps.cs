@@ -112,6 +112,9 @@ namespace CaveGame
                  "Ноль — короткий хвост поперёк пути, слева по ходу.")]
         public Vector2 tailOffset;
 
+        [Tooltip("Смена: продолжением какой ветви изгиба лежит свободный хвост. Any — той, что ближе к кончику.")]
+        public FollowSide tailSide;
+
         [Tooltip("Изгиб изгиба (asBight у пряди-петли): на каком расстоянии от пути лежит осевая каждого уха")]
         [Min(0.01f)]
         public float earOffset = 0.3f;

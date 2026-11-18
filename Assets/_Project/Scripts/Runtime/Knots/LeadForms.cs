@@ -126,7 +126,8 @@ namespace CaveGame
         }
 
         /// <summary>
-        /// Линия свободного хвоста после смены «конец → петля»: хвост — продолжение той ветви изгиба, что ближе к кончику.
+        /// Линия свободного хвоста после смены «конец → петля»: хвост — продолжение ветви изгиба
+        /// (<see cref="TraceStep.tailSide"/>, по умолчанию той, что ближе к кончику).
         /// Выходит из её начала назад вдоль пути и плавно отводится к зафиксированному кончику.
         /// </summary>
         public static List<Vector2> TailLine(TraceStep step, float halfGap)
@@ -134,7 +135,10 @@ namespace CaveGame
             Vector2 tip = step.PinnedTipPoint();
             Vector2 left = FollowGeometry.Offset(step.points, halfGap)[0];
             Vector2 right = FollowGeometry.Offset(step.points, -halfGap)[0];
-            Vector2 start = Vector2.Distance(left, tip) <= Vector2.Distance(right, tip) ? left : right;
+            bool fromLeft = step.tailSide == FollowSide.Any
+                ? Vector2.Distance(left, tip) <= Vector2.Distance(right, tip)
+                : step.tailSide == FollowSide.Left;
+            Vector2 start = fromLeft ? left : right;
             Vector2 back = (step.points[0] - step.points[1]).normalized;
             Vector2 control = start + back * (Vector2.Distance(start, tip) * TailBendShare);
 

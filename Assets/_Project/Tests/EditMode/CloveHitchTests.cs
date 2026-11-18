@@ -108,9 +108,35 @@ namespace CaveGame.Tests
         }
 
         [Test]
-        public void Tighten_HasNoCrossings_AndEndLiesBesideStandingPart()
+        public void Tighten_GoesUnderCross_LikeStandingPart()
         {
-            Assert.IsEmpty(StepCrossings(TightenStep));
+            // Оба конца выходят из-под перекрёста: хвост, как и коренная, проходит ПОД крестиком.
+            var crossings = StepCrossings(TightenStep);
+            Assert.AreEqual(1, crossings.Length);
+            Assert.AreEqual(CrossStep, crossings[0].otherStepIndex);
+            Assert.IsFalse(crossings[0].isOver, "хвост — ПОД крестиком");
+        }
+
+        [Test]
+        public void Tail_RunsBesideStandingPart_PastTheCross()
+        {
+            var tail = _knot.Trace(TightenStep).points;
+            float cross = StepCrossings(CrossStep)[0].position.x;
+            Assert.Less(tail.Last().x, cross - 1f, "хвост выходит за крестик");
+
+            // Рядом с коренной, но не на ней: зазор больше ширины верёвки.
+            var standing = new Polyline(_knot.StandingPart);
+            foreach (var point in tail)
+            {
+                if (point.x > cross + 0.3f || point.x < standing.PointAt(0f).x) continue;
+                float y = _knot.StandingPart.OrderBy(p => Mathf.Abs(p.x - point.x)).First().y;
+                Assert.Greater(Mathf.Abs(point.y - y), 0.25f, $"хвост в {point} слишком близко к коренной");
+            }
+        }
+
+        [Test]
+        public void Tighten_EndLiesBesideStandingPart()
+        {
             var tail = _knot.Trace(TightenStep).points;
             Vector2 direction = tail.Last() - tail[0];
             Vector2 standingAway = _knot.StandingPart[0] - _knot.StandingPart.Last();

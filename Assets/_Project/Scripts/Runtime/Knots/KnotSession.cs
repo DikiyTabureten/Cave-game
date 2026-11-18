@@ -157,6 +157,9 @@ namespace CaveGame
                 : _state.EndOf(strandId);
         }
 
+        /// <summary>Где лежит зафиксированный кончик пряди (смена «конец → петля»); null — смены ещё не было.</summary>
+        public Vector2? PinnedTip(string strandId) => LeadForms.PinnedTip(_steps, strandId, CurrentIndex);
+
         private int CurrentIndex => Mathf.Min(CurrentStepIndex, _checkers.Length - 1);
 
         private IPathStepChecker CurrentPathChecker => _checkers[CurrentIndex] as IPathStepChecker;
@@ -168,7 +171,11 @@ namespace CaveGame
         {
             if (State == KnotSessionState.Completed) return false;
 
-            IsHolding = Vector2.Distance(position, EndPosition) <= _grabRadius;
+            // Кончик лежит рядом с вершиной изгиба: нажатие достаётся тому, что ближе.
+            var pinned = PinnedTip(CurrentStrandId);
+            float toEnd = Vector2.Distance(position, EndPosition);
+            bool nearerPinned = pinned.HasValue && Vector2.Distance(position, pinned.Value) < toEnd;
+            IsHolding = toEnd <= _grabRadius && !nearerPinned;
             IsDeviating = false;
             WrongStrandId = null;
             if (IsHolding)
@@ -193,6 +200,13 @@ namespace CaveGame
         private string FindWrongGrab(Vector2 position, out Vector2 grabbed)
         {
             string current = CurrentStrandId;
+            var pinned = PinnedTip(current);
+            if (pinned.HasValue && Vector2.Distance(position, pinned.Value) <= _grabRadius)
+            {
+                grabbed = pinned.Value;
+                return current;
+            }
+
             foreach (var strand in _strands)
             {
                 if (strand.id != current)

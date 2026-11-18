@@ -54,9 +54,14 @@ namespace CaveGame
             public BightLineView[] BightOutlines;
             public BightLineView[] BightParts;
             public float BightHalfGap;
+            // Прядь со сменой способа ведения: участки рисует этот вид.
+            public FormedChainView Formed;
             public float Drawn;
 
             public bool IsBight => BightParts != null;
+
+            /// <summary>Верхний участок перехлёста на этом шаге — обе ветви изгиба.</summary>
+            public bool IsDoubleAt(int stepIndex) => IsBight || (Formed != null && Formed.IsDoubleAt(stepIndex));
         }
 
         private readonly KnotVisualSettings _settings;
@@ -93,6 +98,19 @@ namespace CaveGame
 
                 // Неподвижную петлю двумя ветвями уже выкладывает KnotLayout: её цепочка рисуется как обычно.
                 var strand = knot.FindStrand(chain.StrandId);
+                if (strand != null && LeadForms.Changes(strand.id, knot.steps))
+                {
+                    var formedView = new ChainView
+                    {
+                        Chain = chain,
+                        BightHalfGap = strand.bightHalfGap,
+                        Formed = new FormedChainView(chainRoot, chain, knot, material, settings, primary)
+                    };
+                    _byChain[c] = formedView;
+                    _chains.Add(formedView);
+                    continue;
+                }
+
                 if (strand != null && strand.IsMovingBight)
                 {
                     var bightView = CreateBightChain(chainRoot, chain, strand.bightHalfGap, material, settings, primary);
@@ -136,7 +154,7 @@ namespace CaveGame
                 // Верхний участок того же цвета, что и шаг, к которому он относится.
                 bool primary = knot.PrimaryStrand != null && _crossings[i].UpperStrandId == knot.PrimaryStrand.id;
                 Color color = PartColor(settings, primary, _crossings[i].UpperStep);
-                if (upperView.IsBight)
+                if (upperView.IsDoubleAt(_crossings[i].UpperStep))
                 {
                     _bightShadows[i] = new BightLineView(root, $"Crossing{i + 1}_Shadow", material, width * settings.shadowScale,
                         upperView.BightHalfGap, settings.shadowColor, order, flatEnds: true);
@@ -210,6 +228,12 @@ namespace CaveGame
             for (int c = 0; c < _chains.Count; c++)
             {
                 var view = _chains[c];
+                if (view.Formed != null)
+                {
+                    view.Formed.Render(progress, view.Drawn);
+                    continue;
+                }
+
                 if (view.IsBight)
                 {
                     RenderBightChain(view);
@@ -238,9 +262,10 @@ namespace CaveGame
                 var movingView = _byChain[crossing.MovingChain];
                 float movingDrawn = movingView != null ? movingView.Drawn : 0f;
                 // Пока ведущийся конец не дошёл до пересечения, перехлёста ещё нет.
+                bool doubleTop = _bightTops[i] != null;
                 if (movingDrawn < crossing.MovingDistance - half)
                 {
-                    if (upperView.IsBight)
+                    if (doubleTop)
                     {
                         _bightTops[i].Hide();
                         _bightShadows[i].Hide();
@@ -255,7 +280,7 @@ namespace CaveGame
                 var rope = upperView.Chain.Rope;
                 // Тень только в зоне самого пересечения, иначе она темнит фон вокруг верхнего участка.
                 float shadowHalf = Mathf.Min(maxShadowHalf, half);
-                if (upperView.IsBight)
+                if (doubleTop)
                 {
                     _bightTops[i].Render(rope, center - half, Mathf.Min(center + half, upperView.Drawn), showCap: false);
                     _bightShadows[i].Render(rope, center - shadowHalf, Mathf.Min(center + shadowHalf, upperView.Drawn), showCap: false);
@@ -292,7 +317,7 @@ namespace CaveGame
             return !(first is FollowStep);
         }
 
-        private static Color PartColor(KnotVisualSettings settings, bool primary, int stepIndex)
+        internal static Color PartColor(KnotVisualSettings settings, bool primary, int stepIndex)
         {
             return stepIndex == KnotCrossing.StandingPart && !primary
                 ? settings.secondStandingColor

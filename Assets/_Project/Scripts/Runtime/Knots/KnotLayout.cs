@@ -243,15 +243,20 @@ namespace CaveGame
                     return none;
                 }
                 other = _chains[otherChain].Rope;
-                otherHalfGap = LineHalfGap(knot.FindStrand(otherId));
+                otherHalfGap = LineHalfGap(knot, otherId, crossing.otherStepIndex);
             }
 
-            return BightCrossings.Expand(_chains[movingChain].Rope, moving, LineHalfGap(knot.FindStrand(movingId)),
+            return BightCrossings.Expand(_chains[movingChain].Rope, moving, LineHalfGap(knot, movingId, crossing.stepIndex),
                 other, otherDistance, otherHalfGap, crossing.isOver);
         }
 
-        /// <summary>Полуширина линии на осевой: у ведомой петли — до ветви. Неподвижная петля уже лежит двумя ветвями.</summary>
-        private static float LineHalfGap(Strand strand) => strand != null && strand.IsMovingBight ? strand.bightHalfGap : 0f;
+        /// <summary>
+        /// Полуширина линии на осевой: у изгиба на этом участке — до ветви. Неподвижная петля уже лежит двумя ветвями.
+        /// </summary>
+        private static float LineHalfGap(KnotDefinition knot, string strandId, int stepIndex)
+        {
+            return LeadForms.HalfGapAt(knot.strands, knot.steps, strandId, stepIndex);
+        }
 
         private static Polyline AnchorLine(AnchorDefinition anchor)
         {
@@ -265,8 +270,9 @@ namespace CaveGame
         /// </summary>
         private float BightCoverHalf(KnotDefinition knot, KnotCrossing crossing, float upper, float ropeWidth)
         {
-            bool hasBight = LineHalfGap(knot.FindStrand(knot.MovingStrandOf(crossing))) > 0f ||
-                            (!crossing.IsAnchor && LineHalfGap(knot.FindStrand(knot.OtherStrandOf(crossing))) > 0f);
+            bool hasBight = LineHalfGap(knot, knot.MovingStrandOf(crossing), crossing.stepIndex) > 0f ||
+                            (!crossing.IsAnchor &&
+                             LineHalfGap(knot, knot.OtherStrandOf(crossing), crossing.otherStepIndex) > 0f);
             if (!hasBight) return 0f;
 
             float cover = 0f;

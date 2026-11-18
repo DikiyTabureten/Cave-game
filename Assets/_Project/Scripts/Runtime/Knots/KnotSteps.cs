@@ -101,6 +101,27 @@ namespace CaveGame
         [Min(0.05f)]
         public float tuckCorridor = 0.3f;
 
+        /// <summary>Длина свободного хвоста у точки смены, если <see cref="tailOffset"/> не задан.</summary>
+        public const float DefaultTailLength = 0.6f;
+
+        [Tooltip("Смена «конец → петля»: с начала шага кончик пряди лежит неподвижно у точки смены, " +
+                 "дальше игрок ведёт изгиб")]
+        public bool asBight;
+
+        [Tooltip("Смена: где лежит неподвижный кончик относительно точки смены (первой точки шага). " +
+                 "Ноль — короткий хвост поперёк пути, слева по ходу.")]
+        public Vector2 tailOffset;
+
+        /// <summary>Где лежит кончик, зафиксированный на этом шаге (<see cref="asBight"/>).</summary>
+        public Vector2 PinnedTipPoint()
+        {
+            Vector2 from = points[0];
+            if (tailOffset != Vector2.zero) return from + tailOffset;
+
+            Vector2 forward = (points[1] - from).normalized;
+            return from + new Vector2(-forward.y, forward.x) * DefaultTailLength;
+        }
+
         public override IStepChecker CreateChecker(StepCheckerContext context)
         {
             var trace = new TraceChecker(points, tolerance * context.ToleranceScale, context.MaxAdvance, strandId);
@@ -110,6 +131,17 @@ namespace CaveGame
         public override void Validate(KnotDefinition knot, int index, List<string> errors)
         {
             if (points == null || points.Count < 2) errors.Add($"Шаг {index + 1}: у пути меньше двух точек.");
+            if (asBight)
+            {
+                if (knot.FindStrand(strandId)?.fixedOnly == true)
+                {
+                    errors.Add($"Шаг {index + 1}: неподвижную прядь «{strandId}» нельзя вести изгибом.");
+                }
+                else if (LeadForms.SwitchBefore(knot.steps, strandId, index) >= 0)
+                {
+                    errors.Add($"Шаг {index + 1}: прядь «{strandId}» уже сменила способ ведения, второй смены быть не может.");
+                }
+            }
             if (!tuckUnderWraps) return;
 
             var previous = index > 0 ? knot.steps[index - 1] as WrapStep : null;

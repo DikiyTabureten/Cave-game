@@ -49,6 +49,7 @@ namespace CaveGame.Tests
                 var lines = root.GetComponentsInChildren<LineRenderer>().Where(l => l.enabled && l.positionCount >= 2).ToList();
                 Assert.That(lines.Count, Is.GreaterThan(0), "видами игры ничего не нарисовано");
                 Assert.IsFalse(root.GetComponentsInChildren<Canvas>().Any(), "на картинке не должно быть интерфейса");
+                Assert.IsFalse(lines.Any(KnotCardScene.IsShadow), "тени перехлёстов на картинке не рисуются");
             }
             finally
             {

@@ -217,7 +217,8 @@ namespace CaveGame.EditorTools
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Bilinear;
             importer.maxTextureSize = ImageSize;
-            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            // Без сжатия: тонкие линии и края «над/под» не мылятся (15 картинок ≈ 15 МБ памяти — решено, что приемлемо).
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.SaveAndReimport();
         }
 

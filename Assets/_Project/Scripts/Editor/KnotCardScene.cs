@@ -4,8 +4,8 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Итоговый узел для картинки карточки, нарисованный теми же видами, что в игре: опоры, верёвка всех прядей
-    /// с перехлёстами, повтор пути. Узел показан завязанным. Пунктира пути, хвата, концов прядей, подсказок и
-    /// интерфейса нет.
+    /// с перехлёстами, повтор пути. Узел показан завязанным. Пунктира пути, хвата, концов прядей, подсказок,
+    /// интерфейса и теней перехлёстов нет.
     /// </summary>
     public static class KnotCardScene
     {
@@ -31,6 +31,29 @@ namespace CaveGame.EditorTools
 
             // Слабина середины верёвки в завязанном узле не рисуется (SlackView прячет её после завершения).
             ropeView.Render(new KnotProgress(knot.steps.Count, 0f, completed: true));
+            HideShadows(parent);
+        }
+
+        /// <summary>
+        /// Тень перехлёста: линия «CrossingN_Shadow» («…_Shadow2» у второго уха) или ветвь двойной тени внутри такого объекта.
+        /// </summary>
+        public static bool IsShadow(LineRenderer line)
+        {
+            if (line.name.Contains("_Shadow")) return true;
+            var parent = line.transform.parent;
+            return parent != null && parent.name.Contains("_Shadow");
+        }
+
+        /// <summary>
+        /// Тени перехлёстов на картинке не нужны: в игре они сливаются с тёмным фоном, а на светлой карточке
+        /// выглядят тёмными штрихами поперёк нижней верёвки.
+        /// </summary>
+        private static void HideShadows(Transform parent)
+        {
+            foreach (var line in parent.GetComponentsInChildren<LineRenderer>())
+            {
+                if (IsShadow(line)) line.enabled = false;
+            }
         }
     }
 }

@@ -40,7 +40,8 @@ namespace CaveGame.EditorTools
             ("FigureEightBight", FigureEightBightRecipe.CreateDefinition, FigureEightBightRecipe.AssetPath),
             ("FigureNine", FigureNineRecipe.CreateDefinition, FigureNineRecipe.AssetPath),
             ("ReefKnotSingleEnd", () => ReefKnotSingleEndRecipe.CreateDefinition(), ReefKnotSingleEndRecipe.AssetPath),
-            ("BunnyEars", () => BunnyEarsRecipe.CreateDefinition(), BunnyEarsRecipe.AssetPath)
+            ("BunnyEars", () => BunnyEarsRecipe.CreateDefinition(), BunnyEarsRecipe.AssetPath),
+            ("AlpineButterfly", () => AlpineButterflyRecipe.CreateDefinition(), AlpineButterflyRecipe.AssetPath)
         };
 
         public static string PathOf(string name) => $"{Folder}/{name}.txt";

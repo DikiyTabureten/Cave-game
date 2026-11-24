@@ -63,6 +63,17 @@ namespace CaveGame
             // Участки, из которых изгиб на середине берёт окно: вторая половина линии после окна.
             public LineRenderer HoleOutline;
             public LineRenderer[] PartsAfterHole;
+            // Где сейчас окно вырезано из цепочки; MaxValue — не вырезано.
+            public float HoleFrom = float.MaxValue;
+            public float HoleTo = float.MaxValue;
+
+            /// <summary>Участок [from, to] без вырезанного окна: верхний участок перехлёста не заходит в него.</summary>
+            public void ClipToHole(float center, ref float from, ref float to)
+            {
+                if (HoleFrom == float.MaxValue) return;
+                if (center <= HoleFrom) to = Mathf.Min(to, HoleFrom);
+                else if (center >= HoleTo) from = Mathf.Max(from, HoleTo);
+            }
 
             public bool IsBight => BightParts != null;
 
@@ -304,6 +315,8 @@ namespace CaveGame
                 SetRange(view.Parts[k], view.Chain.Rope, from, to);
             }
 
+            view.HoleFrom = holeFrom;
+            view.HoleTo = holeTo;
             SetRange(view.Outline, view.Chain.Rope, chainFrom, Mathf.Min(view.Drawn, holeFrom));
             if (view.HoleOutline != null) SetRange(view.HoleOutline, view.Chain.Rope, holeTo, view.Drawn);
         }
@@ -413,8 +426,14 @@ namespace CaveGame
                     continue;
                 }
 
-                SetRange(_crossingTops[i], rope, center - half, Mathf.Min(center + half, upperView.Drawn));
-                SetRange(_crossingShadows[i], rope, center - shadowHalf, Mathf.Min(center + shadowHalf, upperView.Drawn));
+                float topFrom = center - half;
+                float topTo = Mathf.Min(center + half, upperView.Drawn);
+                float shadowFrom = center - shadowHalf;
+                float shadowTo = Mathf.Min(center + shadowHalf, upperView.Drawn);
+                upperView.ClipToHole(center, ref topFrom, ref topTo);
+                upperView.ClipToHole(center, ref shadowFrom, ref shadowTo);
+                SetRange(_crossingTops[i], rope, topFrom, topTo);
+                SetRange(_crossingShadows[i], rope, shadowFrom, shadowTo);
             }
         }
 

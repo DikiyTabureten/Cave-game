@@ -29,6 +29,7 @@ namespace CaveGame.EditorTools
             Check(FigureNineRecipe.CreateOrUpdateAsset());
             Check(ReefKnotSingleEndRecipe.CreateOrUpdateAsset());
             Check(BunnyEarsRecipe.CreateOrUpdateAsset());
+            Check(AlpineButterflyRecipe.CreateOrUpdateAsset());
             KnotCatalogBuilder.CreateOrUpdate();
         }
 

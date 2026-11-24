@@ -9,7 +9,8 @@ namespace CaveGame
     /// </summary>
     public sealed class KnotAnchorView
     {
-        private const float OutlineExtra = 0.08f;
+        /// <summary>Насколько обводка опоры выходит за её края.</summary>
+        public const float OutlineExtra = 0.08f;
         // Число отрезков окружности. Толщина кольца — как у контура продевания (RingContour).
         private const int CircleSegments = 40;
 

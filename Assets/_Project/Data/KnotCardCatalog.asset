@@ -1,0 +1,150 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a511a9c8f3d37aa42a79bb0690f10b5f, type: 3}
+  m_Name: KnotCardCatalog
+  m_EditorClassIdentifier: CaveGame.Runtime::CaveGame.Cards.KnotCardCatalog
+  entries:
+  - knotId: figure-eight
+    knot: {fileID: 11400000, guid: c05649bd105714f4f8a5992fc19235ad, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 21ce1989d38537b4bad0a3053127f13d, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: two-half-hitches
+    knot: {fileID: 11400000, guid: 93f5b8cb2ebd26143a839d32db951d89, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 726a0d2c0cc4f424bad99cf35fc054b5, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: bowline
+    knot: {fileID: 11400000, guid: 7ca01126d311d76469e9d97f3ba727b9, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: c916d26d3c428564296c336a64ce25be, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: counter-figure-eight
+    knot: {fileID: 11400000, guid: 287f4545096b4dc41ace4f4ffba09d9c, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: f803bd159d9cb8d4a8923a62f7a3ca84, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: square-knot
+    knot: {fileID: 11400000, guid: 0ea9cb66df7c79e4a84967b473c0ceae, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 962098c381d79764187209a76e9e5c33, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: sheet-bend
+    knot: {fileID: 11400000, guid: 43a85f80351609d448156230641e85f0, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: c7ae2327b86bb6f4297318acd32ad2f5, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: double-sheet-bend
+    knot: {fileID: 11400000, guid: 6a7baa4f4399a014ebcf5fe7d4a1630f, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 1246656dc8c3d284bb3501fabd832727, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: grapevine
+    knot: {fileID: 11400000, guid: 1d9c90f44ee0ce049a7437b75c970795, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 60d7c6239574fc948bc0a20acc421f3b, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: clove-hitch
+    knot: {fileID: 11400000, guid: 68e31fd6be9804142b2dd794021e1bd8, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: f52c25bdd30a6464baea33ce623de7a7, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: figure-eight-follow-through
+    knot: {fileID: 11400000, guid: e1cfffb13c8f99541836a7c75d52ae55, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: f0069ca5dae9c3748877e1502ce3c3f4, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: figure-eight-bight
+    knot: {fileID: 11400000, guid: f397d381f257b9f4b9547980ef0c37ce, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: a27d1ee4333e66d418d2f839a25a93ef, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: figure-nine
+    knot: {fileID: 11400000, guid: b346563088007924094e080af25e164c, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 3c4a28e4267e5094daa4335fa0974787, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: reef-knot-single-end
+    knot: {fileID: 11400000, guid: b9f700a72c4dae14ba3912746b6ead00, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 0d6c2469a20eaf546a069f327ec09ed7, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: bunny-ears
+    knot: {fileID: 11400000, guid: 0fe70adecb94e96468f7898812f268d2, type: 2}
+    title: "\u0417\u0430\u044F\u0447\u044C\u0438 \u0443\u0448\u0438"
+    image: {fileID: 21300000, guid: 9811e1be982a8924a8ee0791bb21cd84, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: alpine-butterfly
+    knot: {fileID: 11400000, guid: 7c5da3ac4e85dde41b141b22fd8833b5, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 997529cfebba25341aee39c4ae658cab, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1

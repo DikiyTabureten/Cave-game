@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using CaveGame.Cards;
 using static CaveGame.UiFactory;
 
 namespace CaveGame
 {
     /// <summary>
-    /// Главное меню: заголовок, вкладки режимов («Обучение», «Проверь себя») и карточки узлов вкладки из каталога.
+    /// Главное меню: заголовок, вкладки режимов («Обучение», «Проверь себя»), кнопка режима «Карточки»
+    /// и карточки узлов вкладки из каталога.
     /// Интерфейс собирается кодом на старте; открывается вкладка, из которой выбирали узел в прошлый раз.
     /// Карточки лежат в прокручиваемом списке: колесо мыши, перетаскивание и полоса прокрутки справа.
     /// </summary>
@@ -18,8 +20,10 @@ namespace CaveGame
         private const float CardSpacing = 24f;
         private const float ListTop = -410f;
         private const float ListBottom = 40f; // отступ списка от нижнего края экрана
-        private const float TabWidth = 418f; // две вкладки во всю ширину карточек
         private const float TabSpacing = 24f;
+        // Две вкладки и кнопка «Карточки» в один ряд во всю ширину карточек.
+        private const float TabWidth = (CardWidth - 2f * TabSpacing) / 3f;
+        private const int TabFontSize = 36;
 
         private static readonly string[] TabTitles = { "Обучение", "Проверь себя" };
 
@@ -31,6 +35,8 @@ namespace CaveGame
 
         [SerializeField] private KnotCatalog catalog;
         [SerializeField] private Camera targetCamera;
+        [Tooltip("Экран «Карточки» в этой же сцене; пусто — кнопки «Карточки» нет")]
+        [SerializeField] private CardMatchController cards;
         [SerializeField] private KnotVisualSettings visuals = new KnotVisualSettings();
 
         private readonly Button[] _tabs = new Button[TabTitles.Length];
@@ -61,8 +67,11 @@ namespace CaveGame
 
         private void Update()
         {
-            // «Назад» в главном меню — выход из приложения (в редакторе Application.Quit ничего не делает).
-            if (BackButton.WasPressed()) Application.Quit();
+            if (!BackButton.WasPressed()) return;
+            // «Назад» на экране «Карточки» возвращает в меню, в самом меню — выход из приложения
+            // (в редакторе Application.Quit ничего не делает).
+            if (cards != null && cards.IsOpen) cards.Close();
+            else Application.Quit();
         }
 
         private void BuildUi()
@@ -72,13 +81,23 @@ namespace CaveGame
             var title = CreateText(root, "Title", "Cave Game", 120, FontStyle.Bold, visuals.ropeColor, TextAnchor.MiddleCenter);
             Place(title.rectTransform, new Vector2(0.5f, 1), new Vector2(-700, -40), new Vector2(1400, 150));
 
-            float tabsLeft = -(TabWidth * TabTitles.Length + TabSpacing * (TabTitles.Length - 1)) / 2f;
+            float tabsLeft = -CardWidth / 2f;
             for (int i = 0; i < TabTitles.Length; i++)
             {
                 var mode = (KnotMode)i;
-                _tabs[i] = CreateButton(root, $"Tab_{mode}", TabTitles[i], 40, () => ShowTab(mode));
+                _tabs[i] = CreateButton(root, $"Tab_{mode}", TabTitles[i], TabFontSize, () => ShowTab(mode));
                 Place((RectTransform)_tabs[i].transform, new Vector2(0.5f, 1),
                     new Vector2(tabsLeft + i * (TabWidth + TabSpacing), -210), new Vector2(TabWidth, MinButtonHeight));
+            }
+
+            // «Карточки» — не вкладка, а отдельный режим: открывает свой экран поверх меню.
+            if (cards != null)
+            {
+                var cardsButton = CreateButton(root, "Cards", "Карточки", TabFontSize, PanelColor, cards.Open);
+                cardsButton.GetComponentInChildren<Text>().color = visuals.ropeColor;
+                Place((RectTransform)cardsButton.transform, new Vector2(0.5f, 1),
+                    new Vector2(tabsLeft + TabTitles.Length * (TabWidth + TabSpacing), -210),
+                    new Vector2(TabWidth, MinButtonHeight));
             }
 
             _hint = CreateText(root, "Hint", "", 32, FontStyle.Normal, MutedTextColor, TextAnchor.MiddleCenter);

@@ -1,5 +1,6 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using CaveGame.Cards;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -14,6 +15,7 @@ namespace CaveGame.EditorTools
         public const string ScenePath = "Assets/_Project/Scenes/KnotPrototype.unity";
         public const string MenuScenePath = "Assets/_Project/Scenes/MainMenu.unity";
         public const string MaterialPath = "Assets/_Project/Materials/LineUnlit.mat";
+        public const string CardSettingsPath = "Assets/_Project/Data/CardModeSettings.asset";
 
         private const string UnlitSpriteShader = "Universal Render Pipeline/2D/Sprite-Unlit-Default";
 
@@ -80,15 +82,46 @@ namespace CaveGame.EditorTools
 
             var catalog = KnotCatalogBuilder.CreateOrUpdate();
             var camera = CreateCamera();
+            var cards = CreateCardScreen();
 
             var controller = new GameObject("MainMenu").AddComponent<MainMenuController>();
             var serialized = new SerializedObject(controller);
             serialized.FindProperty("catalog").objectReferenceValue = catalog;
             serialized.FindProperty("targetCamera").objectReferenceValue = camera;
+            serialized.FindProperty("cards").objectReferenceValue = cards;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, MenuScenePath);
             Debug.Log($"Сцена собрана: {MenuScenePath}");
+        }
+
+        /// <summary>Экран «Карточки» в сцене меню: каталог карточек и настройки режима.</summary>
+        private static CardMatchController CreateCardScreen()
+        {
+            var cardCatalog = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath);
+            if (cardCatalog == null)
+            {
+                Debug.LogWarning("Каталога карточек нет: запустите Tools/Cave Game/Render Knot Card Images и пересоберите меню.");
+            }
+
+            var cards = new GameObject("CardMatch").AddComponent<CardMatchController>();
+            var serialized = new SerializedObject(cards);
+            serialized.FindProperty("catalog").objectReferenceValue = cardCatalog;
+            serialized.FindProperty("settings").objectReferenceValue = CreateOrLoadCardSettings();
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return cards;
+        }
+
+        /// <summary>Настройки режима «Карточки»: создаются со значениями по умолчанию, правки в инспекторе сохраняются.</summary>
+        public static CardModeSettings CreateOrLoadCardSettings()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<CardModeSettings>(CardSettingsPath);
+            if (settings != null) return settings;
+
+            settings = ScriptableObject.CreateInstance<CardModeSettings>();
+            AssetDatabase.CreateAsset(settings, CardSettingsPath);
+            AssetDatabase.SaveAssets();
+            return settings;
         }
 
         private static Camera CreateCamera()

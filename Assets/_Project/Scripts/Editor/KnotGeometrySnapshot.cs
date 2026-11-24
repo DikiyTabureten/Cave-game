@@ -54,6 +54,13 @@ namespace CaveGame.EditorTools
             foreach (var strand in knot.strands)
             {
                 text.AppendLine($"strand {strand.id} fixed={Flag(strand.fixedOnly)} bight={Flag(strand.isBight)}");
+                // Середина верёвки: строки есть только у таких прядей, эталон остальных узлов не меняется.
+                if (strand.HasSlack) text.AppendLine($"slack to={strand.slackToStrandId}");
+                if (strand.IsMiddleBight)
+                {
+                    var source = strand.middleOf;
+                    text.AppendLine($"middle of={source.strandId} step={source.stepIndex} from={F(source.from)} to={F(source.to)}");
+                }
                 AppendPoints(text, strand.startPath);
             }
 

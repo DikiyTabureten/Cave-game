@@ -36,6 +36,7 @@ namespace CaveGame
         private KnotSession _session;
         private KnotLayout _layout;
         private KnotRopeView _ropeView;
+        private SlackView _slackView;
         // Пряди, повторяющие путь главной, и индексы их шагов.
         private readonly List<(int stepIndex, FollowStrandView view)> _followViews = new List<(int, FollowStrandView)>();
         private readonly List<(int stepIndex, WrapTrailView view)> _wrapViews = new List<(int, WrapTrailView)>();
@@ -81,6 +82,7 @@ namespace CaveGame
 
             if (_knot.HasAnchors) new KnotAnchorView(transform, _knot.anchors, lineMaterial, visuals);
             _ropeView = new KnotRopeView(transform, _knot, _layout, lineMaterial, visuals);
+            _slackView = new SlackView(transform, _knot, lineMaterial, visuals);
             for (int i = 0; i < _knot.steps.Count; i++)
             {
                 if (_knot.steps[i] is FollowStep)
@@ -182,6 +184,7 @@ namespace CaveGame
             if (_joinFrom.Length != _session.StepCount) _joinFrom = new float[_session.StepCount];
             for (int i = 0; i < _joinFrom.Length; i++) _joinFrom[i] = _session.StepJoinFrom(i);
             _ropeView.Render(new KnotProgress(current, _session.LaidStepDistance, completed, _joinFrom));
+            _slackView.Render(_session);
 
             foreach (var (stepIndex, view) in _followViews)
             {

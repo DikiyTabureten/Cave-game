@@ -212,6 +212,8 @@ namespace CaveGame
 
             foreach (var strand in _strands)
             {
+                // Изгиба на середине до его первого шага нет: там лежит окно другой пряди.
+                if (strand.IsMiddleBight && !MiddleOfRope.HasBegun(_steps, strand, CurrentIndex, false)) continue;
                 if (strand.id != current)
                 {
                     grabbed = _state.EndOf(strand.id);

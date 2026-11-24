@@ -27,11 +27,28 @@ namespace CaveGame
         [Min(0.01f)]
         public float bightHalfGap = 0.22f;
 
+        [Tooltip("Середина верёвки: ходовой конец — точка середины, которую тянет игрок. От неё до конца этой " +
+                 "(неподвижной) пряди тянется слабина — прямая. Пусто — слабины нет.")]
+        public string slackToStrandId;
+
+        [Tooltip("Изгиб на середине верёвки: изгиб — участок, уже уложенный шагом другой пряди (окно). " +
+                 "С первого шага изгиба участок там не рисуется, коренные части изгиба — эта прядь по обе стороны.")]
+        public BightSource middleOf = new BightSource();
+
         /// <summary>Неподвижная петля: лежит двумя ветвями, перехлёсты с ней — по каждой ветви.</summary>
         public bool IsFixedBight => fixedOnly && isBight;
 
         /// <summary>Ведомая петля: игрок ведёт вершину изгиба, шаги и перехлёсты считаются по осевой.</summary>
         public bool IsMovingBight => isBight && !fixedOnly;
+
+        /// <summary>
+        /// Изгиб на середине верёвки (<see cref="middleOf"/>): <see cref="startPath"/> — осевая от основания к вершине,
+        /// своей коренной части нет — это прядь-источник по обе стороны от взятого участка.
+        /// </summary>
+        public bool IsMiddleBight => IsMovingBight && middleOf != null && middleOf.IsSet;
+
+        /// <summary>У пряди есть слабина до другой пряди.</summary>
+        public bool HasSlack => !string.IsNullOrEmpty(slackToStrandId);
 
         /// <summary>Свободные хвосты петли: слева и справа от начала осевой. Взять за них нельзя.</summary>
         public IReadOnlyList<Vector2> BightTails()
@@ -50,9 +67,33 @@ namespace CaveGame
         /// </summary>
         public IReadOnlyList<Vector2> StandingLine()
         {
+            // Изгиб на середине: коренные — прядь-источник, а осевая до первого шага лежит её участком (окном).
+            if (IsMiddleBight) return Array.Empty<Vector2>();
             if (!IsFixedBight || startPath == null || startPath.Count < 2) return startPath;
             return BightGeometry.Outline(startPath, bightHalfGap, out _);
         }
+    }
+
+    /// <summary>
+    /// Откуда взят изгиб на середине верёвки: участок [<see cref="from"/>, <see cref="to"/>] пути шага
+    /// <see cref="stepIndex"/> пряди <see cref="strandId"/>.
+    /// </summary>
+    [Serializable]
+    public class BightSource
+    {
+        [Tooltip("Прядь, из середины которой взят изгиб. Пусто — изгиб обычный.")]
+        public string strandId;
+
+        [Tooltip("Шаг этой пряди (индекс в общем списке шагов), уложивший участок")]
+        public int stepIndex;
+
+        [Tooltip("Начало участка вдоль пути шага: здесь основание изгиба, одна из коренных")]
+        public float from;
+
+        [Tooltip("Конец участка вдоль пути шага: здесь вторая коренная")]
+        public float to;
+
+        public bool IsSet => !string.IsNullOrEmpty(strandId);
     }
 
     /// <summary>

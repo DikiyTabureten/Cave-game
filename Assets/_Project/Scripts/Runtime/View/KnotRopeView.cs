@@ -57,6 +57,12 @@ namespace CaveGame
             // Прядь со сменой способа ведения: участки рисует этот вид.
             public FormedChainView Formed;
             public float Drawn;
+            // Изгиб на середине верёвки: прядь, основание на первом участке цепочки (вдоль его пути).
+            public Strand MiddleBight;
+            public float MiddleBaseDistance;
+            // Участки, из которых изгиб на середине берёт окно: вторая половина линии после окна.
+            public LineRenderer HoleOutline;
+            public LineRenderer[] PartsAfterHole;
 
             public bool IsBight => BightParts != null;
 
@@ -65,6 +71,8 @@ namespace CaveGame
         }
 
         private readonly KnotVisualSettings _settings;
+        private readonly IReadOnlyList<Strand> _strands;
+        private readonly IReadOnlyList<KnotStep> _steps;
         private readonly List<ChainView> _chains = new List<ChainView>();
         // Для каждой цепочки раскладки — её представление; null — цепочку здесь не рисуют.
         private readonly ChainView[] _byChain;
@@ -83,6 +91,8 @@ namespace CaveGame
         public KnotRopeView(Transform parent, KnotDefinition knot, KnotLayout layout, Material material, KnotVisualSettings settings)
         {
             _settings = settings;
+            _strands = knot.strands;
+            _steps = knot.steps;
 
             var root = new GameObject("Rope").transform;
             root.SetParent(parent, false);
@@ -95,7 +105,7 @@ namespace CaveGame
                 var chain = layout.Chains[c];
                 if (!IsDrawnHere(knot, c, chain)) continue;
 
-                bool primary = knot.PrimaryStrand != null && chain.StrandId == knot.PrimaryStrand.id;
+                bool primary = IsPrimaryColored(knot, chain.StrandId);
                 var chainRoot = c == 0 ? root : new GameObject($"Strand{chain.StrandId}_{c}").transform;
                 if (c != 0) chainRoot.SetParent(root, false);
 
@@ -117,6 +127,12 @@ namespace CaveGame
                 if (strand != null && strand.IsMovingBight)
                 {
                     var bightView = CreateBightChain(chainRoot, chain, strand.bightHalfGap, material, settings, primary);
+                    int firstPart = chain.Parts[0].StepIndex;
+                    if (strand.IsMiddleBight && firstPart == MiddleOfRope.FirstStepOf(knot.steps, strand.id))
+                    {
+                        bightView.MiddleBight = strand;
+                        bightView.MiddleBaseDistance = MiddleOfRope.BaseDistance(strand, knot.Trace(firstPart));
+                    }
                     _byChain[c] = bightView;
                     _chains.Add(bightView);
                     continue;
@@ -135,6 +151,14 @@ namespace CaveGame
                     string name = step == KnotCrossing.StandingPart ? "StandingPart" : $"Step{step + 1}";
                     view.Parts[k] = LineFactory.Create(chainRoot, name, material, width, PartColor(settings, primary, step),
                         KnotSorting.RopeOrder);
+                    if (!IsMiddleSource(knot, step)) continue;
+
+                    // Окно забирает изгиб на середине: линия шага рвётся на две половины.
+                    view.PartsAfterHole = view.PartsAfterHole ?? new LineRenderer[chain.Parts.Count];
+                    view.PartsAfterHole[k] = LineFactory.Create(chainRoot, $"{name}_AfterWindow", material, width,
+                        PartColor(settings, primary, step), KnotSorting.RopeOrder);
+                    view.HoleOutline = view.HoleOutline ?? LineFactory.Create(chainRoot, "Outline_AfterWindow", material,
+                        width * settings.outlineScale, settings.outlineColor, KnotSorting.OutlineOrder);
                 }
                 _byChain[c] = view;
                 _chains.Add(view);
@@ -157,7 +181,7 @@ namespace CaveGame
                 // У каждого перехлёста своя пара слоёв: тень, над ней верхний участок.
                 int order = KnotSorting.CrossingShadowOrder(i);
                 // Верхний участок того же цвета, что и шаг, к которому он относится.
-                bool primary = knot.PrimaryStrand != null && _crossings[i].UpperStrandId == knot.PrimaryStrand.id;
+                bool primary = IsPrimaryColored(knot, _crossings[i].UpperStrandId);
                 Color color = PartColor(settings, primary, _crossings[i].UpperStep);
                 bool onEars = upperView.Formed != null && upperView.Formed.IsEarsAt(_crossings[i].UpperStep);
                 if (onEars || upperView.IsDoubleAt(_crossings[i].UpperStep))
@@ -212,7 +236,7 @@ namespace CaveGame
             return view;
         }
 
-        private static void RenderBightChain(ChainView view)
+        private void RenderBightChain(ChainView view, KnotProgress progress)
         {
             for (int k = 0; k < view.BightParts.Length; k++)
             {
@@ -220,9 +244,85 @@ namespace CaveGame
                 float to = Mathf.Min(part.End, view.Drawn);
                 // Вершина изгиба — на участке, где сейчас кончается уложенное.
                 bool hasApex = view.Drawn <= part.End;
+                if (k == 0 && view.MiddleBight != null)
+                {
+                    RenderMiddleBightStart(view, progress, to, hasApex);
+                    continue;
+                }
                 view.BightOutlines[k].Render(view.Chain.Rope, part.Start, to, hasApex);
                 view.BightParts[k].Render(view.Chain.Rope, part.Start, to, hasApex);
             }
+        }
+
+        /// <summary>Первый участок изгиба на середине: от основания до вершины, а до начала его шага — ничего.</summary>
+        private void RenderMiddleBightStart(ChainView view, KnotProgress progress, float to, bool hasApex)
+        {
+            if (!MiddleOfRope.HasBegun(_steps, view.MiddleBight, progress.CurrentStep, progress.Completed))
+            {
+                view.BightOutlines[0].Hide();
+                view.BightParts[0].Hide();
+                return;
+            }
+
+            MiddleOfRope.Centerline(view.Chain.Rope, view.Chain.Parts[0].Start, view.MiddleBaseDistance, to, _buffer);
+            if (_buffer.Count < 2)
+            {
+                view.BightOutlines[0].Hide();
+                view.BightParts[0].Hide();
+                return;
+            }
+            var centerline = new Polyline(_buffer);
+            view.BightOutlines[0].Render(centerline, 0f, centerline.Length, hasApex);
+            view.BightParts[0].Render(centerline, 0f, centerline.Length, hasApex);
+        }
+
+        /// <summary>Обычная цепочка; если изгиб на середине забрал окно из её шага, линия рвётся на две половины.</summary>
+        private void RenderPlainChain(ChainView view, KnotProgress progress)
+        {
+            // Цепочка после обмотки начинается её первым шагом; если он начат стыком от следа, начало не рисуется.
+            float chainFrom = progress.JoinFrom(view.Chain.Parts[0].StepIndex);
+            float holeFrom = float.MaxValue;
+            float holeTo = float.MaxValue;
+            for (int k = 0; k < view.Parts.Length; k++)
+            {
+                var part = view.Chain.Parts[k];
+                float from = part.Start + progress.JoinFrom(part.StepIndex);
+                float to = Mathf.Min(part.End, view.Drawn);
+                var after = view.PartsAfterHole?[k];
+                if (after != null && part.StepIndex >= 0 &&
+                    MiddleOfRope.TryTakenRange(_strands, _steps, part.StepIndex, progress.CurrentStep, progress.Completed,
+                        out float takenFrom, out float takenTo))
+                {
+                    holeFrom = part.Start + takenFrom;
+                    holeTo = part.Start + takenTo;
+                    SetRange(view.Parts[k], view.Chain.Rope, from, Mathf.Min(to, holeFrom));
+                    SetRange(after, view.Chain.Rope, holeTo, to);
+                    continue;
+                }
+
+                if (after != null) after.enabled = false;
+                SetRange(view.Parts[k], view.Chain.Rope, from, to);
+            }
+
+            SetRange(view.Outline, view.Chain.Rope, chainFrom, Mathf.Min(view.Drawn, holeFrom));
+            if (view.HoleOutline != null) SetRange(view.HoleOutline, view.Chain.Rope, holeTo, view.Drawn);
+        }
+
+        /// <summary>Шаг, из которого изгиб на середине берёт окно.</summary>
+        private static bool IsMiddleSource(KnotDefinition knot, int stepIndex)
+        {
+            foreach (var strand in knot.strands)
+            {
+                if (strand.IsMiddleBight && strand.middleOf.stepIndex == stepIndex) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Цвет главной пряди: у неё самой и у второй коренной той же верёвки (к ней тянется слабина).</summary>
+        private static bool IsPrimaryColored(KnotDefinition knot, string strandId)
+        {
+            return (knot.PrimaryStrand != null && strandId == knot.PrimaryStrand.id) ||
+                   MiddleOfRope.IsSlackTarget(knot.strands, strandId);
         }
 
         /// <summary>Сколько перехлёстов рисуется поверх верёвки.</summary>
@@ -255,19 +355,11 @@ namespace CaveGame
 
                 if (view.IsBight)
                 {
-                    RenderBightChain(view);
+                    RenderBightChain(view, progress);
                     continue;
                 }
 
-                // Цепочка после обмотки начинается её первым шагом; если он начат стыком от следа, начало не рисуется.
-                float chainFrom = progress.JoinFrom(view.Chain.Parts[0].StepIndex);
-                SetRange(view.Outline, view.Chain.Rope, chainFrom, view.Drawn);
-                for (int k = 0; k < view.Parts.Length; k++)
-                {
-                    var part = view.Chain.Parts[k];
-                    SetRange(view.Parts[k], view.Chain.Rope, part.Start + progress.JoinFrom(part.StepIndex),
-                        Mathf.Min(part.End, view.Drawn));
-                }
+                RenderPlainChain(view, progress);
             }
 
             float maxShadowHalf = _settings.ropeWidth * _settings.shadowLengthInWidths * 0.5f;

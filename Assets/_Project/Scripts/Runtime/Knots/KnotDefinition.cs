@@ -145,6 +145,7 @@ namespace CaveGame
                     errors.Add($"Прядь «{strand.id}» ведётся петлёй, но её осевая линия (startPath) не задана: " +
                                "нужно хотя бы две точки, от хвостов к вершине изгиба.");
                 }
+                MiddleOfRope.Validate(this, strand, errors);
             }
 
             var anchorIds = new HashSet<string>();

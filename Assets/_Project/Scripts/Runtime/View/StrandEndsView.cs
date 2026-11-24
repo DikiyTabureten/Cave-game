@@ -29,7 +29,8 @@ namespace CaveGame
             foreach (var strand in strands)
             {
                 _strands.Add(strand);
-                _fixed.Add(strand.fixedOnly);
+                // Середина верёвки — не конец: её точку и изгиб на середине кружком не отмечаем.
+                _fixed.Add(strand.fixedOnly || strand.HasSlack || strand.IsMiddleBight);
                 _ends.Add(KnotGuideView.CreateCircle(root, $"End{strand.id}", material, diameter, KnotSorting.OverlayOrder + 1));
             }
         }

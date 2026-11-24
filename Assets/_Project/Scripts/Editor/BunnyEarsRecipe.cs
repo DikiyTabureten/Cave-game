@@ -111,7 +111,7 @@ namespace CaveGame.EditorTools
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "BunnyEars";
-            knot.displayName = "Заячьи уши";
+            knot.displayName = "Заячьи уши (перепроверить)";
             // TODO: проверить инструктором — черновик по первой строке схемы и её шагу «затяни, подравняй уши».
             knot.description = "Две петли («уши») в одном узле на основе восьмёрки. Используется в спелеологии, " +
                                "чтобы закрепить верёвку на двух точках. Затяни, потянув за уши, и подравняй их: " +

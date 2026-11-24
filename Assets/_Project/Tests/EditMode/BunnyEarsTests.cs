@@ -7,8 +7,9 @@ using UnityEngine;
 namespace CaveGame.Tests
 {
     /// <summary>
-    /// Заячьи уши (схема № 5): раскладка восьмёрки-проводника, в петлю проталкивается только середина изгиба —
-    /// два уха, оставшийся снаружи кончик накидывается НАД ушами и опускается за узел, потом уши выводятся.
+    /// Заячьи уши (схема № 5): вяжутся непрерывно одним изгибом. Раскладка восьмёрки-проводника, затем изгиб проходит
+    /// в петлю, разворачивается за узлом (это уши) и возвращается сквозь петлю рядом с собой — из двух линий получается
+    /// четыре. Кончик изгиба накидывается НАД ушами и опускается за узел. Смены способа ведения нет.
     /// </summary>
     public class BunnyEarsTests
     {
@@ -16,7 +17,11 @@ namespace CaveGame.Tests
 
         private const int EarsStep = 2;
         private const int TipStep = 3;
-        private const int FinishStep = 4;
+
+        // Дальше этого перехлёст обратного пути не относится к перехлёсту соседней ветки.
+        private const float NeighbourWindow = 0.9f;
+        // Сколько точек обратного пути у разворота не проверяем на расстояние до пути туда.
+        private const int JoinPoints = 10;
 
         private readonly List<Object> _created = new List<Object>();
 
@@ -27,55 +32,53 @@ namespace CaveGame.Tests
             _created.Clear();
         }
 
-        private KnotDefinition Knot()
-        {
-            var knot = BunnyEarsRecipe.CreateDefinition();
-            _created.Add(knot);
-            return knot;
-        }
-
         private KnotDefinition Track(KnotDefinition knot)
         {
             _created.Add(knot);
             return knot;
         }
 
+        private KnotDefinition Knot() => Track(BunnyEarsRecipe.CreateDefinition());
+
+        private KnotDefinition Bight() => Track(FigureEightBightRecipe.CreateDefinition());
+
         [Test]
-        public void OneMovingBight_FiveTraceSteps_HintsFromScheme()
+        public void OneMovingBight_FourTraceSteps_HintsFromScheme()
         {
             var knot = Knot();
 
             Assert.AreEqual("Заячьи уши", knot.displayName);
             CollectionAssert.IsEmpty(knot.Validate());
-            var strand = knot.strands.Single();
-            Assert.IsTrue(strand.IsMovingBight, "сложенная вдвое верёвка, ведётся изгиб");
+            Assert.IsTrue(knot.strands.Single().IsMovingBight, "сложенная вдвое верёвка, ведётся изгиб");
             Assert.IsTrue(knot.steps.All(s => s is TraceStep));
             CollectionAssert.AreEqual(
-                new[]
-                {
-                    "Петля: изгиб сверху", "Обведи сзади", "Протолкни только середину — это уши",
-                    "Накинь кончик на уши", "Затяни за уши"
-                },
+                new[] { "Петля: изгиб сверху", "Обведи сзади", "Протолкни только середину — это уши", "Накинь кончик на уши" },
                 knot.steps.Select(s => s.hint).ToArray());
             Assert.IsFalse(string.IsNullOrWhiteSpace(knot.description));
         }
 
         [Test]
-        public void Steps_UseBightOfBight_ThenLeadTip()
+        public void TiedContinuously_WithoutChangingTheWayOfLeading()
         {
             var knot = Knot();
 
-            CollectionAssert.AreEqual(new[] { LeadForm.Bight, LeadForm.Bight, LeadForm.Ears, LeadForm.Tip, LeadForm.Ears },
-                Enumerable.Range(0, knot.steps.Count).Select(i => LeadForms.At(knot.strands, knot.steps, i)).ToArray());
-            Assert.IsTrue(knot.Trace(EarsStep).asBight);
-            Assert.IsTrue(knot.Trace(TipStep).leadTip);
+            Assert.IsFalse(knot.steps.Cast<TraceStep>().Any(s => s.asBight), "уши складывает сам игрок, без изгиба изгиба");
+            Assert.IsFalse(knot.steps.Cast<TraceStep>().Any(s => s.leadTip), "кончик не берут заново");
+            Assert.IsTrue(Enumerable.Range(0, knot.steps.Count)
+                .All(i => LeadForms.At(knot.strands, knot.steps, i) == LeadForm.Bight), "весь узел ведётся одним изгибом");
+
+            PolylineTests.AssertVector(knot.StandingPart.Last(), knot.Trace(0).points[0]);
+            for (int i = 1; i < knot.steps.Count; i++)
+            {
+                PolylineTests.AssertVector(knot.Trace(i - 1).points.Last(), knot.Trace(i).points[0]);
+            }
         }
 
         [Test]
-        public void Layout_IsTheLayoutOfFigureEightBight()
+        public void Layout_AndEntryIntoTheLoop_AreThoseOfFigureEightBight()
         {
             var knot = Knot();
-            var bight = Track(FigureEightBightRecipe.CreateDefinition());
+            var bight = Bight();
 
             CollectionAssert.AreEqual(bight.StandingPart, knot.StandingPart);
             Assert.AreEqual(bight.strands[0].bightHalfGap, knot.strands[0].bightHalfGap, 1e-5f);
@@ -83,22 +86,53 @@ namespace CaveGame.Tests
             {
                 CollectionAssert.AreEqual(bight.Trace(s).points, knot.Trace(s).points, $"шаг {s + 1}");
             }
+
+            var into = bight.Trace(EarsStep).points;
+            CollectionAssert.AreEqual(into, knot.Trace(EarsStep).points.Take(into.Count).ToList(), "в петлю — путём восьмёрки");
+
+            foreach (var expected in bight.crossings.Where(c => c.stepIndex <= EarsStep))
+            {
+                var actual = knot.crossings.Where(c => c.stepIndex == expected.stepIndex)
+                    .OrderBy(c => (c.position - expected.position).sqrMagnitude).First();
+                PolylineTests.AssertVector(expected.position, actual.position);
+                Assert.AreEqual(expected.isOver, actual.isOver, $"перехлёст в {expected.position}");
+            }
         }
 
         [Test]
-        public void EarsGoIntoTheLoop_LikeTheBightOfFigureEightBight()
+        public void WayBack_LiesBesideTheWayIn_MakingFourLines()
         {
             var knot = Knot();
-            var bight = Track(FigureEightBightRecipe.CreateDefinition());
+            var into = new Polyline(Bight().Trace(EarsStep).points);
+            var back = WayBack(knot, into);
 
-            var expected = bight.crossings.Where(c => c.stepIndex <= EarsStep).ToList();
-            var actual = knot.crossings.Where(c => c.stepIndex <= EarsStep).ToList();
-            Assert.AreEqual(expected.Count, actual.Count);
-            for (int i = 0; i < expected.Count; i++)
+            Assert.Greater(back.Count, 20, "обратный путь сквозь петлю есть");
+            foreach (var point in back)
             {
-                Assert.AreEqual(expected[i].stepIndex, actual[i].stepIndex);
-                Assert.AreEqual(expected[i].isOver, actual[i].isOver, $"перехлёст {i + 1}");
-                Assert.Less(Vector2.Distance(expected[i].position, actual[i].position), 0.1f, $"перехлёст {i + 1}");
+                into.ClosestDistance(point, 0f, into.Length, out float gap);
+                Assert.AreEqual(BunnyEarsRecipe.LaneOffset, gap, 0.04f, $"точка {point} не рядом со своей веткой");
+            }
+            Assert.AreEqual(4f * FigureEightBightRecipe.HalfGap, BunnyEarsRecipe.LaneOffset, 1e-5f,
+                "четыре линии лежат с одинаковым шагом");
+        }
+
+        [Test]
+        public void WayBack_RepeatsLayersOfTheWayIn()
+        {
+            var knot = Knot();
+            var into = new Polyline(Bight().Trace(EarsStep).points);
+            float intoLength = into.Length;
+            var step = knot.crossings.Where(c => c.stepIndex == EarsStep).ToList();
+            var wayIn = step.Where(c => c.distance <= intoLength + 1e-3f).ToList();
+            var wayBack = step.Where(c => c.distance > intoLength + 1e-3f).ToList();
+
+            Assert.AreEqual(wayIn.Count, wayBack.Count, "обратно — те же перехлёсты, что туда");
+            foreach (var crossing in wayBack)
+            {
+                Assert.AreNotEqual(EarsStep, crossing.otherStepIndex, "обратный путь не пересекает путь туда");
+                var nearest = wayIn.OrderBy(c => (c.position - crossing.position).sqrMagnitude).First();
+                Assert.Less(Vector2.Distance(nearest.position, crossing.position), NeighbourWindow);
+                Assert.AreEqual(nearest.isOver, crossing.isOver, $"слой в {crossing.position} — как у соседней ветки");
             }
         }
 
@@ -107,46 +141,33 @@ namespace CaveGame.Tests
         {
             var knot = Knot();
             var layout = new KnotLayout(knot);
+            float intoLength = new Polyline(Bight().Trace(EarsStep).points).Length;
 
-            var crossings = knot.crossings.Where(c => c.stepIndex == TipStep).ToList();
-            Assert.AreEqual(2, crossings.Count, "кончик пересекает только уши, по одному перехлёсту на ухо");
-            CollectionAssert.AreEquivalent(new[] { BightEar.Left, BightEar.Right }, crossings.Select(c => c.otherEar));
-            Assert.IsTrue(crossings.All(c => c.otherStepIndex == EarsStep));
-            Assert.IsTrue(crossings.All(c => c.isOver), "кончик НАД ушами");
+            var crossing = knot.crossings.Single(c => c.stepIndex == TipStep);
+            Assert.AreEqual(EarsStep, crossing.otherStepIndex, "кончик пересекает только уши");
+            Assert.Less(crossing.otherDistance, intoLength, "уши у входа в петлю — путь туда");
+            Assert.IsTrue(crossing.isOver, "кончик НАД ушами");
 
-            foreach (var crossing in crossings)
-            {
-                var lines = layout.LineCrossings(knot, crossing);
-                CollectionAssert.AreEquivalent(new BightBranch?[] { BightBranch.Left, BightBranch.Right },
-                    lines.Select(l => l.OtherBranch).Distinct().ToList(), $"обе ветви уха {crossing.otherEar}");
-                Assert.IsTrue(lines.All(l => l.IsOver), $"НАД обеими ветвями уха {crossing.otherEar}");
-            }
+            var lines = layout.LineCrossings(knot, crossing);
+            Assert.AreEqual(4, lines.Count, "две ветви кончика × две линии ушей");
+            CollectionAssert.AreEquivalent(new BightBranch?[] { BightBranch.Left, BightBranch.Right },
+                lines.Select(l => l.OtherBranch).Distinct().ToList(), "обе линии ушей");
+            Assert.IsTrue(lines.All(l => l.IsOver), "НАД каждой линией");
         }
 
         [Test]
-        public void FinishStep_LeadsTheEarsOutOfTheKnot_WithoutCrossings()
-        {
-            var knot = Knot();
-
-            Assert.IsFalse(knot.crossings.Any(c => c.stepIndex == FinishStep));
-            PolylineTests.AssertVector(knot.Trace(EarsStep).points.Last(), knot.Trace(FinishStep).points[0]);
-        }
-
-        [Test]
-        public void CanBeTied_OnNoisyTrajectory()
+        public void CanBeTied_OnNoisyTrajectory_WithoutLettingGo()
         {
             var knot = Knot();
             var session = new KnotSession(knot);
+            var path = KnotTrajectories.Noisy(knot, knot.steps.Count, Seed);
 
-            for (int s = 0; s < knot.steps.Count; s++)
+            Assert.IsTrue(session.PointerDown(path[0]));
+            for (int i = 1; i < path.Count; i++)
             {
-                var path = NoisyStep(knot.Trace(s), Seed + s);
-                if (!session.IsHolding) Assert.IsTrue(session.PointerDown(path[0]), $"шаг {s + 1}: хват");
-                foreach (var point in path.Skip(1))
-                {
-                    session.PointerMove(point);
-                    Assert.IsFalse(session.IsDeviating, $"шаг {s + 1}: отклонение в {point}");
-                }
+                session.PointerMove(path[i]);
+                Assert.IsFalse(session.IsDeviating, $"отклонение в точке {i}: {path[i]}");
+                Assert.IsTrue(session.IsHolding || session.State == KnotSessionState.Completed, "изгиб не отпускают");
             }
 
             Assert.AreEqual(KnotSessionState.Completed, session.State);
@@ -157,18 +178,16 @@ namespace CaveGame.Tests
         {
             var knot = Knot();
             var session = new KnotSession(knot);
+            Assert.IsTrue(session.PointerDown(knot.Trace(0).points[0]));
             for (int s = 0; s < TipStep; s++)
             {
-                var points = knot.Trace(s).points;
-                if (!session.IsHolding) Assert.IsTrue(session.PointerDown(points[0]));
-                foreach (var point in points.Skip(1)) session.PointerMove(point);
+                foreach (var point in knot.Trace(s).points.Skip(1)) session.PointerMove(point);
             }
             Assert.AreEqual(TipStep, session.CurrentStepIndex);
 
             var tip = knot.Trace(TipStep).points;
-            Assert.IsTrue(session.PointerDown(tip[0]), "кончик взят");
             bool deviated = false;
-            // Кончик уводят прочь от ушей: тот же путь, развёрнутый вокруг места, где кончик лежал.
+            // Кончик уводят прочь от ушей: тот же путь, развёрнутый вокруг его начала.
             foreach (var point in tip.Skip(1))
             {
                 session.PointerMove(2f * tip[0] - point);
@@ -180,21 +199,19 @@ namespace CaveGame.Tests
             Assert.AreNotEqual(KnotSessionState.Completed, session.State);
         }
 
-        // Путь шага, сдвинутый поперёк в пределах трети допуска. Концы без шума: там хват и стык шагов.
-        private static List<Vector2> NoisyStep(TraceStep step, int seed)
+        // Точки шага ушей после разворота: от конца назад, пока они лежат на расстоянии дорожки от пути туда.
+        private static List<Vector2> WayBack(KnotDefinition knot, Polyline into)
         {
-            var random = new System.Random(seed);
-            var points = step.points;
-            var result = new List<Vector2>(points.Count);
-            for (int i = 0; i < points.Count; i++)
+            var points = knot.Trace(EarsStep).points;
+            var back = new List<Vector2>();
+            for (int i = points.Count - 1; i >= 0; i--)
             {
-                bool edge = i == 0 || i == points.Count - 1;
-                Vector2 along = points[Mathf.Min(i + 1, points.Count - 1)] - points[Mathf.Max(i - 1, 0)];
-                Vector2 normal = new Vector2(-along.y, along.x).normalized;
-                float offset = edge ? 0f : ((float)random.NextDouble() * 2f - 1f) * step.tolerance / 3f;
-                result.Add(points[i] + normal * offset);
+                into.ClosestDistance(points[i], 0f, into.Length, out float gap);
+                if (gap < BunnyEarsRecipe.LaneOffset * 0.8f || gap > BunnyEarsRecipe.LaneOffset * 1.2f) break;
+                back.Add(points[i]);
             }
-            return result;
+            // Последние точки — стык с разворотом: он только подходит к дорожке.
+            return back.Take(back.Count - JoinPoints).ToList();
         }
     }
 }

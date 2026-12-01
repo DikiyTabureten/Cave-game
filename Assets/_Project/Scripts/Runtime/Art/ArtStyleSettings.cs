@@ -52,6 +52,9 @@ namespace CaveGame
         [Tooltip("Материал заливки «свивкой» (rope_lay, Tile)")]
         public Material ropeLayMaterial;
 
+        [Header("Сцена вязки: пунктир пути, шевроны, мишень, маркер конца")]
+        public GuideStyle guide = new GuideStyle();
+
         // Без настроек (или без шрифта в них) возвращается null: UiFactory тогда берёт встроенный шрифт.
         public static Font Heading(ArtStyleSettings settings) => settings != null ? settings.headingFont : null;
         public static Font Body(ArtStyleSettings settings) => settings != null ? settings.bodyFont : null;

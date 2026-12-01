@@ -35,6 +35,13 @@ namespace CaveGame.EditorTools
             changed |= Fill(ref settings.stampCorrect, CardSpriteImport.Folder + "stamp_correct.png");
             changed |= Fill(ref settings.stampWrong, CardSpriteImport.Folder + "stamp_wrong.png");
 
+            settings.guide ??= new GuideStyle();
+            changed |= Fill(ref settings.guide.dash, GuideSpriteImport.DashPath);
+            changed |= Fill(ref settings.guide.chevron, GuideSpriteImport.ChevronPath);
+            changed |= Fill(ref settings.guide.target, GuideSpriteImport.TargetPath);
+            changed |= Fill(ref settings.guide.endFill, GuideSpriteImport.EndFillPath);
+            changed |= Fill(ref settings.guide.endOutline, GuideSpriteImport.EndOutlinePath);
+
             // Материалы стиля «тушь + заливка» — на шейдере линий игры.
             if (settings.inkHatchMaterial == null || settings.ropeLayMaterial == null)
             {

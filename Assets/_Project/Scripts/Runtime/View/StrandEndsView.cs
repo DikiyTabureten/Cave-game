@@ -4,21 +4,29 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Концы неактивных прядей: приглушённые кружки, чтобы было видно, где второй конец.
-    /// Если игрок схватил не тот конец, кружок на нём краснеет. Конец неподвижной пряди кружком не отмечен —
+    /// Концы неактивных прядей: приглушённые маркеры цвета пряди, чтобы было видно, где второй конец.
+    /// Если игрок схватил не тот конец, маркер на нём краснеет. Конец неподвижной пряди не отмечен —
     /// он появляется, только когда его схватили по ошибке. Так же появляется хвост ведомой петли.
     /// </summary>
     public sealed class StrandEndsView
     {
         private readonly KnotVisualSettings _settings;
+        private readonly GuideStyle _style;
+        private readonly float _markerScale;
+        private readonly KnotDefinition _knot;
         private readonly List<Strand> _strands = new List<Strand>();
         private readonly List<bool> _fixed = new List<bool>();
-        private readonly List<SpriteRenderer> _ends = new List<SpriteRenderer>();
+        private readonly List<EndMarkerView> _ends = new List<EndMarkerView>();
 
-        public StrandEndsView(Transform parent, IReadOnlyList<Strand> strands, Material material, KnotVisualSettings settings,
-            float diameter)
+        /// <param name="markerScale">Во сколько раз крупнее маркер: на телефоне его закрывает палец.</param>
+        public StrandEndsView(Transform parent, KnotDefinition knot, Material material, KnotVisualSettings settings,
+            GuideStyle style, float markerScale)
         {
             _settings = settings;
+            _style = style ?? new GuideStyle();
+            _markerScale = markerScale;
+            _knot = knot;
+            var strands = knot.strands;
             // У одной пряди отмечать нечего, кроме ошибочно схваченного хвоста петли.
             bool hasMovingBight = false;
             foreach (var strand in strands) hasMovingBight |= strand.IsMovingBight;
@@ -29,34 +37,48 @@ namespace CaveGame
             foreach (var strand in strands)
             {
                 _strands.Add(strand);
-                // Середина верёвки — не конец: её точку и изгиб на середине кружком не отмечаем.
+                // Середина верёвки — не конец: её точку и изгиб на середине не отмечаем.
                 _fixed.Add(strand.fixedOnly || strand.HasSlack || strand.IsMiddleBight);
-                _ends.Add(KnotGuideView.CreateCircle(root, $"End{strand.id}", material, diameter, KnotSorting.OverlayOrder + 1));
+                _ends.Add(new EndMarkerView(root, $"End{strand.id}", _style, material, KnotGuideView.EndMarkerOrder - 2));
             }
         }
 
-        public void Render(KnotSession session)
+        public void Render(KnotSession session, float pixelsPerUnit)
         {
             bool completed = session.State == KnotSessionState.Completed;
+            float diameter = GuideLayout.PixelsToUnits(_style.endDiameter, pixelsPerUnit) * _markerScale;
             for (int i = 0; i < _strands.Count; i++)
             {
                 string id = _strands[i].id;
                 var end = _ends[i];
-                // Конец активной пряди рисует хват.
+                // Конец активной пряди рисует KnotGuideView.
                 bool wrong = id == session.WrongStrandId;
-                end.enabled = !completed && (wrong || (id != session.CurrentStrandId && !_fixed[i]));
-                if (!end.enabled) continue;
+                if (completed || !(wrong || (id != session.CurrentStrandId && !_fixed[i])))
+                {
+                    end.Hide();
+                    continue;
+                }
 
-                end.transform.localPosition = wrong ? session.WrongGrabPosition : session.StrandEnd(id);
-                Color color = wrong ? _settings.errorColor : _settings.gripColor;
-                if (!wrong) color.a *= _settings.inactiveEndAlpha;
-                end.color = color;
+                if (wrong) end.Render(session.WrongGrabPosition, diameter, _settings.errorColor, 1f);
+                else end.Render(session.StrandEnd(id), diameter, EndColor(id, session.CurrentStepIndex),
+                    _settings.inactiveEndAlpha);
             }
+        }
+
+        /// <summary>Цвет пряди у её конца: последний пройденный её шаг или коренная часть.</summary>
+        private Color EndColor(string strandId, int currentStep)
+        {
+            for (int i = Mathf.Min(currentStep, _knot.steps.Count) - 1; i >= 0; i--)
+            {
+                if (_knot.steps[i].strandId == strandId) return _settings.SegmentColor(i);
+            }
+            bool primary = _knot.PrimaryStrand != null && _knot.PrimaryStrand.id == strandId;
+            return KnotRopeView.PartColor(_settings, primary, KnotCrossing.StandingPart);
         }
 
         public void Hide()
         {
-            foreach (var end in _ends) end.enabled = false;
+            foreach (var end in _ends) end.Hide();
         }
     }
 }

@@ -89,3 +89,26 @@ MonoBehaviour:
     anchorContourPixels: 3
   inkHatchMaterial: {fileID: 2100000, guid: 220a444ea9bb3fa47ac4950ccd6bd46a, type: 2}
   ropeLayMaterial: {fileID: 2100000, guid: ac5627d413c80e3439568607aab8b4ac, type: 2}
+  guide:
+    dash: {fileID: 21300000, guid: 72264c885c6896f46a966181d2bf181c, type: 3}
+    chevron: {fileID: 21300000, guid: dfa75afe9f410e349af4a43b6b38e868, type: 3}
+    target: {fileID: 21300000, guid: 1562ddca897181c438198cc2c9523fda, type: 3}
+    endFill: {fileID: 21300000, guid: fb82b4e1a0015bf49a2b97eb95320c5f, type: 3}
+    endOutline: {fileID: 21300000, guid: 62abaf7a1a05de0468f8e03a4fb538d5, type: 3}
+    lineColor: {r: 0.12156863, g: 0.37254903, b: 0.6901961, a: 1}
+    underlayColor: {r: 1, g: 0.9843137, b: 0.9098039, a: 0.55}
+    deviationAlpha: 0.5
+    underlayWidth: 14
+    dashWidth: 6
+    dashPeriod: 32
+    dashSpeed: 40
+    chevronSize: 26
+    chevronFirst: 70
+    chevronSpacing: 120
+    chevronTargetClearance: 60
+    chevronShortPath: 200
+    targetSize: 48
+    targetPulseScale: 1.12
+    targetPulsePeriod: 1.2
+    endDiameter: 44
+    endGrabScale: 1.15

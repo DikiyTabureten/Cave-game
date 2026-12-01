@@ -98,10 +98,11 @@ namespace CaveGame
                 }
             }
 
-            // На телефоне хват крупнее: палец закрывает маленький кружок, а конец верёвки должно быть видно.
-            float gripDiameter = visuals.gripDiameter * (mobile ? visuals.mobileGripScale : 1f);
-            _guideView = new KnotGuideView(transform, lineMaterial, visuals, gripDiameter);
-            _strandEnds = new StrandEndsView(transform, _knot.strands, lineMaterial, visuals, gripDiameter);
+            // На телефоне маркер конца крупнее: палец закрывает маленький кружок, а конец верёвки должно быть видно.
+            float markerScale = mobile ? visuals.mobileGripScale : 1f;
+            var guideStyle = artStyle != null ? artStyle.guide : null;
+            _guideView = new KnotGuideView(transform, lineMaterial, visuals, guideStyle, markerScale);
+            _strandEnds = new StrandEndsView(transform, _knot, lineMaterial, visuals, guideStyle, markerScale);
             _hud = new KnotHud(transform, _knot, visuals, _navigator.HasNext, artStyle);
             _hud.RestartRequested += Restart;
             _hud.NextRequested += OpenNextKnot;
@@ -248,12 +249,14 @@ namespace CaveGame
                 return;
             }
 
-            _strandEnds.Render(_session);
+            float pixelsPerUnit = GuideLayout.PixelsPerUnit(targetCamera.orthographicSize);
+            _strandEnds.Render(_session, pixelsPerUnit);
             var path = _session.CurrentPath;
             if (path != null)
             {
                 _guideView.Render(path, _session.StepDistance, _session.EndPosition,
-                    _pointer, _session.IsHolding, _session.IsDeviating);
+                    _pointer, _session.IsHolding, _session.IsDeviating,
+                    visuals.SegmentColor(_session.CurrentStepIndex), pixelsPerUnit);
             }
             else
             {

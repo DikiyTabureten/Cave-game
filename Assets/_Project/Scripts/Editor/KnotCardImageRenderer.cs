@@ -12,7 +12,7 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Картинки карточек из игры: каждый узел вкладки «Обучение» в итоговом виде, нарисованный видами игры
-    /// (<see cref="KnotCardScene"/>), снимается ортографической камерой в превью-сцене редактора и сохраняется в PNG
+    /// (<see cref="KnotCardScene"/>) и переведённый в стиль «тушь + заливка» (<see cref="KnotInkStylizer"/>), снимается ортографической камерой в превью-сцене редактора и сохраняется в PNG
     /// 512×512 с прозрачным фоном. Затем создаётся или обновляется каталог карточек (<see cref="KnotCardCatalogSync"/>).
     /// Вариантов «Проверь себя» нет: их обмотка — след игрока, а сами узлы те же, что в «Обучении».
     /// </summary>
@@ -51,6 +51,9 @@ namespace CaveGame.EditorTools
 
             Directory.CreateDirectory(Folder);
             var settings = new KnotVisualSettings();
+            var art = ArtStyleAssets.CreateOrLoadSettings();
+            var (hatch, lay) = KnotStyleAssets.CreateOrLoadMaterials(material);
+            var ink = new InkStyle(art.knotInk, hatch, lay);
             var rendered = new List<(KnotDefinition knot, string id, string path)>();
             var ids = new HashSet<string>();
             try
@@ -68,7 +71,7 @@ namespace CaveGame.EditorTools
 
                     EditorUtility.DisplayProgressBar("Картинки карточек", knot.displayName, (float)i / knots.Count);
                     string path = $"{Folder}/{id}.png";
-                    File.WriteAllBytes(path, Render(knot, material, settings, ImageSize).EncodeToPNG());
+                    File.WriteAllBytes(path, Render(knot, material, settings, ImageSize, ink).EncodeToPNG());
                     rendered.Add((knot, id, path));
                 }
             }
@@ -109,8 +112,27 @@ namespace CaveGame.EditorTools
             return text.ToString();
         }
 
-        /// <summary>Снимок итогового узла: квадрат <paramref name="size"/> пикселей, прозрачный фон.</summary>
-        public static Texture2D Render(KnotDefinition knot, Material material, KnotVisualSettings settings, int size)
+        /// <summary>Стиль «тушь + заливка» и его материалы.</summary>
+        public sealed class InkStyle
+        {
+            public readonly KnotInkStyle Style;
+            public readonly Material Hatch;
+            public readonly Material Lay;
+
+            public InkStyle(KnotInkStyle style, Material hatch, Material lay)
+            {
+                Style = style;
+                Hatch = hatch;
+                Lay = lay;
+            }
+        }
+
+        /// <summary>
+        /// Снимок итогового узла: квадрат <paramref name="size"/> пикселей, прозрачный фон.
+        /// С <paramref name="ink"/> узел рисуется в стиле «тушь + заливка», без него — как в игре.
+        /// </summary>
+        public static Texture2D Render(KnotDefinition knot, Material material, KnotVisualSettings settings, int size,
+            InkStyle ink = null)
         {
             var frame = KnotCardShape.Build(knot, settings).Frame(KnotCardShape.DefaultPadding);
             int big = size * Supersample;
@@ -127,6 +149,10 @@ namespace CaveGame.EditorTools
                 var root = new GameObject("Knot");
                 SceneManager.MoveGameObjectToScene(root, scene);
                 KnotCardScene.Build(root.transform, knot, material, settings);
+                if (ink != null)
+                {
+                    KnotInkStylizer.Apply(root.transform, ink.Style, material, ink.Hatch, ink.Lay, frame.height / size);
+                }
 
                 var cameraGo = new GameObject("CardCamera");
                 SceneManager.MoveGameObjectToScene(cameraGo, scene);

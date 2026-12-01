@@ -112,6 +112,43 @@ namespace CaveGame.Tests
             Assert.AreEqual(center.y, frame.center.y, 1e-4f, "узел по центру");
         }
 
+        [TestCaseSource(nameof(TrainingKnots))]
+        public void CardFrame_HasCardAspect_AndKnotFillsIt(string name)
+        {
+            var knot = Load(name);
+            var shape = KnotCardShape.Build(knot, new KnotVisualSettings());
+            const float aspect = 422f / 132f;
+            const float padding = 0.03f;
+            const float margin = 0.1f;
+
+            var frame = shape.Frame(padding, aspect, margin);
+            Assert.AreEqual(aspect, frame.width / frame.height, 1e-3f, "пропорции места под картинку в карточке");
+
+            Vector2 min = shape.Min - Vector2.one * margin;
+            Vector2 max = shape.Max + Vector2.one * margin;
+            AssertInside(frame, min, "узел с запасом");
+            AssertInside(frame, max, "узел с запасом");
+
+            // По ограничивающей стороне узел занимает кадр без лишних полей: только отступ padding.
+            Vector2 size = max - min;
+            float fill = Mathf.Max(size.x / frame.width, size.y / frame.height);
+            Assert.AreEqual(1f - 2f * padding, fill, 1e-3f);
+
+            Vector2 center = (min + max) * 0.5f;
+            Assert.AreEqual(center.x, frame.center.x, 1e-4f, "узел по центру");
+            Assert.AreEqual(center.y, frame.center.y, 1e-4f, "узел по центру");
+        }
+
+        [Test]
+        public void CardImageSize_MatchesCardPictureArea()
+        {
+            var style = new CardArtStyle();
+            Vector2Int size = KnotCardImageRenderer.ImageSizeFor(style);
+            Vector2 area = style.cardSize - Vector2.one * (2f * style.picturePadding);
+            Assert.AreEqual(KnotCardImageRenderer.ImageWidth, size.x);
+            Assert.AreEqual(area.x / area.y, (float)size.x / size.y, 0.02f);
+        }
+
         [Test]
         public void CatalogSync_AddsNewKnots_AsGameImages()
         {

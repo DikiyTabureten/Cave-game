@@ -13,14 +13,17 @@ namespace CaveGame.EditorTools
     /// <summary>
     /// Картинки карточек из игры: каждый узел вкладки «Обучение» в итоговом виде, нарисованный видами игры
     /// (<see cref="KnotCardScene"/>) и переведённый в стиль «тушь + заливка» (<see cref="KnotInkStylizer"/>), снимается ортографической камерой в превью-сцене редактора и сохраняется в PNG
-    /// 512×512 с прозрачным фоном. Затем создаётся или обновляется каталог карточек (<see cref="KnotCardCatalogSync"/>).
+    /// по пропорциям места под картинку в карточке (1024×320) с прозрачным фоном. Затем создаётся или обновляется каталог карточек (<see cref="KnotCardCatalogSync"/>).
     /// Вариантов «Проверь себя» нет: их обмотка — след игрока, а сами узлы те же, что в «Обучении».
     /// </summary>
     public static class KnotCardImageRenderer
     {
         public const string Folder = "Assets/_Project/Art/KnotCards/Game";
         public const string CardCatalogPath = "Assets/_Project/Data/KnotCardCatalog.asset";
-        public const int ImageSize = 512;
+        /// <summary>Ширина картинки; высота — по пропорциям места под картинку в карточке (440×150 минус отступы → 1024×320).</summary>
+        public const int ImageWidth = 1024;
+        /// <summary>Отступ узла от края картинки — доля стороны кадра: картинка уже вписана в карточку с её отступом.</summary>
+        public const float CardPadding = 0.03f;
         // Сглаживание: снимаем крупнее и усредняем блоки (MSAA в настройках URP выключен).
         private const int Supersample = 4;
 
@@ -54,6 +57,7 @@ namespace CaveGame.EditorTools
             var art = ArtStyleAssets.CreateOrLoadSettings();
             var (hatch, lay) = KnotStyleAssets.CreateOrLoadMaterials(material);
             var ink = new InkStyle(art.knotInk, hatch, lay);
+            Vector2Int imageSize = ImageSizeFor(art.cards);
             var rendered = new List<(KnotDefinition knot, string id, string path)>();
             var ids = new HashSet<string>();
             try
@@ -71,7 +75,7 @@ namespace CaveGame.EditorTools
 
                     EditorUtility.DisplayProgressBar("Картинки карточек", knot.displayName, (float)i / knots.Count);
                     string path = $"{Folder}/{id}.png";
-                    File.WriteAllBytes(path, Render(knot, material, settings, ImageSize, ink).EncodeToPNG());
+                    File.WriteAllBytes(path, Render(knot, material, settings, imageSize.x, imageSize.y, ink).EncodeToPNG());
                     rendered.Add((knot, id, path));
                 }
             }
@@ -127,18 +131,32 @@ namespace CaveGame.EditorTools
             }
         }
 
+        /// <summary>Размер картинки в пикселях: ширина <see cref="ImageWidth"/>, пропорции — как место под картинку в карточке.</summary>
+        public static Vector2Int ImageSizeFor(CardArtStyle style)
+        {
+            Vector2 area = style.cardSize - Vector2.one * (2f * style.picturePadding);
+            float aspect = area.y > 0f ? area.x / area.y : 1f;
+            return new Vector2Int(ImageWidth, Mathf.Max(1, Mathf.RoundToInt(ImageWidth / aspect)));
+        }
+
         /// <summary>
-        /// Снимок итогового узла: квадрат <paramref name="size"/> пикселей, прозрачный фон.
+        /// Снимок итогового узла <paramref name="width"/>×<paramref name="height"/> пикселей, прозрачный фон.
+        /// Узел вписан в кадр вплотную (отступ <see cref="CardPadding"/>), чтобы в карточке он был как можно крупнее.
         /// С <paramref name="ink"/> узел рисуется в стиле «тушь + заливка», без него — как в игре.
         /// </summary>
-        public static Texture2D Render(KnotDefinition knot, Material material, KnotVisualSettings settings, int size,
-            InkStyle ink = null)
+        public static Texture2D Render(KnotDefinition knot, Material material, KnotVisualSettings settings, int width,
+            int height, InkStyle ink = null)
         {
-            var frame = KnotCardShape.Build(knot, settings).Frame(KnotCardShape.DefaultPadding);
-            int big = size * Supersample;
+            // Запас под то, что выходит за обводку игры: тень-штриховку стиля смещена вправо-вниз.
+            // Обводку и тень игры рамка узла уже учитывает (KnotCardShape) — добавляем только разницу.
+            float shapeReach = settings.ropeWidth * Mathf.Max(settings.outlineScale, settings.shadowScale) * 0.5f;
+            float margin = ink != null ? Mathf.Max(0f, InkReach(ink.Style, settings.ropeWidth) - shapeReach) : 0f;
+            var frame = KnotCardShape.Build(knot, settings).Frame(CardPadding, (float)width / height, margin);
+            int bigWidth = width * Supersample;
+            int bigHeight = height * Supersample;
 
             var scene = EditorSceneManager.NewPreviewScene();
-            var target = new RenderTexture(new RenderTextureDescriptor(big, big, RenderTextureFormat.ARGB32, 24)
+            var target = new RenderTexture(new RenderTextureDescriptor(bigWidth, bigHeight, RenderTextureFormat.ARGB32, 24)
             {
                 sRGB = true,
                 msaaSamples = 1
@@ -151,7 +169,7 @@ namespace CaveGame.EditorTools
                 KnotCardScene.Build(root.transform, knot, material, settings);
                 if (ink != null)
                 {
-                    KnotInkStylizer.Apply(root.transform, ink.Style, material, ink.Hatch, ink.Lay, frame.height / size);
+                    KnotInkStylizer.Apply(root.transform, ink.Style, material, ink.Hatch, ink.Lay, frame.height / height);
                 }
 
                 var cameraGo = new GameObject("CardCamera");
@@ -160,7 +178,7 @@ namespace CaveGame.EditorTools
                 camera.scene = scene;
                 camera.orthographic = true;
                 camera.orthographicSize = frame.height * 0.5f;
-                camera.aspect = 1f;
+                camera.aspect = (float)width / height;
                 camera.nearClipPlane = 0.3f;
                 camera.farClipPlane = 100f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
@@ -177,8 +195,8 @@ namespace CaveGame.EditorTools
                 camera.targetTexture = null;
 
                 RenderTexture.active = target;
-                var full = new Texture2D(big, big, TextureFormat.RGBA32, false, false);
-                full.ReadPixels(new Rect(0, 0, big, big), 0, 0);
+                var full = new Texture2D(bigWidth, bigHeight, TextureFormat.RGBA32, false, false);
+                full.ReadPixels(new Rect(0, 0, bigWidth, bigHeight), 0, 0);
                 full.Apply();
                 var result = Downsample(full, Supersample);
                 Object.DestroyImmediate(full);
@@ -196,14 +214,15 @@ namespace CaveGame.EditorTools
         /// <summary>Усреднение блоков factor×factor с учётом прозрачности: края линий не темнеют.</summary>
         private static Texture2D Downsample(Texture2D source, int factor)
         {
-            int size = source.width / factor;
+            int width = source.width / factor;
+            int height = source.height / factor;
             var pixels = source.GetPixels32();
-            var result = new Color32[size * size];
+            var result = new Color32[width * height];
             int stride = source.width;
             float count = factor * factor;
-            for (int y = 0; y < size; y++)
+            for (int y = 0; y < height; y++)
             {
-                for (int x = 0; x < size; x++)
+                for (int x = 0; x < width; x++)
                 {
                     float r = 0f, g = 0f, b = 0f, a = 0f;
                     for (int dy = 0; dy < factor; dy++)
@@ -218,17 +237,26 @@ namespace CaveGame.EditorTools
                             a += p.a;
                         }
                     }
-                    result[y * size + x] = a <= 0f
+                    result[y * width + x] = a <= 0f
                         ? new Color32(0, 0, 0, 0)
                         : new Color32((byte)Mathf.RoundToInt(r / a), (byte)Mathf.RoundToInt(g / a),
                             (byte)Mathf.RoundToInt(b / a), (byte)Mathf.RoundToInt(a / count));
                 }
             }
 
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false, false);
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false, false);
             texture.SetPixels32(result);
             texture.Apply();
             return texture;
+        }
+
+        /// <summary>Насколько тень-штриховка выходит за обводку игры (мировые единицы).</summary>
+        private static float InkReach(KnotInkStyle style, float ropeWidth)
+        {
+            Vector2 offset = new Vector2(Mathf.Abs(style.hatchOffset.x), Mathf.Abs(style.hatchOffset.y));
+            float hatch = style.hatchWidth * 0.5f + Mathf.Max(offset.x, offset.y);
+            float contour = style.contourWidth * 0.5f;
+            return Mathf.Max(0f, Mathf.Max(hatch, contour) * ropeWidth);
         }
 
         private static void ConfigureImporter(string path)
@@ -242,8 +270,8 @@ namespace CaveGame.EditorTools
             importer.mipmapEnabled = false;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Bilinear;
-            importer.maxTextureSize = ImageSize;
-            // Без сжатия: тонкие линии и края «над/под» не мылятся (15 картинок ≈ 15 МБ памяти — решено, что приемлемо).
+            importer.maxTextureSize = ImageWidth;
+            // Без сжатия: тонкие линии и края «над/под» не мылятся (15 картинок 1024×320 ≈ 20 МБ памяти).
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.SaveAndReimport();
         }

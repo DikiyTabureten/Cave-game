@@ -109,6 +109,23 @@ namespace CaveGame.Cards
             return new Rect(center - Vector2.one * (side * 0.5f), Vector2.one * side);
         }
 
+        /// <summary>
+        /// Кадр с пропорциями <paramref name="aspect"/> (ширина / высота): узел с запасом <paramref name="margin"/>
+        /// (мировые единицы, например под тень-штриховку) по центру и вписан вплотную — по ограничивающей стороне
+        /// остаётся только отступ <paramref name="padding"/> стороны кадра с каждой стороны.
+        /// </summary>
+        public Rect Frame(float padding, float aspect, float margin)
+        {
+            padding = Mathf.Clamp(padding, 0f, 0.45f);
+            aspect = Mathf.Max(aspect, 0.01f);
+            Vector2 size = Max - Min + Vector2.one * (2f * Mathf.Max(0f, margin));
+            float inner = 1f - 2f * padding;
+            float height = Mathf.Max(size.y / inner, size.x / inner / aspect, 0.01f);
+            var frameSize = new Vector2(height * aspect, height);
+            Vector2 center = (Min + Max) * 0.5f;
+            return new Rect(center - frameSize * 0.5f, frameSize);
+        }
+
         /// <summary>Насколько двойная линия (петля, уши) отходит от осевой.</summary>
         private static float DoubleLineOffset(KnotDefinition knot, Strand strand)
         {

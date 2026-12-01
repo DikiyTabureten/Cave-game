@@ -16,6 +16,13 @@ namespace CaveGame.EditorTools
         public const string MenuScenePath = "Assets/_Project/Scenes/MainMenu.unity";
         public const string MaterialPath = "Assets/_Project/Materials/LineUnlit.mat";
         public const string CardSettingsPath = "Assets/_Project/Data/CardModeSettings.asset";
+        public const string KnotBackgroundPath = BackgroundImport.Folder + "bg_knot_notebook.png";
+
+        /// <summary>Стартовый размер камеры; от него считается PPU фонов (см. BackgroundImport).</summary>
+        public const float CameraOrthographicSize = 5f;
+
+        /// <summary>Фон под всем остальным в слое Default.</summary>
+        public const int BackgroundSortingOrder = -1000;
 
         private const string UnlitSpriteShader = "Universal Render Pipeline/2D/Sprite-Unlit-Default";
 
@@ -64,6 +71,7 @@ namespace CaveGame.EditorTools
             var catalog = KnotCatalogBuilder.CreateOrUpdate();
             var material = CreateOrLoadMaterial();
             var camera = CreateCamera();
+            CreateBackground(camera, KnotBackgroundPath);
 
             var controller = new GameObject("KnotPrototype").AddComponent<KnotPrototypeController>();
             var serialized = new SerializedObject(controller);
@@ -129,7 +137,7 @@ namespace CaveGame.EditorTools
             var cameraGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var camera = cameraGo.AddComponent<Camera>();
             camera.orthographic = true;
-            camera.orthographicSize = 5f;
+            camera.orthographicSize = CameraOrthographicSize;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new KnotVisualSettings().backgroundColor;
             camera.nearClipPlane = 0.3f;
@@ -137,6 +145,31 @@ namespace CaveGame.EditorTools
             cameraGo.transform.position = new Vector3(0f, 0f, -10f);
             cameraGo.AddComponent<UniversalAdditionalCameraData>();
             return camera;
+        }
+
+        /// <summary>
+        /// Фон-страница блокнота: спрайт на весь кадр камеры (cover), в самом нижнем слое.
+        /// Коллайдера нет, поэтому ввод и проверку пути он не перехватывает.
+        /// </summary>
+        private static void CreateBackground(Camera camera, string spritePath)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(spritePath);
+            if (sprite == null)
+            {
+                Debug.LogWarning($"Фон не найден: {spritePath}. Сцена собрана без фона.");
+                return;
+            }
+
+            var go = new GameObject("Background");
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.sortingLayerID = SortingLayer.layers[0].id; // самый нижний из существующих
+            renderer.sortingOrder = BackgroundSortingOrder;
+
+            var fitter = go.AddComponent<BackgroundFitter>();
+            var serialized = new SerializedObject(fitter);
+            serialized.FindProperty("targetCamera").objectReferenceValue = camera;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Material CreateOrLoadMaterial()

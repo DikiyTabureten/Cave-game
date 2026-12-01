@@ -9,7 +9,8 @@ namespace CaveGame
     /// Интерфейс сцены вязки, собирается кодом. Подсказка шага — вклеенная карточка со скотчем: название узла,
     /// плашка «Шаг N из M», текст шага; кнопка «Меню» — такая же карточка. Внизу — сообщение об ошибке,
     /// поверх — экран «Узел завязан!» с кнопками «Заново» и «Следующий узел» / «В меню».
-    /// Раскладка карточек — <see cref="HudLayout"/>, вид — <see cref="HudStyle"/>. Анимации — в <see cref="Tick"/>.
+    /// Раскладка карточек — <see cref="HudLayout"/>, вид — <see cref="HudStyle"/>. Анимации — в <see cref="Tick"/>:
+    /// карточка неподвижна, новый текст шага «пишется» по буквам, плашка с числом шага «подпрыгивает».
     /// </summary>
     public sealed class KnotHud
     {
@@ -34,9 +35,9 @@ namespace CaveGame
 
         private Vector2 _laidOutFor = new Vector2(-1f, -1f);
         private bool _hasStep;
-        private string _pendingPill;
-        private string _pendingHint;
-        private float _cardTime = -1f;
+        /// <summary>Полный текст шага: в <see cref="_hint"/> во время печати лежит он же с прозрачным хвостом.</summary>
+        private string _fullHint = "";
+        private float _typeTime = -1f;
         private float _pillTime = -1f;
 
         public event Action RestartRequested;
@@ -100,6 +101,7 @@ namespace CaveGame
             _hint = CreateText(_hintCard, "Hint", "", _style.hintTextSize, FontStyle.Normal, _style.ink,
                 TextAnchor.UpperLeft, _bodyFont);
             _hint.lineSpacing = _style.hintLineSpacing;
+            _hint.supportRichText = true; // печать прячет ещё не «написанный» хвост тегом <color>
 
             // Кнопка «Меню» — карточка: при наведении и нажатии card_selected.
             var menu = new GameObject("MenuButton", typeof(RectTransform));
@@ -138,51 +140,42 @@ namespace CaveGame
 
         public void ShowStep(int index, int count, string hint)
         {
+            // Карточка стоит на месте. Новое число шага — плашка «подпрыгивает», новый текст — «пишется» заново.
             string pill = $"Шаг {index + 1} из {count}";
-            if (!_hasStep)
+            hint ??= "";
+            bool dirty = false;
+
+            if (_pillText.text != pill)
             {
-                _hasStep = true;
-                ApplyContent(pill, hint);
-                return;
+                _pillText.text = pill;
+                _pillTime = _hasStep ? 0f : -1f;
+                dirty = true;
             }
 
-            bool sameHint = (_pendingHint ?? _hint.text) == hint;
-            if (sameHint)
+            if (_fullHint != hint)
             {
-                // Сменилось только число шага: «подпрыгивает» одна плашка.
-                if (_cardTime >= 0f) _pendingPill = pill;
-                else if (_pillText.text != pill)
-                {
-                    _pillText.text = pill;
-                    _laidOutFor = new Vector2(-1f, -1f);
-                    _pillTime = 0f;
-                }
-                return;
+                _fullHint = hint;
+                _typeTime = 0f;
+                dirty = true;
             }
 
-            // Новый текст: карточка гаснет и «вклеивается» заново уже с ним.
-            _pendingPill = pill;
-            _pendingHint = hint;
-            if (_cardTime < 0f || _cardTime >= _style.fadeOutDuration) _cardTime = 0f;
+            _hasStep = true;
+            if (dirty)
+            {
+                Layout();
+                ShowTyped();
+            }
         }
 
-        /// <summary>Каждый кадр: раскладка под размер экрана и анимации смены шага.</summary>
+        /// <summary>Каждый кадр: раскладка под размер экрана, печать текста и плашка.</summary>
         public void Tick(float deltaTime)
         {
             if (_root.rect.size != _laidOutFor) Layout();
 
-            if (_cardTime >= 0f)
+            if (_typeTime >= 0f)
             {
-                _cardTime += deltaTime;
-                var state = HudLayout.CardAppear(_style, _cardTime);
-                if (state.swapContent && _pendingHint != null)
-                {
-                    ApplyContent(_pendingPill, _pendingHint);
-                    _pendingPill = _pendingHint = null;
-                }
-                _hintGroup.alpha = state.alpha;
-                _hintCard.localScale = Vector3.one * state.scale;
-                if (state.finished) _cardTime = -1f;
+                _typeTime += deltaTime;
+                ShowTyped();
             }
 
             if (_pillTime >= 0f)
@@ -213,14 +206,12 @@ namespace CaveGame
             if (visible) _deviation.enabled = false;
         }
 
-        private void ApplyContent(string pill, string hint)
+        /// <summary>Текст шага, «написанный» к текущему моменту печати.</summary>
+        private void ShowTyped()
         {
-            _pillText.text = pill;
-            _hint.text = hint;
-            _pill.localScale = Vector3.one;
-            _pillTime = -1f;
-            _laidOutFor = new Vector2(-1f, -1f);
-            Layout();
+            int typed = _typeTime >= 0f ? HudLayout.TypedCount(_style, _typeTime, _fullHint.Length) : _fullHint.Length;
+            _hint.text = HudLayout.TypedText(_fullHint, typed);
+            if (typed >= _fullHint.Length) _typeTime = -1f;
         }
 
         /// <summary>Высота карточки по содержимому, место карточек на экране, позиции строк внутри.</summary>
@@ -237,10 +228,11 @@ namespace CaveGame
             float inner = width - _style.hintPadding.x - _style.hintPadding.z;
 
             float titleHeight = HudText.Height(_titleFont, _title.text, _style.titleSize, inner, 1f);
-            int hintSize = HudText.FitSize(_bodyFont, _hint.text, _style.hintTextSize, _style.hintTextMinSize, inner,
+            // Мерим полный текст, а не уже «написанную» часть: карточка сразу нужной высоты и не растёт при печати.
+            int hintSize = HudText.FitSize(_bodyFont, _fullHint, _style.hintTextSize, _style.hintTextMinSize, inner,
                 _style.hintLineSpacing, _style.hintMaxLines);
             _hint.fontSize = hintSize;
-            float hintHeight = HudText.Height(_bodyFont, _hint.text, hintSize, inner, _style.hintLineSpacing);
+            float hintHeight = HudText.Height(_bodyFont, _fullHint, hintSize, inner, _style.hintLineSpacing);
             float height = HudLayout.HintHeight(_style, titleHeight, hintHeight);
             layout = HudLayout.Compute(canvas, _style, height);
 

@@ -142,8 +142,6 @@ MonoBehaviour:
     menuTextSize: 30
     narrowMargin: 24
     narrowGap: 16
-    fadeOutDuration: 0.1
-    appearDuration: 0.15
-    appearStartScale: 0.96
+    typeSpeed: 45
     pillPopDuration: 0.15
     pillPopScale: 1.15

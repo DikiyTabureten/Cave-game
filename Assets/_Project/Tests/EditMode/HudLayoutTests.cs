@@ -40,8 +40,7 @@ namespace CaveGame.Tests
             Assert.AreEqual(1.5f, style.menuRotation);
             Assert.AreEqual(30, style.menuTextSize);
             Assert.AreEqual(new Vector2(130f, 34f), style.tapeSize);
-            Assert.AreEqual(0.1f, style.fadeOutDuration, 1e-5f);
-            Assert.AreEqual(0.15f, style.appearDuration, 1e-5f);
+            Assert.Greater(style.typeSpeed, 0f);
         }
 
         [Test]
@@ -116,22 +115,22 @@ namespace CaveGame.Tests
         }
 
         [Test]
-        public void Appear_FadesOutThenScalesIn()
+        public void Typewriter_RevealsCharactersOverTime()
         {
-            var style = new HudStyle();
-            var start = HudLayout.CardAppear(style, 0f);
-            Assert.AreEqual(1f, start.alpha, 1e-4f);
-            Assert.IsFalse(start.swapContent);
+            var style = new HudStyle { typeSpeed = 40f };
+            Assert.AreEqual(0, HudLayout.TypedCount(style, 0f, 100));
+            Assert.AreEqual(20, HudLayout.TypedCount(style, 0.5f, 100));
+            Assert.AreEqual(100, HudLayout.TypedCount(style, 10f, 100));
+            Assert.AreEqual(100, HudLayout.TypedCount(new HudStyle { typeSpeed = 0f }, 0f, 100), "0 — без анимации");
+        }
 
-            var faded = HudLayout.CardAppear(style, style.fadeOutDuration);
-            Assert.AreEqual(0f, faded.alpha, 1e-4f);
-            Assert.IsTrue(faded.swapContent);
-            Assert.AreEqual(style.appearStartScale, faded.scale, 1e-4f);
-
-            var done = HudLayout.CardAppear(style, style.fadeOutDuration + style.appearDuration);
-            Assert.AreEqual(1f, done.alpha, 1e-4f);
-            Assert.AreEqual(1f, done.scale, 1e-4f);
-            Assert.IsTrue(done.finished);
+        [Test]
+        public void Typewriter_HidesRestButKeepsItForWrapping()
+        {
+            // Невидимый хвост остаётся в тексте: строки переносятся сразу как у полного текста, слова не «прыгают».
+            Assert.AreEqual("Ве<color=#00000000>ди</color>", HudLayout.TypedText("Веди", 2));
+            Assert.AreEqual("Веди", HudLayout.TypedText("Веди", 4));
+            Assert.AreEqual("<color=#00000000>Веди</color>", HudLayout.TypedText("Веди", 0));
         }
 
         [Test]
@@ -162,6 +161,8 @@ namespace CaveGame.Tests
                           - style.hintPadding.x - style.hintPadding.z;
             foreach (var (knot, hint) in hints)
             {
+                // Печать прячет хвост тегом <color>: в самих текстах угловых скобок быть не должно.
+                Assert.IsFalse(hint.Contains("<") || hint.Contains(">"), $"{knot}: «{hint}»");
                 int lines = HudText.LineCount(font, hint, style.hintTextSize, width, style.hintLineSpacing);
                 Assert.LessOrEqual(lines, style.hintMaxLines, $"{knot}: «{hint}» — {lines} строк");
             }

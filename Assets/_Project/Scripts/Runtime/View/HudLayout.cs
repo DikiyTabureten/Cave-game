@@ -93,25 +93,24 @@ namespace CaveGame
             textTop = pillTop + style.pillHeight + style.textGap;
         }
 
-        /// <summary>
-        /// Карточка «вклеивается» заново: гаснет за fadeOutDuration, на этом месте меняется содержимое,
-        /// затем появляется с масштаба appearStartScale до 1 за appearDuration.
-        /// </summary>
-        public static (float alpha, float scale, bool swapContent, bool finished) CardAppear(HudStyle style, float time)
+        /// <summary>Сколько символов текста длины <paramref name="length"/> уже «написано» через <paramref name="time"/> с.</summary>
+        public static int TypedCount(HudStyle style, float time, int length)
         {
-            if (time < style.fadeOutDuration)
-            {
-                float fade = time / style.fadeOutDuration;
-                return (1f - fade, 1f, false, false);
-            }
+            if (style.typeSpeed <= 0f) return length;
+            return Mathf.Clamp(Mathf.FloorToInt(time * style.typeSpeed + 1e-4f), 0, length);
+        }
 
-            float t = style.appearDuration > 0f
-                ? Mathf.Clamp01((time - style.fadeOutDuration) / style.appearDuration)
-                : 1f;
-            float eased = 1f - (1f - t) * (1f - t);
-            bool finished = time >= style.fadeOutDuration + style.appearDuration - 1e-5f;
-            if (finished) eased = 1f;
-            return (eased, Mathf.Lerp(style.appearStartScale, 1f, eased), true, finished);
+        /// <summary>
+        /// Текст с «написанными» первыми <paramref name="count"/> символами: остальные — прозрачные, но остаются
+        /// в строке, поэтому переносы сразу как у полного текста и слова не перескакивают на новую строку.
+        /// </summary>
+        public static string TypedText(string text, int count)
+        {
+            if (string.IsNullOrEmpty(text) || count >= text.Length) return text;
+            count = Mathf.Max(0, count);
+            // Не разрываем суррогатную пару.
+            if (count > 0 && char.IsHighSurrogate(text[count - 1])) count--;
+            return text.Substring(0, count) + "<color=#00000000>" + text.Substring(count) + "</color>";
         }
 
         /// <summary>Масштаб плашки «Шаг N из M» при смене только числа: pillPopScale → 1.</summary>

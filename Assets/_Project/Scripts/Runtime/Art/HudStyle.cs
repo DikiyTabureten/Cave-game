@@ -74,13 +74,10 @@ namespace CaveGame
         [Tooltip("Промежуток между кнопкой «Меню» и подсказкой")]
         public float narrowGap = 16f;
 
-        [Header("Анимации, секунды")]
-        [Tooltip("Смена шага: карточка гаснет…")]
-        [Min(0f)] public float fadeOutDuration = 0.1f;
-        [Tooltip("…и «вклеивается» заново: масштаб appearStartScale → 1")]
-        [Min(0f)] public float appearDuration = 0.15f;
-        public float appearStartScale = 0.96f;
-        [Tooltip("Сменилось только число шага: плашка «подпрыгивает»")]
+        [Header("Анимации")]
+        [Tooltip("Новый текст шага «пишется» на неподвижной карточке: символов в секунду; 0 — сразу целиком")]
+        [Min(0f)] public float typeSpeed = 45f;
+        [Tooltip("Сменилось число шага: плашка «подпрыгивает», секунды")]
         [Min(0f)] public float pillPopDuration = 0.15f;
         public float pillPopScale = 1.15f;
     }

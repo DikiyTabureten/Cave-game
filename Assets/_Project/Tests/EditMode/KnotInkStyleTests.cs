@@ -125,7 +125,7 @@ namespace CaveGame.Tests
                 }
 
                 // Игровая обводка и исходные линии верёвки скрыты: их заменили слои стиля.
-                foreach (var s in styled) Assert.IsFalse(s.Source.enabled, $"{s.Source.name} должна быть скрыта");
+                foreach (var s in styled) Assert.IsTrue(s.Source.forceRenderingOff, $"{s.Source.name} должна быть скрыта");
             }
             finally
             {

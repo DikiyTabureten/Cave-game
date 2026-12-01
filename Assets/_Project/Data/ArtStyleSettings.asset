@@ -73,3 +73,19 @@ MonoBehaviour:
     shakeOscillations: 3
     shakeAngle: 3
     shakeOffset: 6
+  inkRopeInGame: 1
+  knotInk:
+    ink: {r: 0.18039216, g: 0.15686275, b: 0.11372549, a: 1}
+    hatchWidth: 1.5
+    hatchOffset: {x: 0.3, y: -0.45}
+    hatchAlpha: 0.55
+    hatchTile: 1
+    crossingHatchTrim: 0.5
+    contourWidth: 1.3
+    layTile: 2
+    highlightWidth: 0.18
+    highlightOffset: {x: -0.1, y: 0.15}
+    highlightColor: {r: 1, g: 1, b: 1, a: 0.35}
+    anchorContourPixels: 3
+  inkHatchMaterial: {fileID: 2100000, guid: 220a444ea9bb3fa47ac4950ccd6bd46a, type: 2}
+  ropeLayMaterial: {fileID: 2100000, guid: ac5627d413c80e3439568607aab8b4ac, type: 2}

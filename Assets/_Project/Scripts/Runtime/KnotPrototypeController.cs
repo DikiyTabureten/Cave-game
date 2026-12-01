@@ -44,6 +44,8 @@ namespace CaveGame
         private StrandEndsView _strandEnds;
         private KnotGuideView _guideView;
         private KnotHud _hud;
+        // Верёвка в стиле «тушь + заливка»: слои повторяют линии видов игры каждый кадр.
+        private KnotInkRenderer _ink;
         private IPointerInput _input;
         private Vector2 _pointer;
         private bool _ignoreUntilRelease;
@@ -105,9 +107,18 @@ namespace CaveGame
             _hud.NextRequested += OpenNextKnot;
             _hud.MenuRequested += OpenMenu;
 
+            if (artStyle != null && artStyle.inkRopeInGame)
+            {
+                _ink = new KnotInkRenderer(transform, artStyle.knotInk, lineMaterial, artStyle.inkHatchMaterial,
+                    artStyle.ropeLayMaterial, InkWorldPerPixel());
+            }
+
             _pointer = _session.EndPosition;
             RefreshStepText();
         }
+
+        /// <summary>Пиксель кадра высотой 1080 в мировых единицах: контур опор задан в пикселях макета.</summary>
+        private float InkWorldPerPixel() => targetCamera.orthographicSize * 2f / 1080f;
 
         private void OnEnable()
         {
@@ -132,6 +143,12 @@ namespace CaveGame
             FitCamera();
             HandleInput();
             Render();
+
+            if (_ink != null)
+            {
+                _ink.WorldPerPixel = InkWorldPerPixel();
+                _ink.Sync();
+            }
         }
 
         public void Restart()

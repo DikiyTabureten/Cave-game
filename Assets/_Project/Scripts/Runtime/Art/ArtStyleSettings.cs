@@ -43,9 +43,14 @@ namespace CaveGame
         [Tooltip("Цвета, размеры, сетка и анимации экрана «Карточки»")]
         public CardArtStyle cards = new CardArtStyle();
 
-        [Header("Картинки узлов: «тушь + заливка»")]
-        [Tooltip("Только для съёмки картинок карточек (Tools/Cave Game/Render Knot Card Images), не для сцены вязки.")]
+        [Header("Верёвка «тушь + заливка»: картинки карточек и сцена вязки")]
+        [Tooltip("Рисовать верёвку в сцене вязки в этом стиле. Картинки карточек — всегда в нём.")]
+        public bool inkRopeInGame = true;
         public KnotInkStyle knotInk = new KnotInkStyle();
+        [Tooltip("Материал тени-штриховки (ink_hatch, Tile)")]
+        public Material inkHatchMaterial;
+        [Tooltip("Материал заливки «свивкой» (rope_lay, Tile)")]
+        public Material ropeLayMaterial;
 
         // Без настроек (или без шрифта в них) возвращается null: UiFactory тогда берёт встроенный шрифт.
         public static Font Heading(ArtStyleSettings settings) => settings != null ? settings.headingFont : null;

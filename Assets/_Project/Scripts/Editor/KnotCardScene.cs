@@ -37,12 +37,7 @@ namespace CaveGame.EditorTools
         /// <summary>
         /// Тень перехлёста: линия «CrossingN_Shadow» («…_Shadow2» у второго уха) или ветвь двойной тени внутри такого объекта.
         /// </summary>
-        public static bool IsShadow(LineRenderer line)
-        {
-            if (line.name.Contains("_Shadow")) return true;
-            var parent = line.transform.parent;
-            return parent != null && parent.name.Contains("_Shadow");
-        }
+        public static bool IsShadow(LineRenderer line) => KnotInkRenderer.IsShadow(line);
 
         /// <summary>
         /// Тени перехлёстов на картинке не нужны: в игре они сливаются с тёмным фоном, а на светлой карточке

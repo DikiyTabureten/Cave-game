@@ -55,8 +55,7 @@ namespace CaveGame.EditorTools
             Directory.CreateDirectory(Folder);
             var settings = new KnotVisualSettings();
             var art = ArtStyleAssets.CreateOrLoadSettings();
-            var (hatch, lay) = KnotStyleAssets.CreateOrLoadMaterials(material);
-            var ink = new InkStyle(art.knotInk, hatch, lay);
+            var ink = new InkStyle(art.knotInk, art.inkHatchMaterial, art.ropeLayMaterial);
             Vector2Int imageSize = ImageSizeFor(art.cards);
             var rendered = new List<(KnotDefinition knot, string id, string path)>();
             var ids = new HashSet<string>();

@@ -35,6 +35,18 @@ namespace CaveGame.EditorTools
             changed |= Fill(ref settings.stampCorrect, CardSpriteImport.Folder + "stamp_correct.png");
             changed |= Fill(ref settings.stampWrong, CardSpriteImport.Folder + "stamp_wrong.png");
 
+            // Материалы стиля «тушь + заливка» — на шейдере линий игры.
+            if (settings.inkHatchMaterial == null || settings.ropeLayMaterial == null)
+            {
+                var lineMaterial = AssetDatabase.LoadAssetAtPath<Material>(KnotPrototypeSceneBuilder.MaterialPath);
+                if (lineMaterial != null)
+                {
+                    var (hatch, lay) = KnotStyleAssets.CreateOrLoadMaterials(lineMaterial);
+                    if (settings.inkHatchMaterial == null) { settings.inkHatchMaterial = hatch; changed = true; }
+                    if (settings.ropeLayMaterial == null) { settings.ropeLayMaterial = lay; changed = true; }
+                }
+            }
+
             if (created) AssetDatabase.CreateAsset(settings, SettingsPath);
             else if (changed) EditorUtility.SetDirty(settings);
             if (created || changed) AssetDatabase.SaveAssets();

@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5bff5f8e579214f428deae6cb5298a4a, type: 3}
+  m_Name: ArtStyleSettings
+  m_EditorClassIdentifier: CaveGame.Runtime::CaveGame.ArtStyleSettings
+  headingFont: {fileID: 12800000, guid: fc4c73d504ef60741b91c25b6fe0aa90, type: 3}
+  bodyFont: {fileID: 12800000, guid: 157175b7d6d561e4f80b199a0db86b1a, type: 3}
+  buttonFont: {fileID: 12800000, guid: 6f4ba56fe3da03f45b8f5c9b0a1c40c1, type: 3}

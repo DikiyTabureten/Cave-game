@@ -78,6 +78,7 @@ namespace CaveGame.EditorTools
             serialized.FindProperty("catalog").objectReferenceValue = catalog;
             serialized.FindProperty("lineMaterial").objectReferenceValue = material;
             serialized.FindProperty("targetCamera").objectReferenceValue = camera;
+            serialized.FindProperty("artStyle").objectReferenceValue = ArtStyleAssets.CreateOrLoadSettings();
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -116,6 +117,7 @@ namespace CaveGame.EditorTools
             var serialized = new SerializedObject(cards);
             serialized.FindProperty("catalog").objectReferenceValue = cardCatalog;
             serialized.FindProperty("settings").objectReferenceValue = CreateOrLoadCardSettings();
+            serialized.FindProperty("artStyle").objectReferenceValue = ArtStyleAssets.CreateOrLoadSettings();
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return cards;
         }

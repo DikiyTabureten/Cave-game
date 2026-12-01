@@ -25,7 +25,9 @@ namespace CaveGame
         public event Action MenuRequested;
 
         /// <param name="hasNextKnot">Есть ли в каталоге следующий узел: иначе на экране завершения кнопка «В меню».</param>
-        public KnotHud(Transform parent, KnotDefinition knot, KnotVisualSettings settings, bool hasNextKnot)
+        /// <param name="art">Шрифты экрана «Узел завязан»; null — встроенный шрифт.</param>
+        public KnotHud(Transform parent, KnotDefinition knot, KnotVisualSettings settings, bool hasNextKnot,
+            ArtStyleSettings art = null)
         {
             var root = CreateCanvas(parent, "HUD");
 
@@ -48,7 +50,7 @@ namespace CaveGame
             Place(_deviation.rectTransform, new Vector2(0.5f, 0), new Vector2(-600, 60 + Margin), new Vector2(1200, 60));
             _deviation.enabled = false;
 
-            _completion = CreateCompletionScreen(root, knot, settings, hasNextKnot);
+            _completion = CreateCompletionScreen(root, knot, settings, hasNextKnot, art);
             _completion.SetActive(false);
         }
 
@@ -81,31 +83,33 @@ namespace CaveGame
         }
 
         private GameObject CreateCompletionScreen(RectTransform root, KnotDefinition knot, KnotVisualSettings settings,
-            bool hasNextKnot)
+            bool hasNextKnot, ArtStyleSettings art)
         {
             // Панель сверху, в зоне интерфейса: завязанный узел под ней остаётся виден целиком.
             // Ширина 1200 оставляет справа место под кнопку «Меню».
             var panel = CreateImage(root, "CompletionScreen", PanelColor);
             Place(panel.rectTransform, new Vector2(0.5f, 1), new Vector2(-600, -24), new Vector2(1200, 310));
 
-            var title = CreateText(panel.rectTransform, "Title", "Узел завязан!", 72, FontStyle.Bold,
-                settings.ropeColor, TextAnchor.UpperLeft);
+            var heading = ArtStyleSettings.Heading(art);
+            var title = CreateText(panel.rectTransform, "Title", "Узел завязан!", 72,
+                heading != null ? FontStyle.Normal : FontStyle.Bold, settings.ropeColor, TextAnchor.UpperLeft, heading);
             Place(title.rectTransform, new Vector2(0, 1), new Vector2(50, -30), new Vector2(740, 100));
 
             var description = CreateText(panel.rectTransform, "Description", knot.description, 30, FontStyle.Normal,
-                TextColor, TextAnchor.UpperLeft);
+                TextColor, TextAnchor.UpperLeft, ArtStyleSettings.Body(art));
             Place(description.rectTransform, new Vector2(0, 1), new Vector2(50, -135), new Vector2(740, 120));
 
             // Справа столбиком: «Заново», под ней «Следующий узел» или «В меню».
-            var again = CreateButton(panel.rectTransform, "AgainButton", "Заново", 34, () => RestartRequested?.Invoke());
+            var again = CreateButton(panel.rectTransform, "AgainButton", "Заново", 34, () => RestartRequested?.Invoke(),
+                ArtStyleSettings.Button(art));
             Place((RectTransform)again.transform, new Vector2(1, 1), new Vector2(-40 - 340, -30),
                 new Vector2(340, MinButtonHeight));
 
             var forward = hasNextKnot
                 ? CreateButton(panel.rectTransform, "NextButton", "Следующий узел", 34, AccentButton(settings),
-                    () => NextRequested?.Invoke())
+                    () => NextRequested?.Invoke(), ArtStyleSettings.Button(art))
                 : CreateButton(panel.rectTransform, "MenuButton", "В меню", 34, AccentButton(settings),
-                    () => MenuRequested?.Invoke());
+                    () => MenuRequested?.Invoke(), ArtStyleSettings.Button(art));
             Place((RectTransform)forward.transform, new Vector2(1, 1), new Vector2(-40 - 340, -30 - MinButtonHeight - 15),
                 new Vector2(340, MinButtonHeight));
 

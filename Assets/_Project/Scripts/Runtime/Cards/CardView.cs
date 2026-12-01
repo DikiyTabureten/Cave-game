@@ -25,7 +25,9 @@ namespace CaveGame.Cards
         public RectTransform Root { get; }
         public CardRef Ref { get; }
 
-        public CardView(Transform parent, CardRef cardRef, RoundCard card, Color selectColor, Action<CardRef> onClick)
+        /// <param name="font">Шрифт названия (Fira Sans Regular); null — встроенный полужирный.</param>
+        public CardView(Transform parent, CardRef cardRef, RoundCard card, Color selectColor, Action<CardRef> onClick,
+            Font font = null)
         {
             Ref = cardRef;
             var go = new GameObject($"Card_{cardRef.Column}_{cardRef.Index}", typeof(RectTransform), typeof(CanvasGroup));
@@ -63,8 +65,8 @@ namespace CaveGame.Cards
             }
             else
             {
-                var text = CreateText(_face.transform, "Text", card.Content.Text, 52, FontStyle.Bold, TextColor,
-                    TextAnchor.MiddleCenter);
+                var text = CreateText(_face.transform, "Text", card.Content.Text, 52,
+                    font != null ? FontStyle.Normal : FontStyle.Bold, TextColor, TextAnchor.MiddleCenter, font);
                 text.resizeTextForBestFit = true;
                 text.resizeTextMinSize = 26;
                 text.resizeTextMaxSize = 52;

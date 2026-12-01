@@ -21,6 +21,7 @@ namespace CaveGame.Cards
         [SerializeField] private KnotCardCatalog catalog;
         [SerializeField] private CardModeSettings settings;
         [SerializeField] private KnotVisualSettings visuals = new KnotVisualSettings();
+        [SerializeField] private ArtStyleSettings artStyle;
 
         private readonly System.Random _random = new System.Random();
         private readonly List<CardView> _left = new List<CardView>();
@@ -36,6 +37,13 @@ namespace CaveGame.Cards
         private Text _summaryMistakes;
         private Text _summaryConfusions;
         private Vector2 _laidOutFor;
+
+        // Шрифты из настроек графики; null — встроенный (тогда заголовки и счётчики полужирные, как раньше).
+        private Font HeadingFont => ArtStyleSettings.Heading(artStyle);
+        private Font BodyFont => ArtStyleSettings.Body(artStyle);
+        private Font ButtonFont => ArtStyleSettings.Button(artStyle);
+        private FontStyle HeadingStyle => HeadingFont != null ? FontStyle.Normal : FontStyle.Bold;
+        private FontStyle BodyBoldStyle => BodyFont != null ? FontStyle.Normal : FontStyle.Bold;
 
         private CardRound _round;
         // Пока качаются карточки после ошибки, нажатия не принимаются: игрок видит, какая пара была неверной.
@@ -78,12 +86,12 @@ namespace CaveGame.Cards
             Stretch(background.rectTransform);
             background.transform.SetAsFirstSibling();
 
-            var menu = CreateButton(_safeArea, "Menu", CardTexts.MenuButton, 40, Close);
+            var menu = CreateButton(_safeArea, "Menu", CardTexts.MenuButton, 40, Close, ButtonFont);
             Place((RectTransform)menu.transform, new Vector2(0f, 1f), new Vector2(CardTableLayout.SideMargin, -40f),
                 new Vector2(HeaderButtonWidth, MinButtonHeight));
 
-            var title = CreateText(_safeArea, "Title", CardTexts.RoundTitle, 72, FontStyle.Bold, visuals.ropeColor,
-                TextAnchor.MiddleCenter);
+            var title = CreateText(_safeArea, "Title", CardTexts.RoundTitle, 72, HeadingStyle, visuals.ropeColor,
+                TextAnchor.MiddleCenter, HeadingFont);
             title.rectTransform.anchorMin = new Vector2(0f, 1f);
             title.rectTransform.anchorMax = new Vector2(1f, 1f);
             title.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -93,8 +101,8 @@ namespace CaveGame.Cards
             title.resizeTextMinSize = 36;
             title.resizeTextMaxSize = 72;
 
-            _counter = CreateText(_safeArea, "Mistakes", CardTexts.MistakeCounter(0), 40, FontStyle.Bold, MutedTextColor,
-                TextAnchor.MiddleRight);
+            _counter = CreateText(_safeArea, "Mistakes", CardTexts.MistakeCounter(0), 40, BodyBoldStyle, MutedTextColor,
+                TextAnchor.MiddleRight, BodyFont);
             Place(_counter.rectTransform, new Vector2(1f, 1f),
                 new Vector2(-(CardTableLayout.SideMargin + HeaderButtonWidth), -40f), new Vector2(HeaderButtonWidth, MinButtonHeight));
 
@@ -105,7 +113,8 @@ namespace CaveGame.Cards
             _table.offsetMin = new Vector2(CardTableLayout.SideMargin, CardTableLayout.BottomMargin);
             _table.offsetMax = new Vector2(-CardTableLayout.SideMargin, -CardTableLayout.HeaderHeight);
 
-            _message = CreateText(_table, "Message", "", 40, FontStyle.Normal, MutedTextColor, TextAnchor.MiddleCenter);
+            _message = CreateText(_table, "Message", "", 40, FontStyle.Normal, MutedTextColor, TextAnchor.MiddleCenter,
+                BodyFont);
             Stretch(_message.rectTransform);
 
             BuildSummary();
@@ -126,21 +135,22 @@ namespace CaveGame.Cards
             box.anchorMin = box.anchorMax = box.pivot = new Vector2(0.5f, 0.5f);
             box.sizeDelta = new Vector2(860f, 760f);
 
-            var title = CreateText(box, "Title", CardTexts.SummaryTitle, 72, FontStyle.Bold, visuals.ropeColor,
-                TextAnchor.MiddleCenter);
+            var title = CreateText(box, "Title", CardTexts.SummaryTitle, 72, HeadingStyle, visuals.ropeColor,
+                TextAnchor.MiddleCenter, HeadingFont);
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(-430f, 0f), new Vector2(860f, 110f));
 
-            _summaryMistakes = CreateText(box, "Mistakes", "", 48, FontStyle.Bold, TextColor, TextAnchor.MiddleCenter);
+            _summaryMistakes = CreateText(box, "Mistakes", "", 48, BodyBoldStyle, TextColor, TextAnchor.MiddleCenter,
+                BodyFont);
             Place(_summaryMistakes.rectTransform, new Vector2(0.5f, 1f), new Vector2(-430f, -130f), new Vector2(860f, 70f));
 
             _summaryConfusions = CreateText(box, "Confusions", "", 40, FontStyle.Normal, MutedTextColor,
-                TextAnchor.MiddleCenter);
+                TextAnchor.MiddleCenter, BodyFont);
             Place(_summaryConfusions.rectTransform, new Vector2(0.5f, 1f), new Vector2(-430f, -220f), new Vector2(860f, 200f));
 
-            var again = CreateButton(box, "Again", CardTexts.AgainButton, 44, StartRound);
+            var again = CreateButton(box, "Again", CardTexts.AgainButton, 44, StartRound, ButtonFont);
             Place((RectTransform)again.transform, new Vector2(0.5f, 1f), new Vector2(-418f, -470f),
                 new Vector2(406f, MinButtonHeight));
-            var menu = CreateButton(box, "Menu", CardTexts.MenuButton, 44, PanelColor, Close);
+            var menu = CreateButton(box, "Menu", CardTexts.MenuButton, 44, PanelColor, Close, ButtonFont);
             Place((RectTransform)menu.transform, new Vector2(0.5f, 1f), new Vector2(12f, -470f),
                 new Vector2(406f, MinButtonHeight));
 
@@ -177,11 +187,11 @@ namespace CaveGame.Cards
             Color select = visuals.gripColor;
             for (int i = 0; i < _round.Left.Count; i++)
             {
-                _left.Add(new CardView(_table, new CardRef(CardColumn.Left, i), _round.Left[i], select, OnCardClicked));
+                _left.Add(new CardView(_table, new CardRef(CardColumn.Left, i), _round.Left[i], select, OnCardClicked, BodyFont));
             }
             for (int i = 0; i < _round.Right.Count; i++)
             {
-                _right.Add(new CardView(_table, new CardRef(CardColumn.Right, i), _round.Right[i], select, OnCardClicked));
+                _right.Add(new CardView(_table, new CardRef(CardColumn.Right, i), _round.Right[i], select, OnCardClicked, BodyFont));
             }
             RefreshCounter();
             LayoutTable();

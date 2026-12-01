@@ -22,6 +22,7 @@ namespace CaveGame
         [Range(0f, 0.5f)]
         [SerializeField] private float topUiFraction = 0.28f;
         [SerializeField] private KnotVisualSettings visuals = new KnotVisualSettings();
+        [SerializeField] private ArtStyleSettings artStyle;
 
         [Header("Телефон")]
         [Tooltip("Auto — по платформе; Mobile — проверить мобильный режим в редакторе")]
@@ -99,7 +100,7 @@ namespace CaveGame
             float gripDiameter = visuals.gripDiameter * (mobile ? visuals.mobileGripScale : 1f);
             _guideView = new KnotGuideView(transform, lineMaterial, visuals, gripDiameter);
             _strandEnds = new StrandEndsView(transform, _knot.strands, lineMaterial, visuals, gripDiameter);
-            _hud = new KnotHud(transform, _knot, visuals, _navigator.HasNext);
+            _hud = new KnotHud(transform, _knot, visuals, _navigator.HasNext, artStyle);
             _hud.RestartRequested += Restart;
             _hud.NextRequested += OpenNextKnot;
             _hud.MenuRequested += OpenMenu;

@@ -50,13 +50,14 @@ namespace CaveGame
             return (RectTransform)safeArea.transform;
         }
 
+        /// <param name="font">Шрифт из <see cref="ArtStyleSettings"/>; null — встроенный.</param>
         public static Text CreateText(Transform parent, string name, string value, int size, FontStyle style,
-            Color color, TextAnchor anchor)
+            Color color, TextAnchor anchor, Font font = null)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);
             var text = go.GetComponent<Text>();
-            text.font = Font;
+            text.font = font != null ? font : Font;
             text.text = value;
             text.fontSize = size;
             text.fontStyle = style;
@@ -78,15 +79,20 @@ namespace CaveGame
         }
 
         /// <summary>Кнопка с подписью по центру. Подпись — первый дочерний Text.</summary>
-        public static Button CreateButton(Transform parent, string name, string label, int fontSize, Action onClick)
+        public static Button CreateButton(Transform parent, string name, string label, int fontSize, Action onClick,
+            Font font = null)
         {
-            return CreateButton(parent, name, label, fontSize, ButtonColor, onClick);
+            return CreateButton(parent, name, label, fontSize, ButtonColor, onClick, font);
         }
 
-        public static Button CreateButton(Transform parent, string name, string label, int fontSize, Color color, Action onClick)
+        /// <param name="font">Шрифт подписи; null — встроенный полужирный. Свой шрифт уже нужного начертания,
+        /// поэтому он не утолщается.</param>
+        public static Button CreateButton(Transform parent, string name, string label, int fontSize, Color color,
+            Action onClick, Font font = null)
         {
             var button = CreatePlainButton(parent, name, color, onClick);
-            var text = CreateText(button.transform, "Label", label, fontSize, FontStyle.Bold, TextColor, TextAnchor.MiddleCenter);
+            var style = font != null ? FontStyle.Normal : FontStyle.Bold;
+            var text = CreateText(button.transform, "Label", label, fontSize, style, TextColor, TextAnchor.MiddleCenter, font);
             Stretch(text.rectTransform);
             return button;
         }

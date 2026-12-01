@@ -10,13 +10,14 @@ namespace CaveGame.Cards
     /// <summary>
     /// Экран «Карточки», раунд «Узнай узел»: слева картинки узлов, справа названия. Живёт в сцене главного меню
     /// поверх него; интерфейс собирается кодом при первом открытии. Пары проверяет <see cref="CardRound"/>,
-    /// здесь — только нажатия, анимации и экран итога.
+    /// здесь — только нажатия, анимации и экран итога. Вид — страница полевого блокнота (<see cref="ArtStyleSettings"/>).
     /// </summary>
     public class CardMatchController : MonoBehaviour
     {
         // Выше холста меню: экран закрывает его целиком.
         private const int CanvasSortingOrder = 10;
-        private const float HeaderButtonWidth = 240f;
+        private const float CounterWidth = 320f;
+        private const float CounterHeight = 40f;
 
         [SerializeField] private KnotCardCatalog catalog;
         [SerializeField] private CardModeSettings settings;
@@ -28,25 +29,27 @@ namespace CaveGame.Cards
         private readonly List<CardView> _right = new List<CardView>();
         private readonly Dictionary<CardView, Coroutine> _animations = new Dictionary<CardView, Coroutine>();
 
+        private ArtStyleSettings _art;
         private GameObject _canvas;
         private RectTransform _safeArea;
-        private RectTransform _table;
-        private Text _counter;
+        private RectTransform _grid;
+        private Text _mistakes;
+        private Text _pairs;
         private Text _message;
         private GameObject _summary;
         private Text _summaryMistakes;
         private Text _summaryConfusions;
         private Vector2 _laidOutFor;
 
-        // Шрифты из настроек графики; null — встроенный (тогда заголовки и счётчики полужирные, как раньше).
+        // Шрифты из настроек графики; null — встроенный (тогда заголовки полужирные, как раньше).
         private Font HeadingFont => ArtStyleSettings.Heading(artStyle);
         private Font BodyFont => ArtStyleSettings.Body(artStyle);
         private Font ButtonFont => ArtStyleSettings.Button(artStyle);
         private FontStyle HeadingStyle => HeadingFont != null ? FontStyle.Normal : FontStyle.Bold;
-        private FontStyle BodyBoldStyle => BodyFont != null ? FontStyle.Normal : FontStyle.Bold;
+        private CardArtStyle Style => _art.cards;
 
         private CardRound _round;
-        // Пока качаются карточки после ошибки, нажатия не принимаются: игрок видит, какая пара была неверной.
+        // Пока идёт «неверно» (штамп и покачивание), нажатия не принимаются: игрок видит, какая пара была неверной.
         private float _lockedUntil;
 
         public bool IsOpen => _canvas != null && _canvas.activeSelf;
@@ -71,50 +74,36 @@ namespace CaveGame.Cards
         private void Update()
         {
             if (!IsOpen) return;
-            // Окно или телефон повернули: раскладка пересчитывается, карточки встают на новые места.
-            if (_safeArea.rect.size != _laidOutFor) LayoutTable();
+            // Окно или телефон повернули: сетка и шапка пересчитываются.
+            if (_safeArea.rect.size != _laidOutFor) LayoutScreen();
+        }
+
+        private Color Ink(float alpha)
+        {
+            var c = Style.ink;
+            c.a *= alpha;
+            return c;
         }
 
         private void BuildUi()
         {
+            // Без ассета настроек — стиль по умолчанию, вместо спрайтов простые прямоугольники.
+            _art = artStyle != null ? artStyle : ScriptableObject.CreateInstance<ArtStyleSettings>();
+
             _safeArea = CreateCanvas(transform, "CardsUI");
             _canvas = _safeArea.parent.gameObject;
             _canvas.GetComponent<Canvas>().sortingOrder = CanvasSortingOrder;
 
-            // Непрозрачный фон на весь экран, в том числе под вырезами: меню под ним не видно и не нажимается.
-            var background = CreateImage(_canvas.transform, "Background", visuals.backgroundColor);
-            Stretch(background.rectTransform);
-            background.transform.SetAsFirstSibling();
+            BuildBackground();
+            BuildHeader();
 
-            var menu = CreateButton(_safeArea, "Menu", CardTexts.MenuButton, 40, Close, ButtonFont);
-            Place((RectTransform)menu.transform, new Vector2(0f, 1f), new Vector2(CardTableLayout.SideMargin, -40f),
-                new Vector2(HeaderButtonWidth, MinButtonHeight));
+            _grid = new GameObject("Grid", typeof(RectTransform)).GetComponent<RectTransform>();
+            _grid.SetParent(_safeArea, false);
+            _grid.anchorMin = _grid.anchorMax = new Vector2(0f, 1f);
+            _grid.pivot = new Vector2(0f, 1f);
 
-            var title = CreateText(_safeArea, "Title", CardTexts.RoundTitle, 72, HeadingStyle, visuals.ropeColor,
-                TextAnchor.MiddleCenter, HeadingFont);
-            title.rectTransform.anchorMin = new Vector2(0f, 1f);
-            title.rectTransform.anchorMax = new Vector2(1f, 1f);
-            title.rectTransform.pivot = new Vector2(0.5f, 1f);
-            title.rectTransform.offsetMin = new Vector2(CardTableLayout.SideMargin + HeaderButtonWidth, -160f);
-            title.rectTransform.offsetMax = new Vector2(-(CardTableLayout.SideMargin + HeaderButtonWidth), -40f);
-            title.resizeTextForBestFit = true;
-            title.resizeTextMinSize = 36;
-            title.resizeTextMaxSize = 72;
-
-            _counter = CreateText(_safeArea, "Mistakes", CardTexts.MistakeCounter(0), 40, BodyBoldStyle, MutedTextColor,
-                TextAnchor.MiddleRight, BodyFont);
-            Place(_counter.rectTransform, new Vector2(1f, 1f),
-                new Vector2(-(CardTableLayout.SideMargin + HeaderButtonWidth), -40f), new Vector2(HeaderButtonWidth, MinButtonHeight));
-
-            _table = new GameObject("Table", typeof(RectTransform)).GetComponent<RectTransform>();
-            _table.SetParent(_safeArea, false);
-            _table.anchorMin = Vector2.zero;
-            _table.anchorMax = Vector2.one;
-            _table.offsetMin = new Vector2(CardTableLayout.SideMargin, CardTableLayout.BottomMargin);
-            _table.offsetMax = new Vector2(-CardTableLayout.SideMargin, -CardTableLayout.HeaderHeight);
-
-            _message = CreateText(_table, "Message", "", 40, FontStyle.Normal, MutedTextColor, TextAnchor.MiddleCenter,
-                BodyFont);
+            _message = CreateText(_safeArea, "Message", "", Style.cardTextSize, FontStyle.Normal, Ink(1f),
+                TextAnchor.MiddleCenter, BodyFont);
             Stretch(_message.rectTransform);
 
             BuildSummary();
@@ -124,37 +113,159 @@ namespace CaveGame.Cards
             _canvas.SetActive(false);
         }
 
+        /// <summary>
+        /// Страница блокнота на весь экран, в том числе под вырезами: закрывает кадр целиком (cover), лишнее по краям
+        /// обрезается. Ловит нажатия, чтобы меню под экраном не нажималось.
+        /// </summary>
+        private void BuildBackground()
+        {
+            var sprite = _art.cardsBackground;
+            var background = CreateImage(_canvas.transform, "Background", sprite != null ? Color.white : visuals.backgroundColor);
+            background.sprite = sprite;
+            background.transform.SetAsFirstSibling();
+            var rect = background.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.anchoredPosition = Vector2.zero;
+            if (sprite == null)
+            {
+                Stretch(rect);
+                return;
+            }
+            var fitter = background.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
+        }
+
+        private void BuildHeader()
+        {
+            var style = Style;
+            var menu = CreateCardButton(_safeArea, "Menu", CardTexts.MenuButton, Close);
+            Place(menu, new Vector2(0f, 1f), new Vector2(style.menuButtonPosition.x, -style.menuButtonPosition.y),
+                style.menuButtonSize);
+
+            var title = CreateText(_safeArea, "Title", CardTexts.RoundTitle, style.titleSize, HeadingStyle, Ink(1f),
+                TextAnchor.MiddleCenter, HeadingFont);
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(-480f, -style.titleTop), new Vector2(960f, 80f));
+            title.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+            var underline = new GameObject("Underline", typeof(RectTransform), typeof(CanvasRenderer), typeof(InkUnderline)).GetComponent<InkUnderline>();
+            underline.transform.SetParent(_safeArea, false);
+            underline.raycastTarget = false;
+            underline.color = style.underline;
+            underline.Configure(style.underlineThickness, style.underlineWobble);
+            float width = title.preferredWidth * style.underlineWidthFactor;
+            float height = style.underlineThickness + 4f * style.underlineWobble;
+            Place(underline.rectTransform, new Vector2(0.5f, 1f), new Vector2(-width * 0.5f, -(style.underlineY - height * 0.5f)),
+                new Vector2(width, height));
+
+            var task = CreateText(_safeArea, "Task", CardTexts.RoundTask, style.subtitleSize, FontStyle.Normal,
+                Ink(style.subtitleAlpha), TextAnchor.MiddleCenter, BodyFont);
+            Place(task.rectTransform, new Vector2(0.5f, 1f), new Vector2(-480f, -style.subtitleTop), new Vector2(960f, 34f));
+
+            _mistakes = CreateText(_safeArea, "Mistakes", CardTexts.MistakeCounter(0), style.counterSize, FontStyle.Normal,
+                Ink(style.counterAlpha), TextAnchor.MiddleLeft, BodyFont);
+            _pairs = CreateText(_safeArea, "Pairs", "", style.counterSize, FontStyle.Normal,
+                Ink(style.counterAlpha), TextAnchor.MiddleRight, BodyFont);
+        }
+
         private void BuildSummary()
         {
-            var panel = CreateImage(_safeArea, "Summary", visuals.backgroundColor);
+            var style = Style;
+            // Прозрачная панель на весь экран: ловит нажатия мимо карточки итога.
+            var panel = CreateImage(_safeArea, "Summary", Color.clear);
             Stretch(panel.rectTransform);
             _summary = panel.gameObject;
 
-            var box = new GameObject("Box", typeof(RectTransform)).GetComponent<RectTransform>();
-            box.SetParent(panel.transform, false);
+            var box = CreateCardBack(panel.rectTransform, "Box", _art.cardIdle);
             box.anchorMin = box.anchorMax = box.pivot = new Vector2(0.5f, 0.5f);
-            box.sizeDelta = new Vector2(860f, 760f);
+            box.anchoredPosition = new Vector2(0f, -40f);
+            box.sizeDelta = style.summaryCardSize;
+            float w = style.summaryCardSize.x;
 
-            var title = CreateText(box, "Title", CardTexts.SummaryTitle, 72, HeadingStyle, visuals.ropeColor,
+            var title = CreateText(box, "Title", CardTexts.SummaryTitle, style.titleSize, HeadingStyle, Ink(1f),
                 TextAnchor.MiddleCenter, HeadingFont);
-            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(-430f, 0f), new Vector2(860f, 110f));
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(-w * 0.5f, -40f), new Vector2(w, 80f));
 
-            _summaryMistakes = CreateText(box, "Mistakes", "", 48, BodyBoldStyle, TextColor, TextAnchor.MiddleCenter,
-                BodyFont);
-            Place(_summaryMistakes.rectTransform, new Vector2(0.5f, 1f), new Vector2(-430f, -130f), new Vector2(860f, 70f));
-
-            _summaryConfusions = CreateText(box, "Confusions", "", 40, FontStyle.Normal, MutedTextColor,
+            _summaryMistakes = CreateText(box, "Mistakes", "", style.summaryTextSize, FontStyle.Normal, Ink(1f),
                 TextAnchor.MiddleCenter, BodyFont);
-            Place(_summaryConfusions.rectTransform, new Vector2(0.5f, 1f), new Vector2(-430f, -220f), new Vector2(860f, 200f));
+            Place(_summaryMistakes.rectTransform, new Vector2(0.5f, 1f), new Vector2(-w * 0.5f, -130f), new Vector2(w, 56f));
 
-            var again = CreateButton(box, "Again", CardTexts.AgainButton, 44, StartRound, ButtonFont);
-            Place((RectTransform)again.transform, new Vector2(0.5f, 1f), new Vector2(-418f, -470f),
-                new Vector2(406f, MinButtonHeight));
-            var menu = CreateButton(box, "Menu", CardTexts.MenuButton, 44, PanelColor, Close, ButtonFont);
-            Place((RectTransform)menu.transform, new Vector2(0.5f, 1f), new Vector2(12f, -470f),
-                new Vector2(406f, MinButtonHeight));
+            _summaryConfusions = CreateText(box, "Confusions", "", style.cardTextSize, FontStyle.Normal,
+                Ink(style.subtitleAlpha), TextAnchor.MiddleCenter, BodyFont);
+            Place(_summaryConfusions.rectTransform, new Vector2(0.5f, 1f), new Vector2(-w * 0.5f + 40f, -196f),
+                new Vector2(w - 80f, 150f));
+
+            var button = style.summaryButtonSize;
+            float gap = 40f;
+            var again = CreateCardButton(box, "Again", CardTexts.AgainButton, StartRound);
+            Place(again, new Vector2(0.5f, 0f), new Vector2(-button.x - gap * 0.5f, button.y + 50f), button);
+            var menu = CreateCardButton(box, "Menu", CardTexts.MenuButton, Close);
+            Place(menu, new Vector2(0.5f, 0f), new Vector2(gap * 0.5f, button.y + 50f), button);
 
             _summary.SetActive(false);
+        }
+
+        /// <summary>
+        /// Фон-карточка (9-slice) за прямоугольником <paramref name="parent"/>-ребёнка: возвращает прямоугольник самой
+        /// карточки, спрайт с тенью выходит за него на поля из стиля.
+        /// </summary>
+        private RectTransform CreateCardBack(RectTransform parent, string name, Sprite sprite)
+        {
+            var root = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(parent, false);
+            var image = CreateImage(root, "Back", sprite != null ? Color.white : ButtonColor);
+            image.sprite = sprite;
+            image.type = Image.Type.Sliced;
+            image.raycastTarget = false;
+            Stretch(image.rectTransform);
+            if (sprite != null) SetSpriteInset(image.rectTransform);
+            return root;
+        }
+
+        private void SetSpriteInset(RectTransform rect)
+        {
+            var inset = Style.spriteInset; // слева, сверху, справа, снизу
+            rect.offsetMin = new Vector2(-inset.x, -inset.w);
+            rect.offsetMax = new Vector2(inset.z, inset.y);
+        }
+
+        /// <summary>
+        /// Кнопка-карточка: card_idle, при наведении и нажатии — card_selected. Нажимается сама карточка, без тени.
+        /// </summary>
+        private RectTransform CreateCardButton(Transform parent, string name, string label, Action onClick)
+        {
+            var root = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(parent, false);
+
+            var back = CreateImage(root, "Back", _art.cardIdle != null ? Color.white : ButtonColor);
+            back.sprite = _art.cardIdle;
+            back.type = Image.Type.Sliced;
+            back.raycastTarget = false;
+            Stretch(back.rectTransform);
+            if (_art.cardIdle != null) SetSpriteInset(back.rectTransform);
+
+            var hit = CreateImage(root, "Hit", Color.clear);
+            Stretch(hit.rectTransform);
+            var button = hit.gameObject.AddComponent<Button>();
+            button.targetGraphic = back;
+            if (_art.cardIdle != null && _art.cardSelected != null)
+            {
+                button.transition = Selectable.Transition.SpriteSwap;
+                var sprites = button.spriteState;
+                sprites.highlightedSprite = _art.cardSelected;
+                sprites.pressedSprite = _art.cardSelected;
+                // После нажатия кнопка остаётся «выбранной» в EventSystem — пусть при этом выглядит обычной.
+                sprites.selectedSprite = _art.cardIdle;
+                sprites.disabledSprite = _art.cardIdle;
+                button.spriteState = sprites;
+            }
+            button.onClick.AddListener(() => onClick());
+
+            var text = CreateText(root, "Label", label, Style.buttonSize, ButtonFont != null ? FontStyle.Normal : FontStyle.Bold,
+                Ink(1f), TextAnchor.MiddleCenter, ButtonFont);
+            Stretch(text.rectTransform);
+            return root;
         }
 
         private void StartRound()
@@ -163,6 +274,7 @@ namespace CaveGame.Cards
             _animations.Clear();
             _lockedUntil = 0f;
             _summary.SetActive(false);
+            _grid.gameObject.SetActive(true);
             ClearTable();
 
             try
@@ -179,22 +291,27 @@ namespace CaveGame.Cards
                 Debug.LogError($"Карточки: {e.Message}", this);
                 _round = null;
                 _message.text = "Не получилось собрать раунд: в каталоге мало узлов с картинками.";
-                _counter.text = "";
+                _mistakes.text = "";
+                _pairs.text = "";
                 return;
             }
 
             _message.text = "";
-            Color select = visuals.gripColor;
-            for (int i = 0; i < _round.Left.Count; i++)
-            {
-                _left.Add(new CardView(_table, new CardRef(CardColumn.Left, i), _round.Left[i], select, OnCardClicked, BodyFont));
-            }
-            for (int i = 0; i < _round.Right.Count; i++)
-            {
-                _right.Add(new CardView(_table, new CardRef(CardColumn.Right, i), _round.Right[i], select, OnCardClicked, BodyFont));
-            }
-            RefreshCounter();
-            LayoutTable();
+            for (int i = 0; i < _round.Left.Count; i++) _left.Add(CreateCard(CardColumn.Left, i, _round.Left[i]));
+            for (int i = 0; i < _round.Right.Count; i++) _right.Add(CreateCard(CardColumn.Right, i, _round.Right[i]));
+            RefreshCounters();
+            LayoutScreen();
+        }
+
+        private CardView CreateCard(CardColumn column, int index, RoundCard card)
+        {
+            float tilt = CardMotion.RandomTilt(_random, Style.maxTilt);
+            var view = new CardView(_grid, new CardRef(column, index), card, _art, tilt, OnCardClicked, BodyFont);
+            // Места в сетке постоянные (в её координатах); на узком экране сетка уменьшается целиком.
+            var topLeft = CardGridLayout.CardTopLeftInGrid(column, index, Style);
+            view.Place(new Vector2(topLeft.x + Style.cardSize.x * 0.5f, -(topLeft.y + Style.cardSize.y * 0.5f)));
+            view.ShowNormal();
+            return view;
         }
 
         private void ClearTable()
@@ -205,26 +322,23 @@ namespace CaveGame.Cards
             _right.Clear();
         }
 
-        private void LayoutTable()
+        private void LayoutScreen()
         {
-            _laidOutFor = _safeArea.rect.size;
-            int rows = Mathf.Max(_left.Count, 1);
-            var layout = CardTableLayout.Compute(_table.rect.size, rows);
-            for (int i = 0; i < _left.Count; i++) _left[i].Place(layout.CardCenter(CardColumn.Left, i), layout.CardSize);
-            for (int i = 0; i < _right.Count; i++) _right[i].Place(layout.CardCenter(CardColumn.Right, i), layout.CardSize);
-            // Выделенная карточка остаётся выделенной и после пересчёта.
-            foreach (var view in AllViews())
-            {
-                if (_animations.ContainsKey(view) || !view.Root.gameObject.activeSelf) continue;
-                if (_round != null && _round.Selected.HasValue && _round.Selected.Value.Equals(view.Ref)) view.ShowSelected();
-                else view.ShowNormal();
-            }
-        }
+            var screen = _safeArea.rect.size;
+            _laidOutFor = screen;
+            var style = Style;
 
-        private IEnumerable<CardView> AllViews()
-        {
-            foreach (var view in _left) yield return view;
-            foreach (var view in _right) yield return view;
+            float inset = CardGridLayout.HeaderInset(screen.x, style);
+            Place(_mistakes.rectTransform, new Vector2(0f, 1f), new Vector2(inset, -style.mistakesTop),
+                new Vector2(CounterWidth, CounterHeight));
+            Place(_pairs.rectTransform, new Vector2(1f, 1f), new Vector2(-inset - CounterWidth, -style.pairsTop),
+                new Vector2(CounterWidth, CounterHeight));
+
+            int rows = Mathf.Max(_left.Count, 1);
+            var layout = CardGridLayout.Compute(screen, rows, style);
+            _grid.anchoredPosition = new Vector2(layout.GridTopLeft.x, -layout.GridTopLeft.y);
+            _grid.sizeDelta = layout.GridSize;
+            _grid.localScale = new Vector3(layout.Scale, layout.Scale, 1f);
         }
 
         private CardView ViewOf(CardRef card) => card.Column == CardColumn.Left ? _left[card.Index] : _right[card.Index];
@@ -237,33 +351,38 @@ namespace CaveGame.Cards
             switch (outcome.Result)
             {
                 case CardSelectResult.Selected:
-                    ViewOf(outcome.Pressed).ShowSelected();
+                    Animate(ViewOf(outcome.Pressed), v => SelectAnimation(v, true));
                     break;
                 case CardSelectResult.Deselected:
-                    ViewOf(outcome.Pressed).ShowNormal();
+                    Animate(ViewOf(outcome.Pressed), v => SelectAnimation(v, false));
                     break;
                 case CardSelectResult.Moved:
-                    ViewOf(outcome.Previous.Value).ShowNormal();
-                    ViewOf(outcome.Pressed).ShowSelected();
+                    Animate(ViewOf(outcome.Previous.Value), v => SelectAnimation(v, false));
+                    Animate(ViewOf(outcome.Pressed), v => SelectAnimation(v, true));
                     break;
                 case CardSelectResult.Match:
                 case CardSelectResult.RoundComplete:
                     Animate(ViewOf(outcome.Previous.Value), MatchAnimation);
                     Animate(ViewOf(outcome.Pressed), MatchAnimation);
+                    RefreshCounters();
                     if (outcome.Result == CardSelectResult.RoundComplete) StartCoroutine(ShowSummaryLater());
                     break;
                 case CardSelectResult.Mismatch:
-                    _lockedUntil = Time.unscaledTime + Mathf.Max(settings.highlightDuration, settings.shakeDuration);
+                    _lockedUntil = Time.unscaledTime + Style.MismatchDuration;
                     Animate(ViewOf(outcome.Previous.Value), MismatchAnimation);
                     Animate(ViewOf(outcome.Pressed), MismatchAnimation);
-                    RefreshCounter();
+                    RefreshCounters();
                     break;
             }
         }
 
-        private void RefreshCounter()
+        private void RefreshCounters()
         {
-            _counter.text = CardTexts.MistakeCounter(_round != null ? _round.MistakeCount : 0);
+            int mistakes = _round != null ? _round.MistakeCount : 0;
+            int total = _round != null ? _round.Left.Count : 0;
+            int found = _round != null ? total - _round.RemainingPairs : 0;
+            _mistakes.text = CardTexts.MistakeCounter(mistakes);
+            _pairs.text = CardTexts.PairsCounter(found, total);
         }
 
         private void Animate(CardView view, Func<CardView, IEnumerator> animation)
@@ -278,47 +397,74 @@ namespace CaveGame.Cards
             _animations.Remove(view);
         }
 
-        /// <summary>Верно: зелёная подсветка, затем карточка тает. Место на столе остаётся пустым.</summary>
+        /// <summary>Выделение и снятие выделения: плавный переход к card_selected и обратно.</summary>
+        private IEnumerator SelectAnimation(CardView view, bool select)
+        {
+            float duration = Style.selectDuration;
+            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+            {
+                float k = t / duration;
+                view.SetSelected(select ? k : 1f - k);
+                yield return null;
+            }
+            view.SetSelected(select ? 1f : 0f);
+        }
+
+        /// <summary>Верно: card_correct и штамп ✓, пауза, затем карточка тает. Место на столе остаётся пустым.</summary>
         private IEnumerator MatchAnimation(CardView view)
         {
+            var style = Style;
             view.ShowNormal();
-            view.ShowHighlight(CardView.MatchColor);
-            yield return Wait(settings.highlightDuration);
+            view.ShowVerdict(true);
+            yield return StampAnimation(view);
+            yield return Wait(style.verdictHold);
 
-            for (float t = 0f; t < settings.fadeDuration; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < style.fadeDuration; t += Time.unscaledDeltaTime)
             {
-                view.SetVanish(t / settings.fadeDuration);
+                view.SetFade(t / style.fadeDuration);
                 yield return null;
             }
             view.Hide();
         }
 
-        /// <summary>Неверно: красная подсветка и короткое покачивание, затем обычный вид.</summary>
+        /// <summary>Неверно: card_wrong и штамп ✗, покачивание, пауза, затем обычный вид без штампа.</summary>
         private IEnumerator MismatchAnimation(CardView view)
         {
+            var style = Style;
             view.ShowNormal();
-            view.ShowHighlight(visuals.errorColor);
-            float amplitude = settings.shakeStrength * view.Root.sizeDelta.x;
-            float duration = Mathf.Max(settings.shakeDuration, settings.highlightDuration);
+            view.ShowVerdict(false);
+            float duration = Mathf.Max(style.stampDuration, style.shakeDuration);
             for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
             {
-                float shake = t < settings.shakeDuration
-                    ? Mathf.Sin(t / settings.shakeDuration * Mathf.PI * 6f) * (1f - t / settings.shakeDuration)
-                    : 0f;
-                view.SetOffset(shake * amplitude);
+                view.SetStampScale(CardMotion.StampScale(t, style.stampDuration, style.stampStartScale));
+                view.SetShake(CardMotion.Shake(t, style.shakeDuration, style.shakeOscillations));
                 yield return null;
             }
-            view.ResetFrameColor(visuals.gripColor);
+            view.SetStampScale(1f);
+            view.SetShake(0f);
+            yield return Wait(style.verdictHold);
             view.ShowNormal();
+        }
+
+        private IEnumerator StampAnimation(CardView view)
+        {
+            var style = Style;
+            for (float t = 0f; t < style.stampDuration; t += Time.unscaledDeltaTime)
+            {
+                view.SetStampScale(CardMotion.StampScale(t, style.stampDuration, style.stampStartScale));
+                yield return null;
+            }
+            view.SetStampScale(1f);
         }
 
         private IEnumerator ShowSummaryLater()
         {
-            yield return Wait(settings.highlightDuration + settings.fadeDuration + 0.15f);
+            yield return Wait(Style.MatchDuration + 0.15f);
 
             var summary = _round.Summarize();
             _summaryMistakes.text = summary.MistakeCount == 0 ? CardTexts.NoMistakes : CardTexts.Mistakes(summary.MistakeCount);
             _summaryConfusions.text = summary.MistakeCount == 0 ? "" : CardTexts.Confusions(_round, summary);
+            _grid.gameObject.SetActive(false);
             _summary.SetActive(true);
         }
 

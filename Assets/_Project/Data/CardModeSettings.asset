@@ -13,7 +13,3 @@ MonoBehaviour:
   m_Name: CardModeSettings
   m_EditorClassIdentifier: CaveGame.Runtime::CaveGame.Cards.CardModeSettings
   pairCount: 4
-  highlightDuration: 0.35
-  fadeDuration: 0.25
-  shakeDuration: 0.35
-  shakeStrength: 0.05

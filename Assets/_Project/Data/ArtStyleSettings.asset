@@ -15,3 +15,61 @@ MonoBehaviour:
   headingFont: {fileID: 12800000, guid: fc4c73d504ef60741b91c25b6fe0aa90, type: 3}
   bodyFont: {fileID: 12800000, guid: 157175b7d6d561e4f80b199a0db86b1a, type: 3}
   buttonFont: {fileID: 12800000, guid: 6f4ba56fe3da03f45b8f5c9b0a1c40c1, type: 3}
+  cardsBackground: {fileID: 21300000, guid: bd54c6c7c0866904cb9b0462f8167762, type: 3}
+  cardIdle: {fileID: 21300000, guid: df3aaae3deb5cf74b913a0c3e9accda5, type: 3}
+  cardSelected: {fileID: 21300000, guid: 019b7215e16ad89458a382acdfe4de5a, type: 3}
+  cardCorrect: {fileID: 21300000, guid: 1e6f2a402797c524fb498ae3b9f66632, type: 3}
+  cardWrong: {fileID: 21300000, guid: 812b231e0f511bd49ac6d68b83d9aec6, type: 3}
+  stampCorrect: {fileID: 21300000, guid: 5eea7ed3d20114642ad8750bfabae77e, type: 3}
+  stampWrong: {fileID: 21300000, guid: 2c4bf667698eee64d9f6502840a88483, type: 3}
+  cards:
+    ink: {r: 0.18039216, g: 0.15686275, b: 0.11372549, a: 1}
+    subtitleAlpha: 0.7
+    counterAlpha: 0.75
+    underline: {r: 0.7529412, g: 0.22352941, b: 0.16862746, a: 0.6}
+    titleSize: 52
+    subtitleSize: 24
+    cardTextSize: 27
+    cardTextMinSize: 20
+    counterSize: 24
+    buttonSize: 28
+    summaryTextSize: 32
+    titleTop: 120
+    underlineY: 202
+    underlineWidthFactor: 0.65
+    underlineThickness: 3
+    underlineWobble: 1.5
+    subtitleTop: 212
+    mistakesTop: 142
+    pairsTop: 152
+    headerInsetFraction: 0.172
+    headerInsetMin: 40
+    headerInsetMax: 330
+    menuButtonPosition: {x: 28, y: 18}
+    menuButtonSize: {x: 200, y: 110}
+    cardSize: {x: 440, y: 150}
+    columnPitch: 540
+    rowPitch: 172
+    tableTop: 282
+    tableBottom: 132
+    sideMargin: 40
+    maxGridScale: 1
+    spriteInset: {x: 30, y: 44, z: 50, w: 36}
+    picturePadding: 9
+    textPadding: 18
+    selectedLift: 8
+    maxTilt: 1
+    stampSize: 80
+    summaryCardSize: {x: 860, y: 560}
+    summaryButtonSize: {x: 340, y: 110}
+    selectDuration: 0.1
+    stampDuration: 0.12
+    stampStartScale: 1.4
+    correctStampAngle: -12
+    wrongStampAngle: 10
+    verdictHold: 0.25
+    fadeDuration: 0.35
+    shakeDuration: 0.35
+    shakeOscillations: 3
+    shakeAngle: 3
+    shakeOffset: 6

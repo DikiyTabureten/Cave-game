@@ -4,7 +4,8 @@ using UnityEngine;
 namespace CaveGame.EditorTools
 {
     /// <summary>
-    /// Ассет <see cref="ArtStyleSettings"/>: создаётся со шрифтами по умолчанию, правки в инспекторе сохраняются.
+    /// Ассет <see cref="ArtStyleSettings"/>: создаётся со шрифтами и спрайтами по умолчанию,
+    /// правки в инспекторе сохраняются.
     /// </summary>
     public static class ArtStyleAssets
     {
@@ -13,6 +14,7 @@ namespace CaveGame.EditorTools
         public const string HeadingFontPath = FontsFolder + "Bitter-Bold.ttf";
         public const string BodyFontPath = FontsFolder + "FiraSans-Regular.ttf";
         public const string ButtonFontPath = FontsFolder + "FiraSans-Medium.ttf";
+        public const string CardsBackgroundPath = BackgroundImport.Folder + "bg_cards_notebook.png";
 
         public static ArtStyleSettings CreateOrLoadSettings()
         {
@@ -25,6 +27,13 @@ namespace CaveGame.EditorTools
             changed |= Fill(ref settings.headingFont, HeadingFontPath);
             changed |= Fill(ref settings.bodyFont, BodyFontPath);
             changed |= Fill(ref settings.buttonFont, ButtonFontPath);
+            changed |= Fill(ref settings.cardsBackground, CardsBackgroundPath);
+            changed |= Fill(ref settings.cardIdle, CardSpriteImport.Folder + "card_idle.png");
+            changed |= Fill(ref settings.cardSelected, CardSpriteImport.Folder + "card_selected.png");
+            changed |= Fill(ref settings.cardCorrect, CardSpriteImport.Folder + "card_correct.png");
+            changed |= Fill(ref settings.cardWrong, CardSpriteImport.Folder + "card_wrong.png");
+            changed |= Fill(ref settings.stampCorrect, CardSpriteImport.Folder + "stamp_correct.png");
+            changed |= Fill(ref settings.stampWrong, CardSpriteImport.Folder + "stamp_wrong.png");
 
             if (created) AssetDatabase.CreateAsset(settings, SettingsPath);
             else if (changed) EditorUtility.SetDirty(settings);
@@ -32,11 +41,11 @@ namespace CaveGame.EditorTools
             return settings;
         }
 
-        private static bool Fill(ref Font field, string path)
+        private static bool Fill<T>(ref T field, string path) where T : Object
         {
             if (field != null) return false;
-            field = AssetDatabase.LoadAssetAtPath<Font>(path);
-            if (field == null) Debug.LogWarning($"Шрифт не найден: {path}");
+            field = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (field == null) Debug.LogWarning($"Ассет не найден: {path}");
             return field != null;
         }
     }

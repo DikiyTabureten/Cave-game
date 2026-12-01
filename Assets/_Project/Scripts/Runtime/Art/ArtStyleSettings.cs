@@ -1,10 +1,11 @@
+using CaveGame.Cards;
 using UnityEngine;
 
 namespace CaveGame
 {
     /// <summary>
-    /// Настройки графики «полевого блокнота». Пока — шрифты интерфейса:
-    /// Bitter Bold для заголовков, Fira Sans Regular для текста, Fira Sans Medium для кнопок.
+    /// Настройки графики «полевого блокнота»: шрифты интерфейса (Bitter Bold для заголовков,
+    /// Fira Sans Regular для текста, Fira Sans Medium для кнопок) и стиль экрана «Карточки».
     /// Шрифты динамические (TTF с данными в сборке), работают в WebGL и на телефоне.
     /// </summary>
     [CreateAssetMenu(menuName = "Cave Game/Art Style Settings", fileName = "ArtStyleSettings")]
@@ -26,6 +27,21 @@ namespace CaveGame
 
         [Tooltip("Кнопки: Fira Sans Medium")]
         public Font buttonFont;
+
+        [Header("Экран «Карточки»: спрайты")]
+        [Tooltip("Фон: страница блокнота, bg_cards_notebook")]
+        public Sprite cardsBackground;
+        [Tooltip("Карточка по состояниям, 9-slice")]
+        public Sprite cardIdle;
+        public Sprite cardSelected;
+        public Sprite cardCorrect;
+        public Sprite cardWrong;
+        [Tooltip("Штампы ✓ и ✗")]
+        public Sprite stampCorrect;
+        public Sprite stampWrong;
+
+        [Tooltip("Цвета, размеры, сетка и анимации экрана «Карточки»")]
+        public CardArtStyle cards = new CardArtStyle();
 
         // Без настроек (или без шрифта в них) возвращается null: UiFactory тогда берёт встроенный шрифт.
         public static Font Heading(ArtStyleSettings settings) => settings != null ? settings.headingFont : null;

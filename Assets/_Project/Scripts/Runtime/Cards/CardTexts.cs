@@ -6,6 +6,7 @@ namespace CaveGame.Cards
     public static class CardTexts
     {
         public const string RoundTitle = "Узнай узел";
+        public const string RoundTask = "Выбери узел слева и его название справа";
         public const string SummaryTitle = "Раунд пройден";
         public const string NoMistakes = "Без ошибок!";
         public const string MenuButton = "В меню";
@@ -14,8 +15,11 @@ namespace CaveGame.Cards
         /// <summary>Сколько пар путаницы показывать в итоге.</summary>
         public const int MaxConfusionsShown = 2;
 
-        /// <summary>Счётчик на экране раунда: «Ошибок: 3».</summary>
-        public static string MistakeCounter(int count) => $"Ошибок: {count}";
+        /// <summary>Счётчик на экране раунда: «Ошибки: 3».</summary>
+        public static string MistakeCounter(int count) => $"Ошибки: {count}";
+
+        /// <summary>Счётчик угаданных пар: «Пары: 1 / 4».</summary>
+        public static string PairsCounter(int found, int total) => $"Пары: {found} / {total}";
 
         /// <summary>«1 ошибка», «3 ошибки», «5 ошибок».</summary>
         public static string Mistakes(int count) =>

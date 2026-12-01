@@ -10,7 +10,7 @@ namespace CaveGame.Tests
 {
     /// <summary>
     /// Экран «Карточки» без сцены: каталог и настройки по умолчанию грузятся, раунд собирается,
-    /// раскладка помещается на экран, тексты итога.
+    /// тексты итога. Раскладка стола — в <see cref="CardArtTests"/>.
     /// </summary>
     public class CardScreenTests
     {
@@ -62,45 +62,6 @@ namespace CaveGame.Tests
             }
         }
 
-        // Холст 1920×1080, Match 0.5: ПК 16:9 — 1920×1080; телефон 1080×2340 вертикально — около 978×2120.
-        private static IEnumerable<TestCaseData> Screens()
-        {
-            yield return new TestCaseData(new Vector2(1920f, 1080f)).SetName("Layout_Fits_Pc16x9");
-            yield return new TestCaseData(new Vector2(978f, 2120f)).SetName("Layout_Fits_PhonePortrait");
-            yield return new TestCaseData(new Vector2(1600f, 1200f)).SetName("Layout_Fits_Tablet4x3");
-        }
-
-        [TestCaseSource(nameof(Screens))]
-        public void Layout_FourPairs_FitsWithoutScrolling_AndFingerSized(Vector2 screen)
-        {
-            var area = CardTableLayout.TableArea(screen);
-            var layout = CardTableLayout.Compute(area, 4);
-
-            Assert.That(layout.CardSize.y, Is.GreaterThanOrEqualTo(CardTableLayout.MinCardHeight), "высота под палец");
-            Assert.That(layout.CardSize.x, Is.GreaterThanOrEqualTo(CardTableLayout.MinCardHeight), "ширина под палец");
-            Assert.That(layout.TableSize.x, Is.LessThanOrEqualTo(area.x + 1e-3f), "по ширине помещается");
-            Assert.That(layout.TableSize.y, Is.LessThanOrEqualTo(area.y + 1e-3f), "по высоте помещается");
-
-            // Карточки не налезают друг на друга и лежат внутри стола.
-            var rects = new List<Rect>();
-            for (int row = 0; row < 4; row++)
-            {
-                foreach (var column in new[] { CardColumn.Left, CardColumn.Right })
-                {
-                    var center = layout.CardCenter(column, row);
-                    var rect = new Rect(center - layout.CardSize * 0.5f, layout.CardSize);
-                    Assert.That(Mathf.Abs(rect.xMin), Is.LessThanOrEqualTo(layout.TableSize.x * 0.5f + 1e-3f));
-                    Assert.That(Mathf.Abs(rect.yMin), Is.LessThanOrEqualTo(layout.TableSize.y * 0.5f + 1e-3f));
-                    foreach (var other in rects) Assert.IsFalse(rect.Overlaps(other), "карточки не перекрываются");
-                    rects.Add(rect);
-                }
-            }
-
-            // Левый столбец левее правого, первая строка сверху.
-            Assert.Less(layout.CardCenter(CardColumn.Left, 0).x, layout.CardCenter(CardColumn.Right, 0).x);
-            Assert.Greater(layout.CardCenter(CardColumn.Left, 0).y, layout.CardCenter(CardColumn.Left, 3).y);
-        }
-
         [Test]
         public void SummaryText_NoMistakes()
         {
@@ -137,8 +98,8 @@ namespace CaveGame.Tests
         [Test]
         public void MistakeCounter_Text()
         {
-            Assert.AreEqual("Ошибок: 0", CardTexts.MistakeCounter(0));
-            Assert.AreEqual("Ошибок: 3", CardTexts.MistakeCounter(3));
+            Assert.AreEqual("Ошибки: 0", CardTexts.MistakeCounter(0));
+            Assert.AreEqual("Ошибки: 3", CardTexts.MistakeCounter(3));
             Assert.AreEqual("1 ошибка", CardTexts.Mistakes(1));
             Assert.AreEqual("3 ошибки", CardTexts.Mistakes(3));
             Assert.AreEqual("5 ошибок", CardTexts.Mistakes(5));

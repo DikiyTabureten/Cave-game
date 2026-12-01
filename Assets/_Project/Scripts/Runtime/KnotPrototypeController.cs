@@ -144,6 +144,7 @@ namespace CaveGame
             FitCamera();
             HandleInput();
             Render();
+            _hud.Tick(Time.unscaledDeltaTime);
 
             if (_ink != null)
             {
@@ -286,7 +287,7 @@ namespace CaveGame
         private void RefreshStepText()
         {
             int index = Mathf.Min(_session.CurrentStepIndex, _knot.steps.Count - 1);
-            _hud.ShowStep(index, _knot.steps.Count, _knot.steps[index].hint, visuals.SegmentColor(index));
+            _hud.ShowStep(index, _knot.steps.Count, _knot.steps[index].hint);
         }
 
         private Vector2 ScreenToKnot(Vector2 screen)

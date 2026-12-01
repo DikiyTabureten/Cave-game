@@ -55,6 +55,9 @@ namespace CaveGame
         [Header("Сцена вязки: пунктир пути, шевроны, мишень, маркер конца")]
         public GuideStyle guide = new GuideStyle();
 
+        [Header("Сцена вязки: подсказка шага и кнопка «Меню» на карточках")]
+        public HudStyle hud = new HudStyle();
+
         // Без настроек (или без шрифта в них) возвращается null: UiFactory тогда берёт встроенный шрифт.
         public static Font Heading(ArtStyleSettings settings) => settings != null ? settings.headingFont : null;
         public static Font Body(ArtStyleSettings settings) => settings != null ? settings.bodyFont : null;

@@ -112,3 +112,38 @@ MonoBehaviour:
     targetPulsePeriod: 1.2
     endDiameter: 44
     endGrabScale: 1.15
+  hud:
+    tape: {fileID: 21300000, guid: 8103ba20072531a4a9b4336f957570e9, type: 3}
+    pill: {fileID: 21300000, guid: 59fc4c368afd6954592d89792c6d3096, type: 3}
+    ink: {r: 0.18039216, g: 0.15686275, b: 0.11372549, a: 1}
+    pillColor: {r: 0.18431373, g: 0.47843137, b: 0.23137255, a: 1}
+    pillTextColor: {r: 1, g: 1, b: 1, a: 1}
+    hintPosition: {x: 236, y: 96}
+    hintWidth: 820
+    hintMinHeight: 170
+    hintRotation: -1
+    hintPadding: {x: 30, y: 24, z: 30, w: 26}
+    pillGap: 8
+    textGap: 12
+    titleSize: 46
+    pillTextSize: 22
+    hintTextSize: 26
+    hintTextMinSize: 22
+    hintLineSpacing: 1.3
+    hintMaxLines: 3
+    pillHeight: 34
+    pillPadding: 18
+    tapeSize: {x: 130, y: 34}
+    tapeRotation: -4
+    tapeOverlap: 16
+    menuPosition: {x: 1610, y: 105}
+    menuSize: {x: 200, y: 74}
+    menuRotation: 1.5
+    menuTextSize: 30
+    narrowMargin: 24
+    narrowGap: 16
+    fadeOutDuration: 0.1
+    appearDuration: 0.15
+    appearStartScale: 0.96
+    pillPopDuration: 0.15
+    pillPopScale: 1.15

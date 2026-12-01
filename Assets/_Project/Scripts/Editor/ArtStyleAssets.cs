@@ -42,6 +42,10 @@ namespace CaveGame.EditorTools
             changed |= Fill(ref settings.guide.endFill, GuideSpriteImport.EndFillPath);
             changed |= Fill(ref settings.guide.endOutline, GuideSpriteImport.EndOutlinePath);
 
+            settings.hud ??= new HudStyle();
+            changed |= Fill(ref settings.hud.tape, UiSpriteImport.TapePath);
+            changed |= Fill(ref settings.hud.pill, UiSpriteImport.PillPath);
+
             // Материалы стиля «тушь + заливка» — на шейдере линий игры.
             if (settings.inkHatchMaterial == null || settings.ropeLayMaterial == null)
             {

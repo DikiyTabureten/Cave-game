@@ -6,7 +6,7 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка (концом), Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый, Брамшкотовый,
-    /// Грейпвайн, Стремя одним концом, Восьмёрка одним концом, Восьмёрка-проводник, Девятка, Рифовый, Заячьи уши, Австрийский проводник; «Проверь себя»: Штык, Восьмёрка одним концом и Грейпвайн на обмотке. Дальше в каждой вкладке — узлы, добавленные
+    /// Грейпвайн, Стремя одним концом, Восьмёрка одним концом, Восьмёрка-проводник, Девятка, Рифовый, Заячьи уши, Австрийский проводник; «Проверь себя»: первые шесть узлов свободно, затем Штык, Восьмёрка одним концом и Грейпвайн на обмотке. Дальше в каждой вкладке — узлы, добавленные
     /// в каталог вручную, в своём порядке.
     /// </summary>
     public static class KnotCatalogBuilder
@@ -52,7 +52,7 @@ namespace CaveGame.EditorTools
             // Узел, переехавший в другую вкладку, из старой убирается.
             catalog.knots = Merge(ordered, catalog.knots, selfCheck);
             catalog.selfCheckKnots = Merge(selfCheck, catalog.selfCheckKnots, ordered);
-            catalog.freeFigureEight = AssetDatabase.LoadAssetAtPath<KnotDefinition>(FigureEightRecipe.AssetPath);
+            catalog.freeKnots = ordered.GetRange(0, 6);
 
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();

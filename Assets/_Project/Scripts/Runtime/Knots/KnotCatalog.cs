@@ -9,7 +9,7 @@ namespace CaveGame
         /// <summary>Обучение: игрок ведёт верёвку по пунктиру.</summary>
         Training,
 
-        /// <summary>«Проверь себя»: свободная восьмёрка и задания с обмотками.</summary>
+        /// <summary>«Проверь себя»: свободная вязка и задания с обмотками.</summary>
         SelfCheck
     }
 
@@ -25,11 +25,11 @@ namespace CaveGame
         [Tooltip("Вкладка «Проверь себя»")]
         public List<KnotDefinition> selfCheckKnots = new List<KnotDefinition>();
 
-        [Tooltip("Образец для свободной вязки в начале вкладки «Проверь себя»")]
-        public KnotDefinition freeFigureEight;
+        [Tooltip("Образцы для свободной вязки в начале вкладки «Проверь себя»")]
+        public List<KnotDefinition> freeKnots = new List<KnotDefinition>();
 
         public bool IsFree(KnotMode mode, KnotDefinition knot) =>
-            mode == KnotMode.SelfCheck && knot != null && knot == freeFigureEight;
+            mode == KnotMode.SelfCheck && knot != null && freeKnots.Contains(knot);
 
         /// <summary>Узлы вкладки «Обучение» без пустых слотов.</summary>
         public List<KnotDefinition> AvailableKnots => Available(KnotMode.Training);
@@ -39,7 +39,11 @@ namespace CaveGame
         {
             var source = mode == KnotMode.SelfCheck ? selfCheckKnots : knots;
             var result = new List<KnotDefinition>(source.Count);
-            if (IsFree(mode, freeFigureEight)) result.Add(freeFigureEight);
+            if (mode == KnotMode.SelfCheck)
+            {
+                foreach (var knot in freeKnots)
+                    if (knot != null) result.Add(knot);
+            }
             foreach (var knot in source)
             {
                 if (knot != null && !IsFree(mode, knot)) result.Add(knot);

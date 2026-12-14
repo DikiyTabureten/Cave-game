@@ -52,7 +52,10 @@ namespace CaveGame
                 _directions[i] = a.x * b.y > a.y * b.x ? 1 : -1;
             }
 
-            var tail = layout.Rope.End - knot.crossings[Count - 1].position;
+            // У шкотового хвост за петлёй загибается в сторону. Достаточно выйти из петли вверх.
+            var tail = Other != null && !IsBar && knot.strands[1].IsFixedBight
+                ? Tangent(layout.Rope, _later[Count - 1])
+                : layout.Rope.End - knot.crossings[Count - 1].position;
             _exit = Mathf.Abs(tail.x) > Mathf.Abs(tail.y)
                 ? Vector2.right * Mathf.Sign(tail.x) : Vector2.up * Mathf.Sign(tail.y);
             _hints = Hints();

@@ -162,7 +162,8 @@ namespace CaveGame
                 TextAnchor.LowerLeft);
             Place(title.rectTransform, new Vector2(0, 1), new Vector2(140, -12), new Vector2(CardWidth - 170, 62));
 
-            string subtitle = catalog.IsFree(mode, knot) ? "Свободная вязка  •  Над / Под" : RussianText.Steps(knot.steps.Count);
+            string subtitle = catalog.IsFree(mode, knot) ? "Свободная вязка  •  Над / Под"
+                : (mode == KnotMode.SelfCheck ? "Обмотки  •  " : "") + RussianText.Steps(knot.steps.Count);
             var steps = CreateText(card.transform, "Steps", subtitle, 28, FontStyle.Normal,
                 MutedTextColor, TextAnchor.UpperLeft);
             Place(steps.rectTransform, new Vector2(0, 1), new Vector2(140, -78), new Vector2(CardWidth - 170, 40));

@@ -73,6 +73,8 @@ namespace CaveGame.Tests
                             if (game.Crossings.Count != before) view.Render(100);
                         }
                         Assert.AreEqual(7, game.Crossings.Count - count);
+                        for (int i = 0; i < 7; i++)
+                            Assert.AreEqual(i % 2 == 1, game.Crossings[count + i].Over, $"Встречный проход {i + 1}");
                     }
                     Assert.IsTrue(game.Completed, game.Message);
                     view.Render(100);
@@ -122,6 +124,26 @@ namespace CaveGame.Tests
             game.Move(new Vector2(x2, y2));
             Assert.IsTrue(game.HasError, game.Message);
             Assert.AreEqual(0, game.Crossings.Count);
+        }
+
+        [Test]
+        public void SheetBendFinishesWhenPulledUpThroughLastBranch()
+        {
+            var knot = Load("SheetBend");
+            var game = new FreeKnotSession(knot);
+            game.SetAutomatic(true);
+            game.Grab(game.End);
+            foreach (var step in knot.TraceSteps)
+                foreach (var point in step.points)
+                {
+                    if (!game.CanChoose) break;
+                    game.Move(point);
+                }
+
+            Assert.AreEqual(7, game.Crossings.Count);
+            Assert.IsFalse(game.Completed);
+            game.Move(game.End + Vector2.up * 1.3f);
+            Assert.IsTrue(game.Completed, game.Message);
         }
 
         [Test]

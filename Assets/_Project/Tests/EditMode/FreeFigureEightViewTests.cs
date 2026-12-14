@@ -18,8 +18,9 @@ namespace CaveGame.Tests
             _root = new GameObject("Free", typeof(RectTransform));
             var knot = AssetDatabase.LoadAssetAtPath<KnotDefinition>("Assets/_Project/Data/Knots/FigureEight.asset");
             _game = new FreeFigureEight(knot);
+            var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/LineUnlit.mat");
             _view = new FreeFigureEightView(_root.transform, (RectTransform)_root.transform, _game,
-                new KnotVisualSettings(), null, null, 1);
+                new KnotVisualSettings(), material, null, 1, new KnotLayout(knot));
             _view.Render(100);
         }
 
@@ -31,6 +32,60 @@ namespace CaveGame.Tests
 
         private LineRenderer Line(string name) =>
             _root.GetComponentsInChildren<LineRenderer>().Single(l => l.name == name);
+
+        [Test]
+        public void SettingsCanBeChangedIndependentlyAndDoNotRestrictMovement()
+        {
+            Assert.IsFalse(_view.ShowGuide);
+            Assert.IsTrue(Action("Over").interactable);
+            Action("ShowGuide").onClick.Invoke();
+            _view.Render(100);
+            Assert.IsTrue(Line("Dash").enabled);
+            Assert.IsFalse(_game.Automatic);
+            _game.Grab(_game.End);
+            var away = _game.End + Vector2.up * 2;
+            _game.Move(away);
+            _game.Release();
+            Assert.AreEqual(away, _game.End);
+            Assert.IsFalse(_game.HasError);
+
+            Action("AutoLayer").onClick.Invoke();
+            _view.Render(100);
+            Assert.IsTrue(_game.Automatic && Line("Dash").enabled);
+            Assert.IsFalse(Action("Over").interactable || Action("Under").interactable);
+            Action("ShowGuide").onClick.Invoke();
+            _view.Render(100);
+            Assert.IsFalse(Line("Dash").enabled);
+            Assert.IsTrue(_game.Automatic);
+            Assert.AreEqual(away, _game.End);
+            Assert.IsTrue(_root.transform.Find("FreeEnd/Fill").GetComponent<SpriteRenderer>().enabled);
+            Action("AutoLayer").onClick.Invoke();
+            _view.Render(100);
+            Assert.IsTrue(Action("Over").interactable && Action("Under").interactable);
+        }
+
+        [Test]
+        public void GuideAdvancesAtCrossingsAndRewindsOnUndo()
+        {
+            Action("ShowGuide").onClick.Invoke();
+            _view.Render(100);
+            var dash = Line("Dash");
+            var firstTarget = dash.GetPosition(dash.positionCount - 1);
+            _game.Grab(_game.End);
+            _game.Move(new Vector2(2, 0));
+            _game.Move(new Vector2(2, 2));
+            _game.Move(new Vector2(-1, 2));
+            _game.Move(new Vector2(-1, -1));
+            _game.Choose(true);
+            _view.Render(100);
+            Assert.AreNotEqual(firstTarget, dash.GetPosition(dash.positionCount - 1));
+            _game.Undo();
+            _view.Render(100);
+            Assert.AreEqual(firstTarget, dash.GetPosition(dash.positionCount - 1));
+            _game.Reset();
+            _view.Render(100);
+            Assert.IsTrue(dash.enabled);
+        }
 
         [Test]
         public void SmallMotionMovesLastRenderedVertexAndMarkerTogether()

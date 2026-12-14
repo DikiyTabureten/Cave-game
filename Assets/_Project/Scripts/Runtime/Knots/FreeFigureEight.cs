@@ -64,6 +64,7 @@ namespace CaveGame
         public bool Waiting => _question.HasValue;
         public bool HasError => _error != null;
         public bool CanUndo => _history.Count > 0;
+        public bool Automatic { get; private set; }
         public bool? SelectedOver { get; private set; }
         public int Step => _crossings.Count == 4 ? 3 : Mathf.Min(_crossings.Count, 2);
 
@@ -75,7 +76,9 @@ namespace CaveGame
                 if (Waiting) return "Как провести конец? Выбери «Над» или «Под», затем снова возьми конец.";
                 switch (_crossings.Count)
                 {
-                    case 0: return "Потяни за конец и нарисуй петлю справа. На пересечении выбери слой.";
+                    case 0: return Automatic
+                        ? "Потяни за конец и нарисуй петлю справа. Слой выберется автоматически."
+                        : "Потяни за конец и нарисуй петлю справа. На пересечении выбери слой.";
                     case 1: return "Обведи конец вокруг коренной части слева. Пересеки её.";
                     case 2: return "Введи конец в первую петлю через ближнюю ветвь.";
                     case 3: return "Выведи конец из петли через другую ветвь.";
@@ -142,7 +145,8 @@ namespace CaveGame
                     Append(next);
                     End = _sample = next;
                     _question = hit;
-                    if (SelectedOver.HasValue) Choose(SelectedOver.Value);
+                    if (Automatic) AcceptCrossing(ExpectedOver);
+                    else if (SelectedOver.HasValue) Choose(SelectedOver.Value);
                     if (Waiting)
                     {
                         Holding = false;
@@ -165,9 +169,19 @@ namespace CaveGame
             End = target;
         }
 
+        private bool ExpectedOver => _knot.crossings[_crossings.Count].isOver;
+
+        public void SetAutomatic(bool enabled)
+        {
+            if (Automatic == enabled) return;
+            Automatic = enabled;
+            SelectedOver = null;
+            if (Automatic && Waiting) AcceptCrossing(ExpectedOver);
+        }
+
         public void Choose(bool over)
         {
-            if (Completed || _crossings.Count >= 4) return;
+            if (Automatic || Completed || _crossings.Count >= 4) return;
             if (!Waiting)
             {
                 SelectedOver = SelectedOver == over ? (bool?)null : over;
@@ -175,7 +189,7 @@ namespace CaveGame
             }
 
             SelectedOver = null;
-            if (_knot.crossings[_crossings.Count].isOver != over)
+            if (ExpectedOver != over)
             {
                 _error = over ? "Здесь конец должен пройти под верёвкой. Попробуй ещё раз."
                               : "Здесь конец должен пройти над верёвкой. Попробуй ещё раз.";
@@ -183,6 +197,11 @@ namespace CaveGame
             }
 
             Remember();
+            AcceptCrossing(over);
+        }
+
+        private void AcceptCrossing(bool over)
+        {
             var hit = _question.Value;
             _crossings.Add(new Crossing(hit.Earlier, hit.Later, hit.Position, over, hit.Direction));
             _question = null;
@@ -200,7 +219,10 @@ namespace CaveGame
         public void Undo()
         {
             if (!CanUndo) return;
-            var prior = _history.Pop();
+            // После переключения пропускаем старые паузы ручного выбора.
+            Checkpoint prior;
+            do { prior = _history.Pop(); }
+            while (Automatic && prior.Question.HasValue && CanUndo);
             _points.RemoveRange(prior.Points, _points.Count - prior.Points);
             _lengths.RemoveRange(prior.Points, _lengths.Count - prior.Points);
             _crossings.RemoveRange(prior.Answers, _crossings.Count - prior.Answers);
@@ -210,6 +232,26 @@ namespace CaveGame
             _error = null;
             SelectedOver = null;
             Holding = Completed = false;
+        }
+
+        /// <summary>Участки образца для подсказки. В проверке движения они не участвуют.</summary>
+        public Polyline[] BuildGuides(KnotLayout layout)
+        {
+            var paths = new Polyline[_knot.crossings.Count + 1];
+            var buffer = new List<Vector2>();
+            float start = layout.ToRopeDistance(0, 0f);
+            for (int i = 0; i < _knot.crossings.Count; i++)
+            {
+                var hit = _knot.crossings[i];
+                float crossing = layout.ToRopeDistance(hit.stepIndex, hit.distance);
+                // Мишень чуть за ветвью, чтобы игрок прошёл её целиком.
+                layout.Rope.CopyRange(start, crossing + 0.45f, buffer);
+                paths[i] = new Polyline(buffer);
+                start = crossing;
+            }
+            layout.Rope.CopyRange(start, layout.Rope.Length, buffer);
+            paths[paths.Length - 1] = new Polyline(buffer);
+            return paths;
         }
 
         private void Append(Vector2 point)

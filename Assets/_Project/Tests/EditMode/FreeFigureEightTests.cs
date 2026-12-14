@@ -17,6 +17,76 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void AutomaticAnswersFollowRecipeWithoutStoppingOrRegrabbing()
+        {
+            Assert.IsFalse(_game.Automatic);
+            _game.Choose(false);
+            _game.SetAutomatic(true);
+            Assert.IsNull(_game.SelectedOver);
+            _game.Choose(false);
+            Assert.IsNull(_game.SelectedOver);
+            _game.Grab(_game.End);
+            foreach (var step in _knot.TraceSteps)
+                foreach (var point in step.points)
+                    _game.Move(point);
+            Assert.IsTrue(_game.Completed, _game.Message);
+            Assert.AreEqual(4, _game.Crossings.Count);
+            for (int i = 0; i < 4; i++)
+                Assert.AreEqual(_knot.crossings[i].isOver, _game.Crossings[i].Over);
+            _game.Reset();
+            Assert.IsTrue(_game.Automatic);
+        }
+
+        [Test]
+        public void AutomaticResolvesPendingErrorAndCanBeSwitchedOffMidAttempt()
+        {
+            Loop();
+            var end = _game.End;
+            _game.Choose(false);
+            Assert.IsTrue(_game.HasError);
+            _game.SetAutomatic(true);
+            Assert.IsFalse(_game.Waiting || _game.HasError);
+            Assert.AreEqual(end, _game.End);
+            Assert.IsTrue(_game.Crossings[0].Over);
+            _game.SetAutomatic(false);
+            Assert.IsTrue(_game.Grab(end));
+            _game.Move(new Vector2(-1, -1));
+            _game.Move(new Vector2(-4, -1));
+            _game.Move(new Vector2(-4, 1));
+            Assert.IsTrue(_game.Waiting);
+            Assert.AreEqual(1, _game.Crossings.Count);
+        }
+
+        [Test]
+        public void AutomaticStillRejectsWrongBranchAndUndoNeverRequiresManualAnswer()
+        {
+            _game.SetAutomatic(true);
+            Loop();
+            _game.Move(new Vector2(1, -1));
+            _game.Move(new Vector2(1, 1));
+            Assert.IsTrue(_game.HasError);
+            _game.Undo();
+            Assert.IsFalse(_game.HasError || _game.Waiting);
+            Assert.AreEqual(1, _game.Crossings.Count);
+            _game.Undo();
+            Assert.IsFalse(_game.Waiting);
+            Assert.AreEqual(0, _game.Crossings.Count);
+            Assert.IsTrue(_game.Automatic);
+        }
+
+        [Test]
+        public void AutomaticUndoSkipsOldManualQuestions()
+        {
+            Loop();
+            _game.Choose(true);
+            _game.SetAutomatic(true);
+            _game.Undo();
+            Assert.IsFalse(_game.Waiting);
+            Assert.AreEqual(0, _game.Crossings.Count);
+            Assert.IsTrue(_game.Grab(_game.End));
+        }
+
+        [Test]
         public void LiveTipTracksSmallMovesAndRegrabDoesNotDraw()
         {
             var start = _game.End;

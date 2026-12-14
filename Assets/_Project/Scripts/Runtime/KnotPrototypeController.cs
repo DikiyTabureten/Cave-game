@@ -40,6 +40,8 @@ namespace CaveGame
         private string _freeHint;
         private bool _freeComplete;
         private const float FreeBottom = 0.18f;
+        private const string FreeGuideKey = "CaveGame.FreeFigureEight.ShowGuide";
+        private const string FreeAutoKey = "CaveGame.FreeFigureEight.AutoLayer";
         private Vector2 _grabOffset;
         private KnotLayout _layout;
         private KnotRopeView _ropeView;
@@ -88,8 +90,11 @@ namespace CaveGame
             if (catalog.IsFree(KnotSelection.Mode, _knot))
             {
                 _free = new FreeFigureEight(_knot, mobile ? mobileToleranceMultiplier : 1f);
+                _free.SetAutomatic(PlayerPrefs.GetInt(FreeAutoKey, 0) != 0);
                 _freeView = new FreeFigureEightView(transform, UiFactory.CreateCanvas(transform, "FreeUI"), _free,
-                    visuals, lineMaterial, artStyle, mobile ? visuals.mobileGripScale : 1f);
+                    visuals, lineMaterial, artStyle, mobile ? visuals.mobileGripScale : 1f, _layout);
+                _freeView.ShowGuide = PlayerPrefs.GetInt(FreeGuideKey, 0) != 0;
+                _freeView.SettingsChanged += SaveFreeSettings;
                 CreateHudAndInk();
                 return;
             }
@@ -121,6 +126,13 @@ namespace CaveGame
             CreateHudAndInk();
             _pointer = _session.EndPosition;
             RefreshStepText();
+        }
+
+        private void SaveFreeSettings()
+        {
+            PlayerPrefs.SetInt(FreeGuideKey, _freeView.ShowGuide ? 1 : 0);
+            PlayerPrefs.SetInt(FreeAutoKey, _free.Automatic ? 1 : 0);
+            PlayerPrefs.Save();
         }
 
         private void CreateHudAndInk()

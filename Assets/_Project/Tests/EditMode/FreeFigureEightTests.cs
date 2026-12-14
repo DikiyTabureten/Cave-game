@@ -1,0 +1,198 @@
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace CaveGame.Tests
+{
+    public class FreeFigureEightTests
+    {
+        private KnotDefinition _knot;
+        private FreeFigureEight _game;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _knot = AssetDatabase.LoadAssetAtPath<KnotDefinition>("Assets/_Project/Data/Knots/FigureEight.asset");
+            _game = new FreeFigureEight(_knot);
+        }
+
+        [Test]
+        public void LiveTipTracksSmallMovesAndRegrabDoesNotDraw()
+        {
+            var start = _game.End;
+            Assert.IsFalse(_game.Grab(start + Vector2.up * 2));
+            _game.Move(Vector2.zero);
+            Assert.AreEqual(start, _game.End);
+            Assert.IsTrue(_game.Grab(start));
+            _game.Move(start + Vector2.right * 0.01f);
+            var end = _game.End;
+            Assert.AreEqual(start + Vector2.right * 0.01f, end);
+            _game.Release();
+            var finger = end + Vector2.up * 0.3f;
+            Assert.IsTrue(_game.Grab(finger));
+            _game.Move(finger);
+            Assert.Less(Vector2.Distance(end, _game.End), 0.0001f);
+            _game.Move(finger + Vector2.right);
+            Assert.Less(Vector2.Distance(end + Vector2.right, _game.End), 0.0001f);
+            _game.Undo();
+            Assert.AreEqual(end, _game.End);
+            _game.Undo();
+            Assert.AreEqual(start, _game.End);
+            Assert.IsFalse(_game.CanUndo);
+        }
+
+        [Test]
+        public void LongMoveIsSubdividedAndCornerIsRounded()
+        {
+            _game.Grab(_game.End);
+            _game.Move(Vector2.right * 2);
+            _game.Move(new Vector2(2, 2));
+            var points = _game.Points;
+            for (int i = 1; i < points.Count; i++)
+            {
+                Assert.Less(Vector2.Distance(points[i - 1], points[i]), 0.2f);
+                Assert.Greater(Vector2.Distance(points[i], Vector2.right * 2), 0.025f);
+            }
+            Assert.AreEqual(new Vector2(2, 2), _game.End);
+        }
+
+        private void Loop(float scale = 1)
+        {
+            Assert.IsTrue(_game.Grab(_game.End));
+            _game.Move(new Vector2(2, 0) * scale);
+            _game.Move(new Vector2(2, 2) * scale);
+            _game.Move(new Vector2(-1, 2) * scale);
+            _game.Move(new Vector2(-1, -1) * scale);
+        }
+
+        [Test]
+        public void TouchAndRetreatDoNotAskForLayer()
+        {
+            _game.Grab(_game.End);
+            _game.Move(new Vector2(2, 0));
+            _game.Move(new Vector2(2, 2));
+            _game.Move(new Vector2(-1, 2));
+            _game.Move(new Vector2(-1, -0.01f));
+            _game.Move(new Vector2(-1, 1));
+            Assert.IsFalse(_game.Waiting);
+            Assert.IsFalse(_game.HasError);
+            Assert.AreEqual(0, _game.Crossings.Count);
+        }
+
+        [Test]
+        public void CrossingPausesWrongAnswerCanBeCorrectedAndUndone()
+        {
+            Loop();
+            Assert.IsTrue(_game.Waiting);
+            _game.Release();
+            var paused = _game.End;
+            Assert.IsFalse(_game.Grab(paused));
+            _game.Move(Vector2.one * 4);
+            Assert.AreEqual(paused, _game.End);
+            _game.Choose(false);
+            Assert.IsTrue(_game.HasError);
+            Assert.IsTrue(_game.Waiting);
+            Assert.AreEqual(0, _game.Crossings.Count);
+            _game.Choose(true);
+            Assert.IsFalse(_game.HasError);
+            Assert.IsTrue(_game.Crossings[0].Over);
+            _game.Undo();
+            Assert.IsTrue(_game.Waiting);
+            Assert.AreEqual(0, _game.Crossings.Count);
+            _game.Undo();
+            Assert.IsFalse(_game.Waiting);
+            Assert.AreEqual(_knot.StandingPart[_knot.StandingPart.Count - 1], _game.End);
+        }
+
+        [TestCase(0.7f, 1)]
+        [TestCase(1.2f, 60)]
+        public void FreeShapePassesWithDifferentSizesAndInputDensity(float scale, int samples)
+        {
+            var answers = new[] { true, false, true, false };
+            _game.Grab(_game.End);
+            foreach (var corner in new[] {
+                new Vector2(2, 0), new Vector2(2, 2), new Vector2(-1, 2), new Vector2(-1, -1),
+                new Vector2(-3.6f, -1), new Vector2(-3.6f, 1), new Vector2(1, 1),
+                new Vector2(1, -1), new Vector2(3, -1) })
+            {
+                var start = _game.End;
+                for (int i = 1; i <= samples; i++)
+                {
+                    if (!_game.SelectedOver.HasValue && _game.Crossings.Count < 4)
+                        _game.Choose(answers[_game.Crossings.Count]);
+                    _game.Move(Vector2.Lerp(start, corner * scale, (float)i / samples));
+                    Assert.IsFalse(_game.HasError, _game.Message);
+                    Assert.IsFalse(_game.Waiting);
+                }
+            }
+            Assert.IsTrue(_game.Completed, _game.Message);
+            Assert.AreEqual(4, _game.Crossings.Count);
+            _game.Reset();
+            Assert.IsFalse(_game.Completed);
+            Assert.IsFalse(_game.CanUndo);
+            Assert.IsNull(_game.SelectedOver);
+        }
+
+        [Test]
+        public void RecipeCanBeTiedByAnsweringAtEachCrossing()
+        {
+            _game.Grab(_game.End);
+            foreach (var step in _knot.TraceSteps)
+            {
+                foreach (var point in step.points)
+                {
+                    _game.Move(point);
+                    if (!_game.Waiting) continue;
+                    bool expected = _knot.crossings[_game.Crossings.Count].isOver;
+                    _game.Release();
+                    _game.Choose(!expected);
+                    Assert.IsTrue(_game.HasError);
+                    _game.Choose(expected);
+                    Assert.IsTrue(_game.Grab(_game.End));
+                    _game.Move(point);
+                }
+            }
+            Assert.IsTrue(_game.Completed, _game.Message);
+        }
+
+        [Test]
+        public void WrongBranchStopsAndUndoRestoresPreviousCrossing()
+        {
+            Loop();
+            _game.Choose(true);
+            var first = _game.End;
+            _game.Grab(first);
+            _game.Move(new Vector2(1, -1));
+            _game.Move(new Vector2(1, 1));
+            Assert.IsTrue(_game.HasError);
+            Assert.IsFalse(_game.Waiting);
+            Assert.AreEqual(1, _game.Crossings.Count);
+            _game.Undo();
+            Assert.AreEqual(first, _game.End);
+            Assert.IsFalse(_game.HasError);
+            Assert.AreEqual(1, _game.Crossings.Count);
+        }
+
+        [Test]
+        public void OneFastMoveCannotSkipTheEntryOrReuseTheChoice()
+        {
+            Loop();
+            _game.Choose(true);
+            _game.Grab(_game.End);
+            _game.Move(new Vector2(-1, -1));
+            _game.Move(new Vector2(-4, -1));
+            _game.Choose(false);
+            _game.Move(new Vector2(-4, 1));
+            Assert.AreEqual(2, _game.Crossings.Count);
+            _game.Choose(true);
+            _game.Move(new Vector2(4, 1));
+            Assert.AreEqual(3, _game.Crossings.Count);
+            Assert.IsTrue(_game.Waiting, _game.Message);
+            Assert.IsNull(_game.SelectedOver);
+            _game.Choose(false);
+            _game.Grab(_game.End);
+            _game.Move(new Vector2(4, 1));
+            Assert.IsTrue(_game.Completed);
+        }
+    }
+}

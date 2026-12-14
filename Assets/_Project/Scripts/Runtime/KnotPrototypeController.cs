@@ -35,9 +35,10 @@ namespace CaveGame
         private KnotNavigator _navigator;
         private KnotDefinition _knot;
         private KnotSession _session;
-        private FreeFigureEight _free;
-        private FreeFigureEightView _freeView;
+        private FreeKnotSession _free;
+        private FreeKnotView _freeView;
         private string _freeHint;
+        private int _freeStep;
         private bool _freeComplete;
         private const float FreeBottom = 0.18f;
         private const string FreeGuideKey = "CaveGame.FreeFigureEight.ShowGuide";
@@ -87,11 +88,12 @@ namespace CaveGame
 
             _input = new InputSystemPointerInput();
             _layout = new KnotLayout(_knot);
+            if (_knot.HasAnchors) new KnotAnchorView(transform, _knot.anchors, lineMaterial, visuals);
             if (catalog.IsFree(KnotSelection.Mode, _knot))
             {
-                _free = new FreeFigureEight(_knot, mobile ? mobileToleranceMultiplier : 1f);
+                _free = new FreeKnotSession(_knot, mobile ? mobileToleranceMultiplier : 1f, _layout);
                 _free.SetAutomatic(PlayerPrefs.GetInt(FreeAutoKey, 0) != 0);
-                _freeView = new FreeFigureEightView(transform, UiFactory.CreateCanvas(transform, "FreeUI"), _free,
+                _freeView = new FreeKnotView(transform, UiFactory.CreateCanvas(transform, "FreeUI"), _free,
                     visuals, lineMaterial, artStyle, mobile ? visuals.mobileGripScale : 1f, _layout);
                 _freeView.ShowGuide = PlayerPrefs.GetInt(FreeGuideKey, 0) != 0;
                 _freeView.SettingsChanged += SaveFreeSettings;
@@ -103,7 +105,6 @@ namespace CaveGame
             _session.StepCompleted += _ => RefreshStepText();
             _session.Completed += OnCompleted;
 
-            if (_knot.HasAnchors) new KnotAnchorView(transform, _knot.anchors, lineMaterial, visuals);
             _ropeView = new KnotRopeView(transform, _knot, _layout, lineMaterial, visuals);
             _slackView = new SlackView(transform, _knot, lineMaterial, visuals);
             for (int i = 0; i < _knot.steps.Count; i++)
@@ -269,9 +270,10 @@ namespace CaveGame
             if (_free != null)
             {
                 _freeView.Render(GuideLayout.PixelsPerUnit(targetCamera.orthographicSize));
-                if (_freeHint != _free.Message)
+                if (_freeHint != _free.Message || _freeStep != _free.Step)
                 {
                     _freeHint = _free.Message;
+                    _freeStep = _free.Step;
                     _hud.ShowStep(_free.Step, _knot.steps.Count, _freeHint);
                 }
                 if (_freeComplete != _free.Completed)

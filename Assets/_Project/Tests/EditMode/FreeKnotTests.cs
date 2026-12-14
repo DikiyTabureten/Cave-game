@@ -1,0 +1,152 @@
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace CaveGame.Tests
+{
+    public class FreeKnotTests
+    {
+        private static KnotDefinition Load(string name) =>
+            AssetDatabase.LoadAssetAtPath<KnotDefinition>("Assets/_Project/Data/Knots/" + name + ".asset");
+
+        private static void Draw(FreeKnotSession game, Vector2 target, bool automatic)
+        {
+            game.Move(target);
+            Assert.IsFalse(game.HasError, game.Message + " у " + target);
+            if (!game.Waiting) return;
+            Assert.IsFalse(automatic, "Автовыбор не должен останавливаться");
+            int count = game.Crossings.Count;
+            bool correct = game.ExpectedOver;
+            game.Choose(!correct);
+            Assert.IsTrue(game.HasError);
+            Assert.AreEqual(count, game.Crossings.Count);
+            game.Choose(correct);
+            Assert.IsFalse(game.HasError);
+            Assert.IsTrue(game.Grab(game.End));
+            game.Move(target);
+        }
+
+        [TestCase("TwoHalfHitches", 11)]
+        [TestCase("Bowline", 7)]
+        [TestCase("CounterFigureEight", 4)]
+        [TestCase("SquareKnot", 6)]
+        [TestCase("SheetBend", 7)]
+        public void CanTieWithBothSettingsAndRenderEveryCrossing(string name, int count)
+        {
+            var knot = Load(name);
+            foreach (bool auto in new[] { false, true })
+            {
+                var game = new FreeKnotSession(knot);
+                game.SetAutomatic(auto);
+                var root = new GameObject("Test", typeof(RectTransform));
+                try
+                {
+                    var view = new FreeKnotView(root.transform, (RectTransform)root.transform, game,
+                        new KnotVisualSettings(), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/LineUnlit.mat"),
+                        null, 1, new KnotLayout(knot));
+                    view.ShowGuide = !auto;
+                    view.Render(100);
+                    Assert.IsTrue(game.Grab(game.End));
+                    foreach (var step in knot.TraceSteps)
+                    {
+                        foreach (var point in step.points)
+                        {
+                            if (game.Completed || game.Return != null) break;
+                            int before = game.Crossings.Count;
+                            Draw(game, point, auto);
+                            if (game.Crossings.Count != before) view.Render(100);
+                        }
+                    }
+                    Assert.AreEqual(count, game.Crossings.Count, game.Message);
+                    for (int i = 0; i < count; i++)
+                        Assert.AreEqual(knot.crossings[i].isOver, game.Crossings[i].Over);
+                    if (name == "CounterFigureEight")
+                    {
+                        Assert.IsNotNull(game.Return);
+                        Assert.IsFalse(game.Holding || game.Completed);
+                        Assert.IsTrue(game.Grab(game.End));
+                        var route = game.Return.Lane;
+                        for (int i = 1; i < route.Count; i++)
+                        {
+                            int before = game.Crossings.Count;
+                            Draw(game, route[i], auto);
+                            if (game.Crossings.Count != before) view.Render(100);
+                        }
+                        Assert.AreEqual(7, game.Crossings.Count - count);
+                    }
+                    Assert.IsTrue(game.Completed, game.Message);
+                    view.Render(100);
+                    Assert.IsFalse(root.transform.Find("FreeActions").gameObject.activeSelf);
+                    game.Reset();
+                    view.Render(100);
+                    Assert.AreEqual(0, game.Crossings.Count);
+                    Assert.IsNull(game.Return);
+                    Assert.AreEqual(auto, game.Automatic);
+                }
+                finally { Object.DestroyImmediate(root); }
+            }
+        }
+
+        [TestCase("TwoHalfHitches")]
+        [TestCase("Bowline")]
+        [TestCase("SquareKnot")]
+        [TestCase("SheetBend")]
+        public void FreeDrawingAcceptsVariationAndUndoRestoresFirstQuestion(string name)
+        {
+            var knot = Load(name);
+            var game = new FreeKnotSession(knot);
+            Assert.IsTrue(game.Grab(game.End));
+            var start = game.End;
+            foreach (var point in knot.Trace(0).points)
+            {
+                game.Move(start + (point - start) * 1.07f);
+                if (game.Waiting) break;
+            }
+            Assert.IsTrue(game.Waiting, game.Message);
+            game.Choose(knot.crossings[0].isOver);
+            game.Undo();
+            Assert.IsTrue(game.Waiting);
+            game.Undo();
+            Assert.AreEqual(start, game.End);
+        }
+
+        [TestCase("TwoHalfHitches", -3f, -1f, -3f, 1f)]
+        [TestCase("SquareKnot", -4.5f, -3f, 0f, 0f)]
+        [TestCase("SheetBend", 4f, -2f, -1f, 0f)]
+        public void EnteringViaWrongBranchFailsEvenWithAutomaticLayers(string name, float x, float y, float x2, float y2)
+        {
+            var game = new FreeKnotSession(Load(name));
+            game.SetAutomatic(true);
+            game.Grab(game.End);
+            game.Move(new Vector2(x, y));
+            game.Move(new Vector2(x2, y2));
+            Assert.IsTrue(game.HasError, game.Message);
+            Assert.AreEqual(0, game.Crossings.Count);
+        }
+
+        [Test]
+        public void CounterReturnUsesDrawnLoopAndUndoCanGoBackToFirstStrand()
+        {
+            var game = new FreeKnotSession(Load("CounterFigureEight"));
+            game.SetAutomatic(true);
+            game.Grab(game.End);
+            foreach (var corner in new[] { new Vector2(3, 0), new Vector2(3, 2), new Vector2(-1, 2),
+                new Vector2(-1, -1), new Vector2(-4, -1), new Vector2(-4, 1), new Vector2(1, 1),
+                new Vector2(1, -1), new Vector2(3, -1) }) game.Move(corner);
+            Assert.IsNotNull(game.Return);
+            var start = game.End;
+            Assert.AreEqual(start, game.Return.Lane.Start);
+            Assert.Less(Vector2.Distance(start, game.Points[game.Points.Count - 1]), 0.4f);
+            Assert.IsFalse(game.Grab(new Vector2(-5, 0)));
+            game.Grab(start);
+            game.Move(start + Vector2.down * 2);
+            Assert.IsTrue(game.HasError);
+            game.Undo();
+            Assert.AreEqual(start, game.End);
+            game.Undo();
+            Assert.IsNull(game.Return);
+            Assert.AreEqual(4, game.Crossings.Count);
+            Assert.IsTrue(game.Grab(game.End));
+        }
+    }
+}

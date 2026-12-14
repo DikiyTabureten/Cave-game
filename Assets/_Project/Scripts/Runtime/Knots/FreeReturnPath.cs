@@ -1,0 +1,32 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CaveGame
+{
+    /// <summary>Обратный проход второй верёвки вдоль фактически уложенной части первой.</summary>
+    public sealed class FreeReturnPath
+    {
+        public Polyline Lane { get; }
+        private readonly List<(float distance, bool over)> _passes = new List<(float, bool)>();
+        public IReadOnlyList<(float distance, bool over)> Passes => _passes;
+
+        internal FreeReturnPath(FreeKnotSession game, float standing, FollowStep step)
+        {
+            float total = game.Lengths[game.Lengths.Count - 1];
+            var reference = FollowGeometry.Reference(game.Points, true, 0, standing);
+            Lane = FollowGeometry.Offset(reference, step.laneOffset * FollowGeometry.SideSign(step.side));
+
+            // Уложенный участок проходит одно и то же пересечение с двух сторон.
+            // На обратном пути каждая сторона сохраняет свой слой.
+            foreach (var hit in game.Crossings)
+            {
+                AddPass(hit.Later, hit.Over);
+                if (hit.Earlier > standing) AddPass(hit.Earlier, !hit.Over);
+            }
+            _passes.Sort((a, b) => a.distance.CompareTo(b.distance));
+
+            void AddPass(float at, bool over) =>
+                _passes.Add((reference.MapDistance(total - at, Lane), over));
+        }
+    }
+}

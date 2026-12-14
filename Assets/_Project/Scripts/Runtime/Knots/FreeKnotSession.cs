@@ -4,25 +4,26 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Попытка вязки восьмёрки. В данных берём коренную часть и слои, форму рисует игрок.
-    /// Обе координаты пересечения — длины вдоль одной и той же уложенной линии.
+    /// Свободная вязка. В данных берём коренную часть и слои, форму рисует игрок.
+    /// Координаты пересечения задаются длинами вдоль каждой из двух ветвей.
     /// </summary>
-    public sealed class FreeFigureEight
+    public sealed class FreeKnotSession
     {
         public readonly struct Crossing
         {
             public readonly float Earlier, Later;
             public readonly Vector2 Position;
-            public readonly bool Over;
+            public readonly bool Over, External;
             public readonly int Direction;
 
-            public Crossing(float earlier, float later, Vector2 position, bool over, int direction)
+            public Crossing(float earlier, float later, Vector2 position, bool over, int direction, bool external = false)
             {
                 Earlier = earlier;
                 Later = later;
                 Position = position;
                 Over = over;
                 Direction = direction;
+                External = external;
             }
         }
 
@@ -32,15 +33,18 @@ namespace CaveGame
             public int Points, Answers;
             public Vector2 End, Sample;
             public Crossing? Question;
+            public FreeReturnPath Return;
+            public float ReturnDistance;
         }
 
         private const float Spacing = 0.08f;
-        private const float MinGap = 0.45f;
+        private readonly FreeKnotPattern _pattern;
+        private readonly float _scale;
         private readonly KnotDefinition _knot;
         private readonly float _grab;
         private readonly List<Vector2> _points = new List<Vector2>();
         private readonly List<float> _lengths = new List<float>();
-        private readonly List<Crossing> _crossings = new List<Crossing>(4);
+        private readonly List<Crossing> _crossings = new List<Crossing>();
         private readonly Stack<Checkpoint> _history = new Stack<Checkpoint>();
         private float _standing;
         private Vector2 _sample, _offset;
@@ -48,9 +52,11 @@ namespace CaveGame
         private Crossing? _question;
         private string _error;
 
-        public FreeFigureEight(KnotDefinition knot, float grabScale = 1f)
+        public FreeKnotSession(KnotDefinition knot, float grabScale = 1f, KnotLayout layout = null)
         {
             _knot = knot;
+            _pattern = new FreeKnotPattern(knot, layout ?? new KnotLayout(knot));
+            _scale = grabScale;
             _grab = knot.grabRadius * grabScale;
             Reset();
         }
@@ -66,7 +72,19 @@ namespace CaveGame
         public bool CanUndo => _history.Count > 0;
         public bool Automatic { get; private set; }
         public bool? SelectedOver { get; private set; }
-        public int Step => _crossings.Count == 4 ? 3 : Mathf.Min(_crossings.Count, 2);
+        public Polyline Other => _pattern.Other;
+        public bool IsBar => _pattern.IsBar;
+        public bool HasReturn => _pattern.HasReturn;
+        public int PrimaryCount => _pattern.Count;
+        public FreeReturnPath Return { get; private set; }
+        public float ReturnDistance { get; private set; }
+        private int ReturnIndex => _crossings.Count - PrimaryCount;
+        public bool CanChoose => !Completed && (Return == null ? _crossings.Count < PrimaryCount
+            : ReturnIndex < Return.Passes.Count);
+        public bool ExpectedOver => CanChoose && (Return == null ? _knot.crossings[_crossings.Count].isOver
+            : Return.Passes[ReturnIndex].over);
+        public int Step => Return == null ? _pattern.Step(_crossings.Count)
+            : _pattern.LastTrace + (ReturnIndex < 2 ? 1 : ReturnIndex == 2 ? 2 : 3);
 
         public string Message
         {
@@ -74,21 +92,14 @@ namespace CaveGame
             {
                 if (HasError) return _error;
                 if (Waiting) return "Как провести конец? Выбери «Над» или «Под», затем снова возьми конец.";
-                switch (_crossings.Count)
-                {
-                    case 0: return Automatic
-                        ? "Потяни за конец и нарисуй петлю справа. Слой выберется автоматически."
-                        : "Потяни за конец и нарисуй петлю справа. На пересечении выбери слой.";
-                    case 1: return "Обведи конец вокруг коренной части слева. Пересеки её.";
-                    case 2: return "Введи конец в первую петлю через ближнюю ветвь.";
-                    case 3: return "Выведи конец из петли через другую ветвь.";
-                    default: return "Вытяни свободный конец вправо, не пересекая верёвку.";
-                }
+                return Return == null ? _pattern.Hint(_crossings.Count) : _knot.steps[Step].hint;
             }
         }
 
         public void Reset()
         {
+            Return = null;
+            ReturnDistance = 0;
             _points.Clear();
             _lengths.Clear();
             _history.Clear();
@@ -124,6 +135,12 @@ namespace CaveGame
                 _startStroke = false;
             }
 
+            if (Return != null)
+            {
+                MoveReturn(target);
+                return;
+            }
+
             // Пространственный шаг вместо таймера. Сглаживаем только новую точку, оставляя
             // живой кончик прямо под хватом. Проверка и отрисовка используют одну геометрию.
             while ((target - _sample).sqrMagnitude >= Spacing * Spacing)
@@ -133,35 +150,32 @@ namespace CaveGame
                 var next = Vector2.Lerp(last, _sample, 0.55f);
                 if (FindCrossing(last, next, out var hit))
                 {
-                    if (!Allowed(hit))
+                    if (!_pattern.Allows(hit, _crossings, _points, _lengths))
                     {
                         _sample = End = last;
                         Holding = false;
                         SelectedOver = null;
-                        _error = WrongBranch();
+                        _error = CanChoose ? "Не та ветвь. Отмени движение. " + _pattern.Hint(_crossings.Count)
+                            : "Лишнее пересечение. Отмени движение и выведи конец.";
                         return;
                     }
 
                     Append(next);
                     End = _sample = next;
-                    _question = hit;
-                    if (Automatic) AcceptCrossing(ExpectedOver);
-                    else if (SelectedOver.HasValue) Choose(SelectedOver.Value);
-                    if (Waiting)
-                    {
-                        Holding = false;
-                        return;
-                    }
-                    // Продолжаем тот же длинный ход, но следующий ответ уже независим.
-                    Remember();
+                    if (!Pass(hit)) return;
                 }
                 else Append(next);
 
-                if (_crossings.Count == 4 && next.x - _crossings[3].Position.x >= 0.8f &&
-                    _lengths[_lengths.Count - 1] - _crossings[3].Later >= 1f)
+                if (_crossings.Count == PrimaryCount &&
+                    _pattern.Finished(next, _lengths[_lengths.Count - 1], _crossings[PrimaryCount - 1]))
                 {
                     End = next;
-                    Completed = true;
+                    if (HasReturn)
+                    {
+                        Return = new FreeReturnPath(this, _standing, (FollowStep)_knot.steps[_pattern.LastTrace + 1]);
+                        End = Return.Lane.Start;
+                    }
+                    else Completed = true;
                     Holding = false;
                     return;
                 }
@@ -169,7 +183,48 @@ namespace CaveGame
             End = target;
         }
 
-        private bool ExpectedOver => _knot.crossings[_crossings.Count].isOver;
+        private void MoveReturn(Vector2 target)
+        {
+            // Ограничиваем поиск текущей ветвью, чтобы на пересечении не срезать петлю.
+            var lane = Return.Lane;
+            float next = lane.ClosestDistance(target, ReturnDistance - 0.45f, ReturnDistance + 0.65f, out float gap);
+            if (gap > ((FollowStep)_knot.steps[Step]).corridor * _scale)
+            {
+                _error = "Верни конец к первой верёвке.";
+                return;
+            }
+            _error = null;
+            while (CanChoose && Return.Passes[ReturnIndex].distance <= next)
+            {
+                ReturnDistance = Return.Passes[ReturnIndex].distance;
+                End = lane.PointAt(ReturnDistance);
+                if (!Pass(new Crossing(0, ReturnDistance, End, false, 0))) return;
+            }
+            ReturnDistance = Mathf.Max(next, ReturnDistance);
+            End = lane.PointAt(ReturnDistance);
+            if (!CanChoose && lane.Length - ReturnDistance < Spacing)
+            {
+                End = lane.End;
+                ReturnDistance = lane.Length;
+                Completed = true;
+                Holding = false;
+            }
+        }
+
+        private bool Pass(Crossing hit)
+        {
+            _question = hit;
+            if (Automatic) AcceptCrossing(ExpectedOver);
+            else if (SelectedOver.HasValue) Choose(SelectedOver.Value);
+            if (Waiting)
+            {
+                Holding = false;
+                return false;
+            }
+            // Продолжаем тот же длинный ход, но следующий ответ уже независим.
+            Remember();
+            return true;
+        }
 
         public void SetAutomatic(bool enabled)
         {
@@ -181,7 +236,7 @@ namespace CaveGame
 
         public void Choose(bool over)
         {
-            if (Automatic || Completed || _crossings.Count >= 4) return;
+            if (Automatic || !CanChoose) return;
             if (!Waiting)
             {
                 SelectedOver = SelectedOver == over ? (bool?)null : over;
@@ -203,7 +258,7 @@ namespace CaveGame
         private void AcceptCrossing(bool over)
         {
             var hit = _question.Value;
-            _crossings.Add(new Crossing(hit.Earlier, hit.Later, hit.Position, over, hit.Direction));
+            _crossings.Add(new Crossing(hit.Earlier, hit.Later, hit.Position, over, hit.Direction, hit.External));
             _question = null;
             _error = null;
         }
@@ -212,7 +267,8 @@ namespace CaveGame
         {
             _history.Push(new Checkpoint
             {
-                Points = _points.Count, Answers = _crossings.Count, End = End, Sample = _sample, Question = _question
+                Points = _points.Count, Answers = _crossings.Count, End = End, Sample = _sample, Question = _question,
+                Return = Return, ReturnDistance = ReturnDistance
             });
         }
 
@@ -226,6 +282,8 @@ namespace CaveGame
             _points.RemoveRange(prior.Points, _points.Count - prior.Points);
             _lengths.RemoveRange(prior.Points, _lengths.Count - prior.Points);
             _crossings.RemoveRange(prior.Answers, _crossings.Count - prior.Answers);
+            Return = prior.Return;
+            ReturnDistance = prior.ReturnDistance;
             End = prior.End;
             _sample = prior.Sample;
             _question = prior.Question;
@@ -275,65 +333,27 @@ namespace CaveGame
             var motion = to - from;
             float length = _lengths[_lengths.Count - 1];
             float nearest = float.PositiveInfinity;
-            hit = default;
+            Crossing best = default;
             for (int i = 1; i < _points.Count && _lengths[i] < length - 0.25f; i++)
+                Consider(_points[i - 1], _points[i], _lengths[i - 1], _lengths[i], false);
+            if (Other != null)
+                for (int i = 1; i < Other.Count; i++)
+                    Consider(Other[i - 1], Other[i], Other.DistanceAt(i - 1), Other.DistanceAt(i), true);
+
+            hit = best;
+            return nearest < float.PositiveInfinity;
+
+            void Consider(Vector2 a, Vector2 b, float start, float end, bool external)
             {
-                var a = _points[i - 1];
-                var branch = _points[i] - a;
+                var branch = b - a;
                 float det = Cross(branch, motion);
-                if (Mathf.Abs(det) < 1e-8f) continue;
+                if (Mathf.Abs(det) < 1e-8f) return;
                 float t = Cross(from - a, branch) / det;
                 float u = Cross(from - a, motion) / det;
-                if (t <= 0f || t > 1f || t >= nearest || u < 0f || u > 1f) continue;
+                if (t <= 0f || t > 1f || t >= nearest || u < 0f || u > 1f) return;
                 nearest = t;
-                float earlier = Mathf.Lerp(_lengths[i - 1], _lengths[i], u);
-                hit = new Crossing(earlier, length + t * motion.magnitude, from + t * motion,
-                    false, det > 0 ? 1 : -1);
-            }
-            return nearest < float.PositiveInfinity;
-        }
-
-        // При обходе исходной верёвки первые встречи с перехлёстами идут в порядке
-        // 2, 1, 4, 3. Сравнение по длине не привязывает игрока к размерам учебного рисунка.
-        private bool Allowed(Crossing hit)
-        {
-            foreach (var previous in _crossings)
-                if (Vector2.Distance(hit.Position, previous.Position) < MinGap) return false;
-
-            if (_crossings.Count == 0)
-            {
-                if (hit.Later - hit.Earlier < 3f) return false;
-                float area = 0f;
-                for (int i = _points.Count - 1; i > 0 && _lengths[i - 1] > hit.Earlier; i--)
-                    area += Cross(_points[i - 1] - hit.Position, _points[i] - hit.Position);
-                return Mathf.Abs(area) >= 1.5f;
-            }
-
-            var first = _crossings[0];
-            switch (_crossings.Count)
-            {
-                case 1:
-                    return hit.Earlier <= _standing && hit.Earlier < first.Earlier - MinGap &&
-                           hit.Direction != first.Direction;
-                case 2:
-                    return hit.Earlier > first.Earlier + MinGap && hit.Earlier < first.Later - MinGap &&
-                           hit.Direction != first.Direction;
-                case 3:
-                    return hit.Earlier > first.Earlier + MinGap && hit.Earlier < _crossings[2].Earlier - MinGap &&
-                           hit.Direction == first.Direction;
-                default: return false;
-            }
-        }
-
-        private string WrongBranch()
-        {
-            switch (_crossings.Count)
-            {
-                case 0: return "Петля слишком мала. Отмени движение и сделай её шире.";
-                case 1: return "Пересеки коренную часть левее первой петли. Можно отменить движение.";
-                case 2: return "Войди в первую петлю через другую ветвь. Попробуй отменить движение.";
-                case 3: return "Выйди через дальнюю ветвь петли. Можно отменить движение.";
-                default: return "Лишнее пересечение. Отмени движение и выведи конец вправо.";
+                best = new Crossing(Mathf.Lerp(start, end, u), length + t * motion.magnitude,
+                    from + t * motion, false, det > 0 ? 1 : -1, external);
             }
         }
     }

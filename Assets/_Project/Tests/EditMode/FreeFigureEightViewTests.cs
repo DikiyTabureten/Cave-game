@@ -9,17 +9,17 @@ namespace CaveGame.Tests
     public class FreeFigureEightViewTests
     {
         private GameObject _root;
-        private FreeFigureEight _game;
-        private FreeFigureEightView _view;
+        private FreeKnotSession _game;
+        private FreeKnotView _view;
 
         [SetUp]
         public void SetUp()
         {
             _root = new GameObject("Free", typeof(RectTransform));
             var knot = AssetDatabase.LoadAssetAtPath<KnotDefinition>("Assets/_Project/Data/Knots/FigureEight.asset");
-            _game = new FreeFigureEight(knot);
+            _game = new FreeKnotSession(knot);
             var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/LineUnlit.mat");
-            _view = new FreeFigureEightView(_root.transform, (RectTransform)_root.transform, _game,
+            _view = new FreeKnotView(_root.transform, (RectTransform)_root.transform, _game,
                 new KnotVisualSettings(), material, null, 1, new KnotLayout(knot));
             _view.Render(100);
         }

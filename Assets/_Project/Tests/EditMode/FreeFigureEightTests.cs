@@ -7,13 +7,13 @@ namespace CaveGame.Tests
     public class FreeFigureEightTests
     {
         private KnotDefinition _knot;
-        private FreeFigureEight _game;
+        private FreeKnotSession _game;
 
         [SetUp]
         public void SetUp()
         {
             _knot = AssetDatabase.LoadAssetAtPath<KnotDefinition>("Assets/_Project/Data/Knots/FigureEight.asset");
-            _game = new FreeFigureEight(_knot);
+            _game = new FreeKnotSession(_knot);
         }
 
         [Test]

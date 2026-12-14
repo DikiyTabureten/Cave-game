@@ -32,3 +32,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2f7770544aca779409ab1c874d44af2b, type: 2}
   - {fileID: 11400000, guid: fb22d30e35a8fc740b312ca119687e0b, type: 2}
   - {fileID: 11400000, guid: e09b449e562db4f4f8839c410f2a2731, type: 2}
+  freeFigureEight: {fileID: 11400000, guid: c05649bd105714f4f8a5992fc19235ad, type: 2}

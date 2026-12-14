@@ -52,6 +52,7 @@ namespace CaveGame.EditorTools
             // Узел, переехавший в другую вкладку, из старой убирается.
             catalog.knots = Merge(ordered, catalog.knots, selfCheck);
             catalog.selfCheckKnots = Merge(selfCheck, catalog.selfCheckKnots, ordered);
+            catalog.freeFigureEight = AssetDatabase.LoadAssetAtPath<KnotDefinition>(FigureEightRecipe.AssetPath);
 
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();

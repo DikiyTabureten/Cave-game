@@ -30,7 +30,7 @@ namespace CaveGame
         private static readonly string[] TabHints =
         {
             "Веди верёвку по пунктиру",
-            "Вяжи сам: считаются витки и их направление"
+            "Вяжи сам и проверяй порядок пересечений"
         };
 
         [SerializeField] private KnotCatalog catalog;
@@ -162,7 +162,8 @@ namespace CaveGame
                 TextAnchor.LowerLeft);
             Place(title.rectTransform, new Vector2(0, 1), new Vector2(140, -12), new Vector2(CardWidth - 170, 62));
 
-            var steps = CreateText(card.transform, "Steps", RussianText.Steps(knot.steps.Count), 28, FontStyle.Normal,
+            string subtitle = catalog.IsFree(mode, knot) ? "Свободная вязка  •  Над / Под" : RussianText.Steps(knot.steps.Count);
+            var steps = CreateText(card.transform, "Steps", subtitle, 28, FontStyle.Normal,
                 MutedTextColor, TextAnchor.UpperLeft);
             Place(steps.rectTransform, new Vector2(0, 1), new Vector2(140, -78), new Vector2(CardWidth - 170, 40));
         }

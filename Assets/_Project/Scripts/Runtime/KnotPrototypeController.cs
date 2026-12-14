@@ -35,6 +35,12 @@ namespace CaveGame
         private KnotNavigator _navigator;
         private KnotDefinition _knot;
         private KnotSession _session;
+        private FreeFigureEight _free;
+        private FreeFigureEightView _freeView;
+        private string _freeHint;
+        private bool _freeComplete;
+        private const float FreeBottom = 0.18f;
+        private Vector2 _grabOffset;
         private KnotLayout _layout;
         private KnotRopeView _ropeView;
         private SlackView _slackView;
@@ -79,6 +85,15 @@ namespace CaveGame
 
             _input = new InputSystemPointerInput();
             _layout = new KnotLayout(_knot);
+            if (catalog.IsFree(KnotSelection.Mode, _knot))
+            {
+                _free = new FreeFigureEight(_knot, mobile ? mobileToleranceMultiplier : 1f);
+                _freeView = new FreeFigureEightView(transform, UiFactory.CreateCanvas(transform, "FreeUI"), _free,
+                    visuals, lineMaterial, artStyle, mobile ? visuals.mobileGripScale : 1f);
+                CreateHudAndInk();
+                return;
+            }
+
             _session = new KnotSession(_knot, mobile ? mobileToleranceMultiplier : 1f);
             _session.StepCompleted += _ => RefreshStepText();
             _session.Completed += OnCompleted;
@@ -103,6 +118,13 @@ namespace CaveGame
             var guideStyle = artStyle != null ? artStyle.guide : null;
             _guideView = new KnotGuideView(transform, lineMaterial, visuals, guideStyle, markerScale);
             _strandEnds = new StrandEndsView(transform, _knot, lineMaterial, visuals, guideStyle, markerScale);
+            CreateHudAndInk();
+            _pointer = _session.EndPosition;
+            RefreshStepText();
+        }
+
+        private void CreateHudAndInk()
+        {
             _hud = new KnotHud(transform, _knot, visuals, _navigator.HasNext, artStyle);
             _hud.RestartRequested += Restart;
             _hud.NextRequested += OpenNextKnot;
@@ -114,8 +136,6 @@ namespace CaveGame
                     artStyle.ropeLayMaterial, InkWorldPerPixel());
             }
 
-            _pointer = _session.EndPosition;
-            RefreshStepText();
         }
 
         /// <summary>Пиксель кадра высотой 1080 в мировых единицах: контур опор задан в пикселях макета.</summary>
@@ -155,6 +175,12 @@ namespace CaveGame
 
         public void Restart()
         {
+            if (_free != null)
+            {
+                _free.Reset();
+                _ignoreUntilRelease = true;
+                return;
+            }
             _session.Reset();
             _ignoreUntilRelease = true;
             _hud.ShowCompletion(false);
@@ -179,6 +205,11 @@ namespace CaveGame
             if (sample.Phase == PointerPhase.None) return;
 
             _pointer = ScreenToKnot(sample.ScreenPosition);
+            if (_free != null)
+            {
+                HandleFreeInput(sample);
+                return;
+            }
 
             switch (sample.Phase)
             {
@@ -197,8 +228,47 @@ namespace CaveGame
             }
         }
 
+        private void HandleFreeInput(PointerSample sample)
+        {
+            switch (sample.Phase)
+            {
+                case PointerPhase.Pressed:
+                    _ignoreUntilRelease = IsOverUi(sample.ScreenPosition);
+                    if (!_ignoreUntilRelease && _free.Grab(_pointer)) _grabOffset = _free.End - _pointer;
+                    break;
+                case PointerPhase.Moved:
+                    if (_ignoreUntilRelease || !_free.Holding) break;
+                    // При уходе за край листа оставляем хват доступным, в том числе после отпускания.
+                    Rect area = Screen.safeArea;
+                    var min = ScreenToKnot(new Vector2(area.xMin + area.width * 0.03f, area.yMin + area.height * FreeBottom));
+                    var max = ScreenToKnot(new Vector2(area.xMax - area.width * 0.03f, area.yMax - area.height * topUiFraction));
+                    var end = Vector2.Max(min, Vector2.Min(max, _pointer + _grabOffset));
+                    _free.Move(end - _grabOffset);
+                    break;
+                case PointerPhase.Released:
+                    _ignoreUntilRelease = false;
+                    _free.Release();
+                    break;
+            }
+        }
+
         private void Render()
         {
+            if (_free != null)
+            {
+                _freeView.Render(GuideLayout.PixelsPerUnit(targetCamera.orthographicSize));
+                if (_freeHint != _free.Message)
+                {
+                    _freeHint = _free.Message;
+                    _hud.ShowStep(_free.Step, _knot.steps.Count, _freeHint);
+                }
+                if (_freeComplete != _free.Completed)
+                {
+                    _freeComplete = _free.Completed;
+                    _hud.ShowCompletion(_freeComplete);
+                }
+                return;
+            }
             bool completed = _session.State == KnotSessionState.Completed;
             int current = _session.CurrentStepIndex;
             if (_joinFrom.Length != _session.StepCount) _joinFrom = new float[_session.StepCount];
@@ -334,13 +404,14 @@ namespace CaveGame
 
             Vector2 size = max - min + Vector2.one * (cameraPadding * 2f);
             float aspect = Mathf.Max(0.1f, targetCamera.aspect);
-            float visibleHeightFraction = 1f - topUiFraction;
+            float bottom = _free == null ? 0f : FreeBottom;
+            float visibleHeightFraction = 1f - topUiFraction - bottom;
             float halfHeight = Mathf.Max(size.y / visibleHeightFraction, size.x / aspect) * 0.5f;
             targetCamera.orthographicSize = halfHeight;
 
             // Сдвигаем камеру вверх, чтобы узел оказался в свободной нижней части экрана.
             Vector2 center = transform.TransformPoint((min + max) * 0.5f);
-            float shift = halfHeight * topUiFraction;
+            float shift = halfHeight * (topUiFraction - bottom);
             var cameraTransform = targetCamera.transform;
             cameraTransform.position = new Vector3(center.x, center.y + shift, cameraTransform.position.z);
         }

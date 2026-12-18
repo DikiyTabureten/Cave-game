@@ -34,6 +34,7 @@ namespace CaveGame
             public Vector2 End, Sample;
             public Crossing? Question;
             public FreeReturnPath Return;
+            public Polyline First;
             public float ReturnDistance;
         }
 
@@ -46,6 +47,17 @@ namespace CaveGame
         private readonly List<float> _lengths = new List<float>();
         private readonly List<Crossing> _crossings = new List<Crossing>();
         private readonly Stack<Checkpoint> _history = new Stack<Checkpoint>();
+        private Polyline _first;
+        public bool Switched => _first != null;
+        public Strand ActiveStrand => Switched ? _pattern.Second : _knot.PrimaryStrand;
+        public Strand MovingBight => _knot.PrimaryStrand.IsMovingBight ? _knot.PrimaryStrand
+            : _pattern.Second != null && _pattern.Second.IsMovingBight ? _pattern.Second : null;
+        public int Split => _pattern.Split;
+        public bool Changing => !Switched && _crossings.Count == Split;
+        public bool HasSlack => _knot.PrimaryStrand.HasSlack;
+        public Polyline FixedTail => HasSlack ? _pattern.Other : null;
+        public float GapFrom { get; private set; }
+        public float GapTo { get; private set; }
         private float _standing;
         private Vector2 _sample, _offset;
         private bool _startStroke;
@@ -72,18 +84,18 @@ namespace CaveGame
         public bool CanUndo => _history.Count > 0;
         public bool Automatic { get; private set; }
         public bool? SelectedOver { get; private set; }
-        public Polyline Other => _pattern.Other;
-        public bool IsBar => _pattern.IsBar;
+        public Polyline Other => _first ?? _pattern.Other;
+        public bool IsAnchor => _pattern.IsAnchor;
         public bool HasReturn => _pattern.HasReturn;
         public int PrimaryCount => _pattern.Count;
         public FreeReturnPath Return { get; private set; }
         public float ReturnDistance { get; private set; }
         private int ReturnIndex => _crossings.Count - PrimaryCount;
-        public bool CanChoose => !Completed && (Return == null ? _crossings.Count < PrimaryCount
+        public bool CanChoose => !Changing && !Completed && (Return == null ? _crossings.Count < PrimaryCount
             : ReturnIndex < Return.Passes.Count);
         public bool ExpectedOver => CanChoose && (Return == null ? _knot.crossings[_crossings.Count].isOver
             : Return.Passes[ReturnIndex].over);
-        public int Step => Return == null ? _pattern.Step(_crossings.Count)
+        public int Step => Changing ? _knot.crossings[Split].stepIndex - 1 : Return == null ? _pattern.Step(_crossings.Count)
             : _pattern.LastTrace + (ReturnIndex < 2 ? 1 : ReturnIndex == 2 ? 2 : 3);
 
         public string Message
@@ -92,12 +104,14 @@ namespace CaveGame
             {
                 if (HasError) return _error;
                 if (Waiting) return "Как провести конец? Выбери «Над» или «Под», затем снова возьми конец.";
+                if (Changing) return HasSlack ? "Соедини концы у правой ветви." : "Вытяни первый хвост вправо и возьми вторую верёвку.";
                 return Return == null ? _pattern.Hint(_crossings.Count) : _knot.steps[Step].hint;
             }
         }
 
         public void Reset()
         {
+            _first = null;
             Return = null;
             ReturnDistance = 0;
             _points.Clear();
@@ -150,7 +164,7 @@ namespace CaveGame
                 var next = Vector2.Lerp(last, _sample, 0.55f);
                 if (FindCrossing(last, next, out var hit))
                 {
-                    if (!_pattern.Allows(hit, _crossings, _points, _lengths))
+                    if (Changing || !_pattern.Allows(hit, _crossings, _points, _lengths))
                     {
                         _sample = End = last;
                         Holding = false;
@@ -166,6 +180,11 @@ namespace CaveGame
                 }
                 else Append(next);
 
+                if (Changing && Vector2.Distance(next, _pattern.FirstPath.End) < 0.26f)
+                {
+                    SwitchStrand();
+                    return;
+                }
                 if (_crossings.Count == PrimaryCount &&
                     _pattern.Finished(next, _lengths[_lengths.Count - 1], _crossings[PrimaryCount - 1]))
                 {
@@ -181,6 +200,32 @@ namespace CaveGame
                 }
             }
             End = target;
+        }
+
+        private void SwitchStrand()
+        {
+            if (HasSlack) Append(_pattern.FirstPath.End);
+            _first = new Polyline(_points);
+            _points.Clear();
+            _lengths.Clear();
+            if (ActiveStrand.IsMiddleBight)
+            {
+                // Возьмём верхнее окно там, где его нарисовал игрок.
+                var loop = _crossings[0];
+                float span = loop.Later - loop.Earlier;
+                float middle = loop.Earlier + span * 0.5f;
+                var source = ActiveStrand.middleOf;
+                float fraction = (source.to - source.from) /
+                    (_knot.crossings[0].distance - _knot.crossings[0].otherDistance);
+                GapFrom = middle - span * fraction * 0.5f;
+                GapTo = middle + span * fraction * 0.5f;
+                var apex = _first.PointAt(middle);
+                Append(apex + (loop.Position - apex).normalized * ActiveStrand.bightHalfGap);
+            }
+            else foreach (var point in ActiveStrand.startPath) Append(point);
+            End = _sample = _points[_points.Count - 1];
+            Holding = false;
+            SelectedOver = null;
         }
 
         private void MoveReturn(Vector2 target)
@@ -268,7 +313,7 @@ namespace CaveGame
             _history.Push(new Checkpoint
             {
                 Points = _points.Count, Answers = _crossings.Count, End = End, Sample = _sample, Question = _question,
-                Return = Return, ReturnDistance = ReturnDistance
+                First = _first, Return = Return, ReturnDistance = ReturnDistance
             });
         }
 
@@ -279,6 +324,13 @@ namespace CaveGame
             Checkpoint prior;
             do { prior = _history.Pop(); }
             while (Automatic && prior.Question.HasValue && CanUndo);
+            if (Switched && prior.First == null)
+            {
+                _points.Clear();
+                _lengths.Clear();
+                for (int i = 0; i < _first.Count; i++) Append(_first[i]);
+                _first = null;
+            }
             _points.RemoveRange(prior.Points, _points.Count - prior.Points);
             _lengths.RemoveRange(prior.Points, _lengths.Count - prior.Points);
             _crossings.RemoveRange(prior.Answers, _crossings.Count - prior.Answers);
@@ -295,19 +347,28 @@ namespace CaveGame
         /// <summary>Участки образца для подсказки. В проверке движения они не участвуют.</summary>
         public Polyline[] BuildGuides(KnotLayout layout)
         {
-            var paths = new Polyline[_knot.crossings.Count + 1];
+            var paths = new Polyline[PrimaryCount + (Split < 0 ? 1 : 2)];
+            var rope = layout.Rope;
+            int index = 0;
             var buffer = new List<Vector2>();
             float start = layout.ToRopeDistance(0, 0f);
             for (int i = 0; i < _knot.crossings.Count; i++)
             {
+                if (i == Split)
+                {
+                    rope.CopyRange(start, rope.Length, buffer);
+                    paths[index++] = new Polyline(buffer);
+                    rope = _pattern.SecondPath;
+                    start = _pattern.SecondStart;
+                }
                 var hit = _knot.crossings[i];
-                float crossing = layout.ToRopeDistance(hit.stepIndex, hit.distance);
+                layout.TryLocate(_knot.MovingStrandOf(hit), hit.stepIndex, hit.distance, out _, out float crossing);
                 // Мишень чуть за ветвью, чтобы игрок прошёл её целиком.
-                layout.Rope.CopyRange(start, crossing + 0.45f, buffer);
-                paths[i] = new Polyline(buffer);
+                rope.CopyRange(start, crossing + 0.45f, buffer);
+                paths[index++] = new Polyline(buffer);
                 start = crossing;
             }
-            layout.Rope.CopyRange(start, layout.Rope.Length, buffer);
+            rope.CopyRange(start, rope.Length, buffer);
             paths[paths.Length - 1] = new Polyline(buffer);
             return paths;
         }
@@ -336,7 +397,7 @@ namespace CaveGame
             Crossing best = default;
             for (int i = 1; i < _points.Count && _lengths[i] < length - 0.25f; i++)
                 Consider(_points[i - 1], _points[i], _lengths[i - 1], _lengths[i], false);
-            if (Other != null)
+            if (Other != null && (!HasSlack || Switched))
                 for (int i = 1; i < Other.Count; i++)
                     Consider(Other[i - 1], Other[i], Other.DistanceAt(i - 1), Other.DistanceAt(i), true);
 
@@ -351,8 +412,10 @@ namespace CaveGame
                 float t = Cross(from - a, branch) / det;
                 float u = Cross(from - a, motion) / det;
                 if (t <= 0f || t > 1f || t >= nearest || u < 0f || u > 1f) return;
+                float along = Mathf.Lerp(start, end, u);
+                if (external && Switched && HasSlack && along > GapFrom && along < GapTo) return;
                 nearest = t;
-                best = new Crossing(Mathf.Lerp(start, end, u), length + t * motion.magnitude,
+                best = new Crossing(along, length + t * motion.magnitude,
                     from + t * motion, false, det > 0 ? 1 : -1, external);
             }
         }

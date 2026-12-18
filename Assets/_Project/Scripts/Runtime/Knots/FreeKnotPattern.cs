@@ -13,12 +13,19 @@ namespace CaveGame
         private readonly float[] _earlier, _later;
         private readonly int[] _directions;
         private readonly bool[] _external;
-        private readonly float _standing;
         private readonly Vector2 _exit;
         private readonly string[] _hints;
 
         public Polyline Other { get; }
-        public bool IsBar => _knot.HasAnchors;
+        public bool IsAnchor => _knot.HasAnchors;
+        private bool IsRing => IsAnchor && RingContour.IsRing(_knot.anchors[0]);
+        public Strand Second { get; }
+        public int Split { get; }
+        public Polyline FirstPath { get; }
+        public Polyline SecondPath { get; }
+        public float SecondStart { get; }
+        private readonly float _firstStart;
+        private readonly float _tailLength;
         public bool HasReturn => _knot.steps[_knot.steps.Count - 1] is FollowStep;
         public int Count => _knot.crossings.Count;
         public int LastTrace => _knot.crossings[Count - 1].stepIndex + (HasReturn ? 1 : 0);
@@ -26,15 +33,25 @@ namespace CaveGame
         public FreeKnotPattern(KnotDefinition knot, KnotLayout layout)
         {
             _knot = knot;
-            if (IsBar)
+            FirstPath = layout.Rope;
+            Split = _knot.crossings.FindIndex(c => knot.MovingStrandOf(c) != knot.PrimaryStrand.id);
+            if (Split >= 0)
+            {
+                Second = knot.FindStrand(knot.MovingStrandOf(knot.crossings[Split]));
+                int firstStep = knot.steps.FindIndex(step => step.strandId == Second.id);
+                layout.TryLocate(Second.id, firstStep, 0, out int chain, out float start);
+                SecondPath = layout.Chains[chain].Rope;
+                SecondStart = start;
+            }
+            if (IsAnchor)
             {
                 var bar = knot.anchors[0].shape;
-                Other = new Polyline(new[] { bar.a, bar.b });
+                Other = IsRing ? RingContour.Contour(knot.anchors[0].shape) : new Polyline(new[] { bar.a, bar.b });
             }
-            else if (knot.strands.Count > 1 && knot.strands[1].fixedOnly)
+            else if (knot.strands.Count > 1 && !HasReturn)
                 Other = new Polyline(knot.strands[1].StandingLine());
 
-            _standing = layout.ToRopeDistance(0, 0);
+            _firstStart = layout.ToRopeDistance(0, 0);
             _earlier = new float[Count];
             _later = new float[Count];
             _directions = new int[Count];
@@ -42,20 +59,32 @@ namespace CaveGame
             for (int i = 0; i < Count; i++)
             {
                 var c = knot.crossings[i];
-                _external[i] = c.IsAnchor || knot.OtherStrandOf(c) != knot.PrimaryStrand.id;
-                var other = _external[i] ? Other : layout.Rope;
-                _earlier[i] = _external[i] ? other.ClosestDistance(c.position, 0, other.Length, out _)
-                    : layout.ToRopeDistance(c.otherStepIndex, c.otherDistance);
-                _later[i] = layout.ToRopeDistance(c.stepIndex, c.distance);
+                string moving = knot.MovingStrandOf(c);
+                string source = knot.OtherStrandOf(c);
+                _external[i] = c.IsAnchor || source != moving;
+                layout.TryLocate(moving, c.stepIndex, c.distance, out int chain, out _later[i]);
+                Polyline other;
+                if (c.IsAnchor)
+                {
+                    other = Other;
+                    _earlier[i] = other.ClosestDistance(c.position, 0, other.Length, out _);
+                }
+                else
+                {
+                    layout.TryLocate(source, c.otherStepIndex, c.otherDistance, out int earlierChain, out _earlier[i]);
+                    other = layout.Chains[earlierChain].Rope;
+                }
                 var a = Tangent(other, _earlier[i]);
-                var b = Tangent(layout.Rope, _later[i]);
+                var b = Tangent(layout.Chains[chain].Rope, _later[i]);
                 _directions[i] = a.x * b.y > a.y * b.x ? 1 : -1;
             }
 
             // У шкотового хвост за петлёй загибается в сторону. Достаточно выйти из петли вверх.
-            var tail = Other != null && !IsBar && knot.strands[1].IsFixedBight
+            var finalPath = SecondPath ?? FirstPath;
+            _tailLength = Mathf.Min(1f, (finalPath.Length - _later[Count - 1]) * 0.8f);
+            var tail = Other != null && !IsAnchor && knot.strands[1].IsFixedBight
                 ? Tangent(layout.Rope, _later[Count - 1])
-                : layout.Rope.End - knot.crossings[Count - 1].position;
+                : finalPath.End - knot.crossings[Count - 1].position;
             _exit = Mathf.Abs(tail.x) > Mathf.Abs(tail.y)
                 ? Vector2.right * Mathf.Sign(tail.x) : Vector2.up * Mathf.Sign(tail.y);
             _hints = Hints();
@@ -70,12 +99,13 @@ namespace CaveGame
         public string Hint(int index) => _hints[index];
 
         public bool Finished(Vector2 point, float length, FreeKnotSession.Crossing last) =>
-            Vector2.Dot(point - last.Position, _exit) >= 0.8f && length - last.Later >= 1f;
+            Vector2.Dot(point - last.Position, _exit) >= 0.8f * _tailLength && length - last.Later >= _tailLength;
 
         public bool Allows(FreeKnotSession.Crossing hit, IReadOnlyList<FreeKnotSession.Crossing> accepted,
             IReadOnlyList<Vector2> points, IReadOnlyList<float> lengths)
         {
             int n = accepted.Count;
+            bool second = Split >= 0 && n >= Split;
             if (n >= Count || hit.External != _external[n]) return false;
 
             // Зеркальный рисунок одной свободной пряди сохраняет относительные направления.
@@ -85,22 +115,24 @@ namespace CaveGame
             if (hit.External)
             {
                 // На заданной петле различаем вершину, верхнюю и нижнюю ветви.
-                if (!IsBar && Mathf.Abs(hit.Earlier - _earlier[n]) > (n == 0 ? 1.5f : 2.8f)) return false;
+                if (!IsAnchor && Mathf.Abs(hit.Earlier - _earlier[n]) > (n == 0 ? 1.5f : 2.8f)) return false;
             }
-            else if (_knot.crossings[n].otherStepIndex == KnotCrossing.StandingPart && hit.Earlier > _standing)
+            else if (_knot.crossings[n].otherStepIndex == KnotCrossing.StandingPart && hit.Earlier > (second ? SecondStart : _firstStart))
                 return false;
 
-            for (int i = 0; i < n; i++)
+            for (int i = second ? Split : 0; i < n; i++)
             {
                 var prior = accepted[i];
-                if (Vector2.Distance(hit.Position, prior.Position) < 0.35f) return false;
+                float separation = Vector2.Distance(_knot.crossings[n].position, _knot.crossings[i].position);
+                if (Vector2.Distance(hit.Position, prior.Position) < Mathf.Min(0.35f, separation * 0.5f)) return false;
                 // Новая точка на старом участке должна попасть между теми же проходами, что в образце.
-                if (hit.External == prior.External &&
+                if (!(IsRing && hit.External) && hit.External == prior.External &&
                     (hit.Earlier < prior.Earlier) != (_earlier[n] < _earlier[i])) return false;
                 if (!hit.External && (hit.Earlier < prior.Later) != (_earlier[n] < _later[i])) return false;
             }
 
-            if (n != 0 || hit.External) return true;
+            if (n != 0 || hit.External || _knot.crossings[n].otherStepIndex == KnotCrossing.StandingPart) return true;
+            if (_knot.PrimaryStrand.HasSlack) return hit.Later - hit.Earlier >= 1.5f;
             if (hit.Later - hit.Earlier < 3f) return false;
             float area = 0f;
             for (int i = points.Count - 1; i > 0 && lengths[i - 1] > hit.Earlier; i--)
@@ -115,7 +147,31 @@ namespace CaveGame
         // Подсказки к каждому решению не раскрывают правильный слой.
         private string[] Hints()
         {
-            if (IsBar) return new[]
+            if (Second != null)
+            {
+                var hints = new string[Count + 1];
+                for (int i = 0; i <= Count; i++) hints[i] = _knot.steps[Step(i)].hint;
+                return hints;
+            }
+            if (IsRing) return new[]
+            {
+                "Сделай петлю справа.", "Обведи коренную часть слева.", "Войди в первую петлю.",
+                "Выйди из петли.", "Доведи конец до карабина и войди в кольцо.", "Выйди через другой край кольца.",
+                "Обогни карабин снизу и повтори изгиб рядом с первой ветвью.", "Вернись через петлю.",
+                "Обведи коренную часть.", "Поднимись вдоль первого витка.",
+                "Пересеки обе соседние ветви.", "Продолжай вверх через вторую ветвь.",
+                "Обогни петлю снаружи и спускайся.", "Пересеки соседнюю ветвь.",
+                "Поверни влево вдоль коренной части.", "Пройди вторую ветвь.",
+                "Пересеки первую ветвь левого витка.", "Пересеки вторую ветвь.", "Вытяни конец влево."
+            };
+            if (IsAnchor && Count == 7) return new[]
+            {
+                "Веди конец вправо через опору.", "Вернись через опору ниже первого прохода.",
+                "Пересеки коренную часть.", "Начни второй оборот выше первого.",
+                "Обогни опору и вернись влево.", "Продень конец в последний виток.",
+                "Пройди через диагональную ветвь.", "Выведи хвост влево."
+            };
+            if (IsAnchor) return new[]
             {
                 "Веди конец вправо через перекладину.", "Обогни перекладину и вернись левее неё.",
                 "Начни первый полуштык. Пересеки коренную часть снизу вверх.",
@@ -125,6 +181,39 @@ namespace CaveGame
                 "Обведи коренную часть и вернись вниз.", "Продень конец в третью петлю.",
                 "Выведи хвост влево вдоль коренной части."
             };
+            if (Other != null && Count == 11) return new[]
+            {
+                "Заведи конец справа в неподвижную петлю.", "Выйди через верхнюю ветвь.",
+                "Обведи верхнюю ветвь левее первого прохода.", "Выйди через нижнюю ветвь.",
+                "Начни второй оборот правее первого.", "Продолжай вверх через верхнюю ветвь.",
+                "Поверни вправо и вернись через верхнюю ветвь.", "Продолжай вниз через нижнюю ветвь.",
+                "Вернись вправо и войди через нижнюю ветвь.", "Пересеки свою начальную ветвь.",
+                "Выйди через верхнюю ветвь.", "Протяни хвост вверх."
+            };
+            if (Other != null && Count == 8) return new[]
+            {
+                "Войди в изгиб слева.", "Выйди через верхнюю ветвь.", "Обогни её справа.",
+                "Продолжай через нижнюю ветвь.", "Вернись влево и пересеки нижнюю ветвь.",
+                "Выйди через изгиб слева.", "Развернись и вернись вдоль своего следа.",
+                "Выйди через нижнюю ветвь.", "Выведи хвост вправо."
+            };
+            if (_knot.PrimaryStrand.IsMovingBight)
+            {
+                if (Count == 7) return new[]
+                {
+                    "Сделай петлю сложенной верёвкой.", "Обведи коренную часть слева.",
+                    "Войди в петлю.", "Проведи изгиб вниз.", "Сформируй уши и верни изгиб вверх.",
+                    "Выйди из петли слева.", "Накинь кончик на уши.", "Потяни кончик вниз."
+                };
+                if (Count == 5) return new[]
+                {
+                    "Сделай петлю сложенной верёвкой.", "Обведи коренную часть слева.",
+                    "Сделай ещё один оборот левее первого.", "Верни изгиб в петлю снизу.",
+                    "Выйди через верхнюю ветвь.", "Вытяни петлю вправо."
+                };
+                return new[] { "Сделай петлю сложенной верёвкой.", "Обведи коренную часть слева.",
+                    "Введи изгиб в петлю.", "Выйди через другую ветвь.", "Вытяни петлю вправо." };
+            }
             if (Other != null && _knot.strands[1].IsFixedBight) return new[]
             {
                 "Веди конец справа в окно неподвижной петли.", "Выйди из петли через верхнюю ветвь.",

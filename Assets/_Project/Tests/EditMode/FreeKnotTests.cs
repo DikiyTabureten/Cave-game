@@ -12,7 +12,7 @@ namespace CaveGame.Tests
         private static void Draw(FreeKnotSession game, Vector2 target, bool automatic)
         {
             game.Move(target);
-            Assert.IsFalse(game.HasError, game.Message + " у " + target);
+            Assert.IsFalse(game.HasError, game.Message + " после " + game.Crossings.Count + " у " + target);
             if (!game.Waiting) return;
             Assert.IsFalse(automatic, "Автовыбор не должен останавливаться");
             int count = game.Crossings.Count;
@@ -31,6 +31,15 @@ namespace CaveGame.Tests
         [TestCase("CounterFigureEight", 4)]
         [TestCase("SquareKnot", 6)]
         [TestCase("SheetBend", 7)]
+        [TestCase("DoubleSheetBend", 11)]
+        [TestCase("Grapevine", 28)]
+        [TestCase("CloveHitch", 7)]
+        [TestCase("FigureEightFollowThroughTrace", 18)]
+        [TestCase("FigureEightBight", 4)]
+        [TestCase("FigureNine", 5)]
+        [TestCase("ReefKnotSingleEnd", 8)]
+        [TestCase("BunnyEars", 7)]
+        [TestCase("AlpineButterfly", 9)]
         public void CanTieWithBothSettingsAndRenderEveryCrossing(string name, int count)
         {
             var knot = Load(name);
@@ -47,14 +56,20 @@ namespace CaveGame.Tests
                     view.ShowGuide = !auto;
                     view.Render(100);
                     Assert.IsTrue(game.Grab(game.End));
-                    foreach (var step in knot.TraceSteps)
+                    foreach (var item in knot.steps)
                     {
+                        if (!(item is TraceStep step)) break;
+                        if (!game.Holding && !game.Completed)
+                        {
+                            Assert.AreEqual(step.strandId, game.ActiveStrand.id);
+                            Assert.IsTrue(game.Grab(game.End));
+                        }
                         foreach (var point in step.points)
                         {
-                            if (game.Completed || game.Return != null) break;
+                            if (game.Completed || game.Return != null || step.strandId != game.ActiveStrand.id) break;
                             int before = game.Crossings.Count;
                             Draw(game, point, auto);
-                            if (game.Crossings.Count != before) view.Render(100);
+                            if (game.Crossings.Count != before || !game.Holding) view.Render(100);
                         }
                     }
                     Assert.AreEqual(count, game.Crossings.Count, game.Message);
@@ -87,6 +102,32 @@ namespace CaveGame.Tests
                 }
                 finally { Object.DestroyImmediate(root); }
             }
+        }
+
+        [TestCase("Grapevine", "B")]
+        [TestCase("AlpineButterfly", "W")]
+        public void UndoAcrossStrandChangeRestoresDrawing(string name, string next)
+        {
+            var knot = Load(name);
+            var game = new FreeKnotSession(knot);
+            game.SetAutomatic(true);
+            game.Grab(game.End);
+            foreach (var step in knot.TraceSteps)
+                foreach (var point in step.points) game.Move(point);
+            Assert.AreEqual(next, game.ActiveStrand.id);
+            Assert.IsFalse(game.Holding || game.Completed);
+            int before = game.Crossings.Count;
+            var start = game.End;
+            Assert.IsTrue(game.Grab(start));
+            game.Move(start + Vector2.left * 0.1f);
+            game.Undo();
+            Assert.AreEqual(start, game.End);
+            game.Undo();
+            Assert.AreEqual(knot.PrimaryStrand.id, game.ActiveStrand.id);
+            Assert.AreEqual(before, game.Crossings.Count);
+            Assert.IsTrue(game.Grab(game.End));
+            game.Move(new KnotLayout(knot).Rope.End);
+            Assert.AreEqual(next, game.ActiveStrand.id);
         }
 
         [TestCase("TwoHalfHitches")]

@@ -12,6 +12,8 @@ namespace CaveGame
         private readonly KnotVisualSettings _settings;
         private readonly LineRenderer _outline, _rope, _otherOutline, _other;
         private readonly LineRenderer[] _tops, _shadows;
+        private readonly BightLineView[] _doubleTops, _doubleShadows;
+        private readonly LineRenderer _tail, _tailOutline;
         private readonly List<Vector2> _buffer = new List<Vector2>(512);
         private Vector3[] _positions = new Vector3[512];
         private readonly EndMarkerView _marker;
@@ -37,22 +39,36 @@ namespace CaveGame
             _outline = LineFactory.Create(parent, "FreeOutline", material, w * settings.outlineScale,
                 settings.outlineColor, KnotSorting.OutlineOrder);
             _rope = LineFactory.Create(parent, "FreeRope", material, w, settings.ropeColor, KnotSorting.RopeOrder);
-            if (game.HasReturn || (game.Other != null && !game.IsBar))
+            if (game.HasReturn || (game.Other != null && !game.IsAnchor))
             {
                 _otherOutline = LineFactory.Create(parent, "FreeSecondOutline", material, w * settings.outlineScale,
                     settings.outlineColor, KnotSorting.OutlineOrder);
                 _other = LineFactory.Create(parent, "FreeSecond", material, w, settings.secondStandingColor,
                     KnotSorting.RopeOrder);
             }
+            if (game.HasSlack)
+            {
+                _tail = LineFactory.Create(parent, "FreeTail", material, w, settings.ropeColor, KnotSorting.RopeOrder);
+                _tailOutline = LineFactory.Create(parent, "FreeTailOutline", material, w * settings.outlineScale,
+                    settings.outlineColor, KnotSorting.OutlineOrder);
+            }
             int capacity = game.PrimaryCount * (game.HasReturn ? 3 : 1);
             _tops = new LineRenderer[capacity];
             _shadows = new LineRenderer[capacity];
+            _doubleTops = new BightLineView[capacity];
+            _doubleShadows = new BightLineView[capacity];
+            var bight = game.MovingBight;
             for (int i = 0; i < _tops.Length; i++)
             {
                 _shadows[i] = KnotRopeView.CreateShadow(parent, $"Crossing{i + 1}_Shadow", material, settings,
                     KnotSorting.CrossingShadowOrder(i));
                 _tops[i] = LineFactory.Create(parent, $"Crossing{i + 1}_Top", material, w, settings.ropeColor,
                     KnotSorting.CrossingTopOrder(i));
+                if (bight == null) continue;
+                _doubleTops[i] = new BightLineView(parent, $"Fold{i}_Top", material, w, bight.bightHalfGap,
+                    settings.ropeColor, KnotSorting.CrossingTopOrder(i));
+                _doubleShadows[i] = new BightLineView(parent, $"Fold{i}_Shadow", material, w * settings.shadowScale,
+                    bight.bightHalfGap, settings.shadowColor, KnotSorting.CrossingShadowOrder(i), true);
             }
 
             var guide = art != null && art.guide != null ? art.guide : new GuideStyle();
@@ -134,8 +150,16 @@ namespace CaveGame
             _buffer.Clear();
             for (int i = 0; i < _game.Points.Count; i++) _buffer.Add(_game.Points[i]);
             if (_game.Return == null && _buffer[_buffer.Count - 1] != _game.End) _buffer.Add(_game.End);
-            LineFactory.SetPoints(_outline, _buffer, ref _positions);
-            LineFactory.SetPoints(_rope, _buffer, ref _positions);
+            Polyline fold = null;
+            var drawn = _buffer;
+            if (_game.ActiveStrand.IsMovingBight && _buffer.Count > 1)
+            {
+                fold = new Polyline(_buffer);
+                drawn = BightGeometry.Outline(_buffer, _game.ActiveStrand.bightHalfGap, out _);
+            }
+            _rope.startColor = _rope.endColor = RopeColor(false);
+            LineFactory.SetPoints(_outline, drawn, ref _positions);
+            LineFactory.SetPoints(_rope, drawn, ref _positions);
 
             if (_other != null) DrawOther();
             for (int i = 0; i < _tops.Length; i++)
@@ -144,13 +168,24 @@ namespace CaveGame
                 var hit = i < _game.Crossings.Count ? _game.Crossings[i] : default;
                 // Под перекладиной или под верхней парой уже виден нужный слой.
                 bool active = i < _game.Crossings.Count &&
-                    (hit.Over || !(secondPass || hit.External && _game.IsBar));
+                    (hit.Over || !(secondPass || hit.External && _game.IsAnchor));
                 _tops[i].enabled = _shadows[i].enabled = active;
+                _doubleTops[i]?.Hide();
+                _doubleShadows[i]?.Hide();
                 if (!active) continue;
 
                 bool second = secondPass || (hit.External && !hit.Over);
-                _tops[i].startColor = _tops[i].endColor = second ? _settings.secondStandingColor : _settings.ropeColor;
+                if (_game.Switched && i < _game.Split) second = !second;
+                _tops[i].startColor = _tops[i].endColor = RopeColor(second);
                 float center = hit.Over ? hit.Later : hit.Earlier;
+                if (fold != null && !second)
+                {
+                    _tops[i].enabled = _shadows[i].enabled = false;
+                    float half = _settings.crossingHalfLength;
+                    _doubleTops[i].Render(fold, center - half, center + half, false);
+                    _doubleShadows[i].Render(fold, center - half * 0.7f, center + half * 0.7f, false);
+                    continue;
+                }
                 float extra = _game.Return != null ? 0.26f : 0f;
                 DrawRange(_tops[i], center, Mathf.Min(_settings.crossingHalfLength, 0.4f) + extra, second);
                 DrawRange(_shadows[i], center, _settings.ropeWidth * _settings.shadowLengthInWidths * 0.5f + extra, second);
@@ -169,7 +204,7 @@ namespace CaveGame
             if (ShowGuide)
             {
                 _marker.Hide();
-                var path = _game.Return?.Lane ?? _paths[_game.Crossings.Count];
+                var path = _game.Return?.Lane ?? _paths[_game.Crossings.Count + (_game.Switched ? 1 : 0)];
                 _guide.Render(path, _game.ReturnDistance, _game.End, _game.End, _game.Holding, false, color, pixelsPerUnit);
             }
             else
@@ -192,11 +227,39 @@ namespace CaveGame
                 : _game.Automatic ? "Слой выбирается автоматически" : "Можно выбрать заранее";
         }
 
+        private Color RopeColor(bool other) =>
+            !_game.HasSlack && (other != _game.Switched) ? _settings.secondStandingColor : _settings.ropeColor;
+
         private void DrawOther()
         {
             _other.enabled = _otherOutline.enabled = _game.Other != null || _game.Return != null;
             if (!_other.enabled) return;
-            if (_game.Return == null)
+            _other.startColor = _other.endColor = RopeColor(true);
+            if (_game.HasSlack)
+            {
+                // На месте взятой середины остаются две ветви, каждая соединена со своим концом.
+                var right = _game.FixedTail;
+                right.CopyRange(0, right.Length, _buffer);
+                if (_game.Switched)
+                {
+                    var rest = new List<Vector2>();
+                    _game.Other.CopyRange(_game.GapTo, _game.Other.Length, rest);
+                    rest.Reverse();
+                    _buffer.AddRange(rest);
+                    _buffer.Add(_game.Points[0]);
+                }
+                else _buffer.Add(_game.End);
+                LineFactory.SetPoints(_tailOutline, _buffer, ref _positions);
+                LineFactory.SetPoints(_tail, _buffer, ref _positions);
+                if (!_game.Switched)
+                {
+                    _other.enabled = _otherOutline.enabled = false;
+                    return;
+                }
+                _game.Other.CopyRange(0, _game.GapFrom, _buffer);
+                _buffer.Add(_game.Points[0]);
+            }
+            else if (_game.Return == null)
                 _game.Other.CopyRange(0, _game.Other.Length, _buffer);
             else
             {

@@ -180,7 +180,7 @@ namespace CaveGame
                 }
                 else Append(next);
 
-                if (Changing && Vector2.Distance(next, _pattern.FirstPath.End) < 0.26f)
+                if (Changing && _pattern.ReadyToSwitch(next, _crossings[Split - 1]))
                 {
                     SwitchStrand();
                     return;

@@ -104,6 +104,44 @@ namespace CaveGame.Tests
             }
         }
 
+        [Test]
+        public void GrapevineChangesEndsWithoutAimingAtTemplateTail()
+        {
+            var knot = Load("Grapevine");
+            var game = new FreeKnotSession(knot);
+            game.SetAutomatic(true);
+            game.Grab(game.End);
+            foreach (var step in knot.TraceSteps)
+                foreach (var point in step.points)
+                {
+                    if (game.Changing) break;
+                    game.Move(point);
+                }
+            Assert.IsTrue(game.Changing);
+            game.Move(game.End + new Vector2(1.7f, -0.5f));
+            Assert.AreEqual("B", game.ActiveStrand.id);
+            Assert.IsFalse(game.Holding);
+        }
+
+        [Test]
+        public void AlpineLoopMustExtendBeyondUpperWindow()
+        {
+            var knot = Load("AlpineButterfly");
+            var game = new FreeKnotSession(knot);
+            game.SetAutomatic(true);
+            foreach (TraceStep step in knot.steps)
+            {
+                if (!game.Holding) game.Grab(game.End);
+                foreach (var point in step.points)
+                {
+                    if (step.strandId != game.ActiveStrand.id) break;
+                    game.Move(point);
+                }
+            }
+            Assert.IsTrue(game.Completed);
+            Assert.Greater(game.End.y, knot.strands[2].startPath[knot.strands[2].startPath.Count - 1].y);
+        }
+
         [TestCase("Grapevine", "B")]
         [TestCase("AlpineButterfly", "W")]
         public void UndoAcrossStrandChangeRestoresDrawing(string name, string next)

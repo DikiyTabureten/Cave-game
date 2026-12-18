@@ -81,7 +81,8 @@ namespace CaveGame
 
             // У шкотового хвост за петлёй загибается в сторону. Достаточно выйти из петли вверх.
             var finalPath = SecondPath ?? FirstPath;
-            _tailLength = Mathf.Min(1f, (finalPath.Length - _later[Count - 1]) * 0.8f);
+            float remaining = finalPath.Length - _later[Count - 1];
+            _tailLength = Second != null && Second.IsMiddleBight ? remaining * 0.9f : Mathf.Min(1f, remaining * 0.8f);
             var tail = Other != null && !IsAnchor && knot.strands[1].IsFixedBight
                 ? Tangent(layout.Rope, _later[Count - 1])
                 : finalPath.End - knot.crossings[Count - 1].position;
@@ -97,6 +98,15 @@ namespace CaveGame
             : HasReturn ? LastTrace : _knot.steps.Count - 1;
 
         public string Hint(int index) => _hints[index];
+
+        public bool ReadyToSwitch(Vector2 point, FreeKnotSession.Crossing last)
+        {
+            // Середину соединяем с неподвижной ветвью. У двух свободных концов достаточно
+            // вытянуть первый хвост по направлению выхода из витков.
+            if (Second.IsMiddleBight) return Vector2.Distance(point, FirstPath.End) < 0.26f;
+            var direction = (FirstPath.End - _knot.crossings[Split - 1].position).normalized;
+            return Vector2.Dot(point - last.Position, direction) >= 1.2f;
+        }
 
         public bool Finished(Vector2 point, float length, FreeKnotSession.Crossing last) =>
             Vector2.Dot(point - last.Position, _exit) >= 0.8f * _tailLength && length - last.Later >= _tailLength;

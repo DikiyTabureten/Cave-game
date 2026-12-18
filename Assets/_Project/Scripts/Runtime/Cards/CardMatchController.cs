@@ -3,15 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using static CaveGame.UiFactory;
 
 namespace CaveGame.Cards
 {
-    /// <summary>
-    /// Экран «Карточки», раунд «Узнай узел»: слева картинки узлов, справа названия. Живёт в сцене главного меню
-    /// поверх него; интерфейс собирается кодом при первом открытии. Пары проверяет <see cref="CardRound"/>,
-    /// здесь — только нажатия, анимации и экран итога. Вид — страница полевого блокнота (<see cref="ArtStyleSettings"/>).
-    /// </summary>
+    /// <summary>Выбор режима, карточки и итоги на странице блокнота.</summary>
     public class CardMatchController : MonoBehaviour
     {
         // Выше холста меню: экран закрывает его целиком.
@@ -48,6 +45,11 @@ namespace CaveGame.Cards
         private FontStyle HeadingStyle => HeadingFont != null ? FontStyle.Normal : FontStyle.Bold;
         private CardArtStyle Style => _art.cards;
 
+        private enum Mode { Menu, Match, Memory, Situation }
+        private Mode _mode;
+        private Text _title, _task, _backLabel;
+        private RectTransform _underline;
+        private SituationRound _situation;
         private CardRound _round;
         // Пока идёт «неверно» (штамп и покачивание), нажатия не принимаются: игрок видит, какая пара была неверной.
         private float _lockedUntil;
@@ -60,7 +62,7 @@ namespace CaveGame.Cards
         {
             if (_canvas == null) BuildUi();
             _canvas.SetActive(true);
-            StartRound();
+            ShowModes();
         }
 
         public void Close()
@@ -140,17 +142,20 @@ namespace CaveGame.Cards
         private void BuildHeader()
         {
             var style = Style;
-            var menu = CreateCardButton(_safeArea, "Menu", CardTexts.MenuButton, Close);
+            var menu = CreateCardButton(_safeArea, "Menu", CardTexts.MenuButton, Back);
+            _backLabel = menu.GetComponentInChildren<Text>(true);
             Place(menu, new Vector2(0f, 1f), new Vector2(style.menuButtonPosition.x, -style.menuButtonPosition.y),
                 style.menuButtonSize);
 
             var title = CreateText(_safeArea, "Title", CardTexts.RoundTitle, style.titleSize, HeadingStyle, Ink(1f),
                 TextAnchor.MiddleCenter, HeadingFont);
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(-480f, -style.titleTop), new Vector2(960f, 80f));
+            _title = title;
             title.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             var underline = new GameObject("Underline", typeof(RectTransform), typeof(CanvasRenderer), typeof(InkUnderline)).GetComponent<InkUnderline>();
             underline.transform.SetParent(_safeArea, false);
+            _underline = underline.rectTransform;
             underline.raycastTarget = false;
             underline.color = style.underline;
             underline.Configure(style.underlineThickness, style.underlineWobble);
@@ -161,6 +166,7 @@ namespace CaveGame.Cards
 
             var task = CreateText(_safeArea, "Task", CardTexts.RoundTask, style.subtitleSize, FontStyle.Normal,
                 Ink(style.subtitleAlpha), TextAnchor.MiddleCenter, BodyFont);
+            _task = task;
             Place(task.rectTransform, new Vector2(0.5f, 1f), new Vector2(-480f, -style.subtitleTop), new Vector2(960f, 34f));
 
             _mistakes = CreateText(_safeArea, "Mistakes", CardTexts.MistakeCounter(0), style.counterSize, FontStyle.Normal,
@@ -200,7 +206,7 @@ namespace CaveGame.Cards
             float gap = 40f;
             var again = CreateCardButton(box, "Again", CardTexts.AgainButton, StartRound);
             Place(again, new Vector2(0.5f, 0f), new Vector2(-button.x - gap * 0.5f, button.y + 50f), button);
-            var menu = CreateCardButton(box, "Menu", CardTexts.MenuButton, Close);
+            var menu = CreateCardButton(box, "Menu", "К режимам", ShowModes);
             Place(menu, new Vector2(0.5f, 0f), new Vector2(gap * 0.5f, button.y + 50f), button);
 
             _summary.SetActive(false);
@@ -268,14 +274,64 @@ namespace CaveGame.Cards
             return root;
         }
 
-        private void StartRound()
+        private void Back()
         {
+            if (_mode == Mode.Menu) Close();
+            else ShowModes();
+        }
+
+        private void ShowModes()
+        {
+            _mode = Mode.Menu;
+            ResetTable("Карточки", "Выбери режим");
+            ModeButton(Mode.Match, CardTexts.RoundTitle, "Соедини рисунки с названиями", 0);
+            ModeButton(Mode.Memory, "Найди пару", "Запомни, где лежат парные карточки", 1);
+            ModeButton(Mode.Situation, "Выбери узел", "Реши задачу и завяжи узел", 2);
+            LayoutScreen();
+        }
+
+        private void ModeButton(Mode mode, string title, string hint, int row)
+        {
+            var button = CreateCardButton(_grid, mode.ToString(), title + "\n" + hint, () =>
+            {
+                _mode = mode;
+                StartRound();
+            });
+            float width = CardGridLayout.NaturalGridSize(3, Style).x;
+            Place(button, new Vector2(0f, 1f), new Vector2(width * .1f, -row * Style.rowPitch),
+                new Vector2(width * .8f, Style.cardSize.y));
+        }
+
+        private void ResetTable(string title, string task)
+        {
+            _title.text = title;
+            _task.text = task;
+            _backLabel.text = _mode == Mode.Menu ? CardTexts.MenuButton : "К режимам";
+            float width = _title.preferredWidth * Style.underlineWidthFactor;
+            _underline.sizeDelta = new Vector2(width, _underline.sizeDelta.y);
+            _underline.anchoredPosition = new Vector2(-width * .5f, _underline.anchoredPosition.y);
+            _mistakes.text = _pairs.text = _message.text = "";
+            _round = null;
+            _situation = null;
             StopAllCoroutines();
             _animations.Clear();
             _lockedUntil = 0f;
             _summary.SetActive(false);
             _grid.gameObject.SetActive(true);
-            ClearTable();
+            foreach (Transform child in _grid)
+            {
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+            _left.Clear();
+            _right.Clear();
+        }
+
+        private void StartRound()
+        {
+            if (_mode == Mode.Situation) ResetTable("Выбери узел", "Какой узел подойдёт для этой задачи?");
+            else if (_mode == Mode.Memory) ResetTable("Найди пару", "Открой рисунок слева и его название справа");
+            else ResetTable(CardTexts.RoundTitle, CardTexts.RoundTask);
 
             try
             {
@@ -284,7 +340,13 @@ namespace CaveGame.Cards
                     throw new InvalidOperationException("Не назначены каталог карточек или настройки режима. " +
                                                         "Пересоберите сцены через Tools/Cave Game/Build All Scenes.");
                 }
+                if (_mode == Mode.Situation)
+                {
+                    BuildSituation();
+                    return;
+                }
                 _round = CardRoundBuilder.Build(catalog.entries, settings.PairCount, _random);
+                _round.MemoryMode = _mode == Mode.Memory;
             }
             catch (Exception e) when (e is InvalidOperationException || e is ArgumentException)
             {
@@ -311,15 +373,61 @@ namespace CaveGame.Cards
             var topLeft = CardGridLayout.CardTopLeftInGrid(column, index, Style);
             view.Place(new Vector2(topLeft.x + Style.cardSize.x * 0.5f, -(topLeft.y + Style.cardSize.y * 0.5f)));
             view.ShowNormal();
+            if (_round.MemoryMode) view.Cover(true);
             return view;
         }
 
-        private void ClearTable()
+        private void BuildSituation()
         {
-            foreach (var view in _left) Destroy(view.Root.gameObject);
-            foreach (var view in _right) Destroy(view.Root.gameObject);
-            _left.Clear();
-            _right.Clear();
+            _situation = new SituationRound(catalog.entries, _random);
+            _mistakes.text = CardTexts.MistakeCounter(0);
+            float width = CardGridLayout.NaturalGridSize(4, Style).x;
+            var question = CreateText(_grid, "Question", _situation.Question, Style.summaryTextSize,
+                FontStyle.Normal, Ink(1f), TextAnchor.MiddleCenter, BodyFont);
+            Place(question.rectTransform, Vector2.up, Vector2.zero, new Vector2(width, Style.cardSize.y));
+            for (int i = 0; i < _situation.Options.Count; i++)
+            {
+                int index = i;
+                var entry = _situation.Options[i];
+                var button = CreateCardButton(_grid, "Option" + i, entry.Title, () => Choose(index));
+                Place(button, Vector2.up, new Vector2(i % 2 * Style.columnPitch, -(1 + i / 2) * Style.rowPitch),
+                    Style.cardSize);
+                var label = button.GetComponentInChildren<Text>();
+                label.resizeTextForBestFit = true;
+                label.resizeTextMaxSize = Style.buttonSize;
+                label.resizeTextMinSize = Style.cardTextMinSize;
+                label.rectTransform.offsetMin = new Vector2(150, 8);
+                label.rectTransform.offsetMax = new Vector2(-16, -8);
+                var image = CreateImage(button, "Picture", Color.white);
+                image.raycastTarget = false;
+                image.sprite = entry.image;
+                image.preserveAspect = true;
+                Place(image.rectTransform, Vector2.up, new Vector2(12, -10), new Vector2(134, 130));
+            }
+            LayoutScreen();
+        }
+
+        private void Choose(int index)
+        {
+            var result = _situation.Choose(index);
+            if (result == CardSelectResult.Ignored) return;
+            var option = _grid.Find("Option" + index);
+            option.GetComponentInChildren<Button>().interactable = false;
+            if (result == CardSelectResult.Mismatch)
+            {
+                option.gameObject.AddComponent<CanvasGroup>().alpha = .48f;
+                _mistakes.text = CardTexts.MistakeCounter(_situation.MistakeCount);
+                _task.text = "Попробуй ещё раз";
+                return;
+            }
+            _task.text = "Верно! Теперь завяжи узел";
+            option.GetComponentInChildren<Text>().text = "Верно!\n" + _situation.Answer.Title;
+            var next = CreateCardButton(_grid, "Tie", "Завязать узел", () =>
+            {
+                KnotSelection.Select(new[] { _situation.Answer.knot }, 0, KnotMode.SelfCheck);
+                SceneManager.LoadScene(SceneNames.KnotPrototype);
+            });
+            Place(next, Vector2.up, new Vector2(Style.columnPitch / 2f, -3 * Style.rowPitch), Style.cardSize);
         }
 
         private void LayoutScreen()
@@ -334,7 +442,7 @@ namespace CaveGame.Cards
             Place(_pairs.rectTransform, new Vector2(1f, 1f), new Vector2(-inset - CounterWidth, -style.pairsTop),
                 new Vector2(CounterWidth, CounterHeight));
 
-            int rows = Mathf.Max(_left.Count, 1);
+            int rows = _mode == Mode.Menu ? 3 : _mode == Mode.Situation ? 4 : Mathf.Max(_left.Count, 1);
             var layout = CardGridLayout.Compute(screen, rows, style);
             _grid.anchoredPosition = new Vector2(layout.GridTopLeft.x, -layout.GridTopLeft.y);
             _grid.sizeDelta = layout.GridSize;
@@ -348,6 +456,8 @@ namespace CaveGame.Cards
             if (_round == null || Time.unscaledTime < _lockedUntil) return;
 
             var outcome = _round.Select(card.Column, card.Index);
+            if (_round.MemoryMode && outcome.Result != CardSelectResult.Ignored)
+                ViewOf(card).Cover(false);
             switch (outcome.Result)
             {
                 case CardSelectResult.Selected:
@@ -368,12 +478,33 @@ namespace CaveGame.Cards
                     if (outcome.Result == CardSelectResult.RoundComplete) StartCoroutine(ShowSummaryLater());
                     break;
                 case CardSelectResult.Mismatch:
+                    if (_round.MemoryMode)
+                    {
+                        RefreshCounters();
+                        StartCoroutine(CoverLater(ViewOf(outcome.Previous.Value), ViewOf(card)));
+                        break;
+                    }
                     _lockedUntil = Time.unscaledTime + Style.MismatchDuration;
                     Animate(ViewOf(outcome.Previous.Value), MismatchAnimation);
                     Animate(ViewOf(outcome.Pressed), MismatchAnimation);
                     RefreshCounters();
                     break;
             }
+        }
+
+        private IEnumerator CoverLater(CardView first, CardView second)
+        {
+            foreach (var view in new[] { first, second })
+            {
+                if (_animations.TryGetValue(view, out var running)) StopCoroutine(running);
+                _animations.Remove(view);
+                view.ShowVerdict(false);
+                view.SetStampScale(1f);
+            }
+            yield return Wait(.9f);
+            first.Cover(true);
+            second.Cover(true);
+            _round.CoverMismatch();
         }
 
         private void RefreshCounters()
@@ -417,6 +548,7 @@ namespace CaveGame.Cards
             view.ShowNormal();
             view.ShowVerdict(true);
             yield return StampAnimation(view);
+            if (_round.MemoryMode) yield break;
             yield return Wait(style.verdictHold);
 
             for (float t = 0f; t < style.fadeDuration; t += Time.unscaledDeltaTime)

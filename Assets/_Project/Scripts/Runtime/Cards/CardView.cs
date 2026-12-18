@@ -18,6 +18,7 @@ namespace CaveGame.Cards
         private readonly Image _selectedBack;
         private readonly RectTransform _content;
         private readonly Image _stamp;
+        private Text _cover;
         private readonly CanvasGroup _group;
 
         public RectTransform Root { get; }
@@ -95,6 +96,19 @@ namespace CaveGame.Cards
             _stamp.rectTransform.anchoredPosition = Vector2.zero;
             _stamp.rectTransform.sizeDelta = Vector2.one * _style.stampSize;
             _stamp.enabled = false;
+        }
+
+        public void Cover(bool covered)
+        {
+            if (_cover == null)
+            {
+                _cover = CreateText(Root, "Cover", "?", _style.titleSize, FontStyle.Bold, _style.ink,
+                    TextAnchor.MiddleCenter, ArtStyleSettings.Heading(_art));
+                Stretch(_cover.rectTransform);
+            }
+            ShowNormal();
+            _content.gameObject.SetActive(!covered);
+            _cover.gameObject.SetActive(covered);
         }
 
         private Image CreateSpriteImage(RectTransform parent, string name, Sprite sprite)

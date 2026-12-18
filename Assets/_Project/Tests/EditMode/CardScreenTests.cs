@@ -105,6 +105,49 @@ namespace CaveGame.Tests
             Assert.AreEqual("5 ошибок", CardTexts.Mistakes(5));
         }
 
+        [Test]
+        public void Memory_RequiresTwoDifferentCards_AndWaitsForCover()
+        {
+            var round = TwoPairRound(out _);
+            round.MemoryMode = true;
+            Assert.AreEqual(CardSelectResult.Selected, round.Select(CardColumn.Left, 0).Result);
+            Assert.AreEqual(CardSelectResult.Ignored, round.Select(CardColumn.Left, 0).Result);
+            Assert.AreEqual(CardSelectResult.Mismatch, round.Select(CardColumn.Left, 1).Result);
+            Assert.AreEqual(CardSelectResult.Ignored, round.Select(CardColumn.Right, 1).Result);
+            round.CoverMismatch();
+            round.Select(CardColumn.Right, 1);
+            Assert.AreEqual(CardSelectResult.Match, round.Select(CardColumn.Left, 0).Result);
+            Assert.AreEqual(CardSelectResult.Ignored, round.Select(CardColumn.Right, 1).Result);
+            round.Select(CardColumn.Left, 1);
+            Assert.AreEqual(CardSelectResult.RoundComplete, round.Select(CardColumn.Right, 0).Result);
+            Assert.AreEqual(1, round.MistakeCount);
+        }
+
+        [Test]
+        public void Situations_FourDistinctChoices_OneAnswer_RepeatDoesNotScore()
+        {
+            var entries = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath).entries;
+            var seen = new HashSet<string>();
+            var random = new System.Random(42);
+            for (int i = 0; i < 100; i++)
+            {
+                var round = new SituationRound(entries, random);
+                seen.Add(round.Question);
+                Assert.AreEqual(4, round.Options.Select(e => e.knotId).Distinct().Count());
+                Assert.IsTrue(round.Options.All(e => e.IsPlayable && e.knot != null));
+                int correct = round.Options.ToList().IndexOf(round.Answer);
+                Assert.GreaterOrEqual(correct, 0);
+                int wrong = (correct + 1) % 4;
+                Assert.AreEqual(CardSelectResult.Mismatch, round.Choose(wrong));
+                Assert.AreEqual(CardSelectResult.Ignored, round.Choose(wrong));
+                Assert.AreEqual(1, round.MistakeCount);
+                Assert.AreEqual(CardSelectResult.RoundComplete, round.Choose(correct));
+                Assert.AreEqual(CardSelectResult.Ignored, round.Choose(correct));
+            }
+            Assert.AreEqual(6, seen.Count);
+            Assert.Throws<System.InvalidOperationException>(() => new SituationRound(entries.Take(3), random));
+        }
+
         private static void Mistake(CardRound round, int left, int right)
         {
             round.Select(CardColumn.Left, left);

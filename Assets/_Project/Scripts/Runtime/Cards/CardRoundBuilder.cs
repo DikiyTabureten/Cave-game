@@ -76,7 +76,7 @@ namespace CaveGame.Cards
             return new CardRound(left, right);
         }
 
-        private static void Shuffle<T>(IList<T> list, Random random)
+        internal static void Shuffle<T>(IList<T> list, Random random)
         {
             for (var i = list.Count - 1; i > 0; i--)
             {

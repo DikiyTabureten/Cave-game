@@ -184,6 +184,10 @@ namespace CaveGame.Cards
         /// <summary>Выделенная карточка или null.</summary>
         public CardRef? Selected { get; private set; }
 
+        public bool MemoryMode { get; set; }
+        private bool _waitingForCover;
+        public void CoverMismatch() => _waitingForCover = false;
+
         public int RemainingPairs { get; private set; }
         public int MistakeCount => _mistakes.Count;
         public IReadOnlyList<CardMistake> Mistakes => _mistakes;
@@ -232,7 +236,7 @@ namespace CaveGame.Cards
             var pressed = new CardRef(column, index);
             var previous = Selected;
 
-            if (IsComplete || cards[index].Removed)
+            if (_waitingForCover || IsComplete || cards[index].Removed)
                 return new CardSelectOutcome(CardSelectResult.Ignored, pressed, previous);
 
             if (!previous.HasValue)
@@ -242,23 +246,25 @@ namespace CaveGame.Cards
             }
 
             var prev = previous.Value;
+            if (MemoryMode && prev.Equals(pressed))
+                return new CardSelectOutcome(CardSelectResult.Ignored, pressed, prev);
+
             if (prev.Equals(pressed))
             {
                 Selected = null;
                 return new CardSelectOutcome(CardSelectResult.Deselected, pressed, prev);
             }
 
-            if (prev.Column == column)
+            if (!MemoryMode && prev.Column == column)
             {
                 Selected = pressed;
                 return new CardSelectOutcome(CardSelectResult.Moved, pressed, prev);
             }
 
             Selected = null;
-            var leftRef = column == CardColumn.Left ? pressed : prev;
-            var rightRef = column == CardColumn.Right ? pressed : prev;
-            var leftCard = _left[leftRef.Index];
-            var rightCard = _right[rightRef.Index];
+            // В режиме памяти обе открытые карточки могут оказаться из одного столбца.
+            var leftCard = CardAt(column == CardColumn.Left ? pressed : prev);
+            var rightCard = CardAt(column == CardColumn.Left ? prev : pressed);
 
             if (leftCard.KnotId == rightCard.KnotId)
             {
@@ -269,6 +275,7 @@ namespace CaveGame.Cards
                 return new CardSelectOutcome(result, pressed, prev);
             }
 
+            _waitingForCover = MemoryMode;
             _mistakes.Add(new CardMistake(leftCard.KnotId, rightCard.KnotId, prev.Column));
             return new CardSelectOutcome(CardSelectResult.Mismatch, pressed, prev);
         }

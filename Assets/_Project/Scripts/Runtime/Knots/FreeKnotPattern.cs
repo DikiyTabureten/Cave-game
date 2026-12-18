@@ -97,6 +97,11 @@ namespace CaveGame
         public int Step(int index) => index < Count ? _knot.crossings[index].stepIndex
             : HasReturn ? LastTrace : _knot.steps.Count - 1;
 
+        public float Earlier(int index) => _earlier[index];
+        public float Later(int index) => _later[index];
+        public bool External(int index) => _external[index];
+        public float FirstStart => _firstStart;
+
         public string Hint(int index) => _hints[index];
 
         public bool ReadyToSwitch(Vector2 point, FreeKnotSession.Crossing last)

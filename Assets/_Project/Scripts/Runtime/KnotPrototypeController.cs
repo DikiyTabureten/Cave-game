@@ -40,7 +40,12 @@ namespace CaveGame
         private string _freeHint;
         private int _freeStep;
         private bool _freeComplete;
-        private const float FreeBottom = 0.18f;
+        private readonly Vector3[] _corners = new Vector3[4];
+        private readonly Rect[] _panels = new Rect[4];
+        private Rect _sheet;
+        private Rect _frame;
+        private Rect _lastSafeArea;
+        private Vector2 _lastSize;
         private const string FreeGuideKey = "CaveGame.FreeFigureEight.ShowGuide";
         private const string FreeAutoKey = "CaveGame.FreeFigureEight.AutoLayer";
         private Vector2 _grabOffset;
@@ -98,6 +103,9 @@ namespace CaveGame
                 _freeView.ShowGuide = PlayerPrefs.GetInt(FreeGuideKey, 0) != 0;
                 _freeView.SettingsChanged += SaveFreeSettings;
                 CreateHudAndInk();
+                _hud.ShowStep(_free.Step, _knot.steps.Count, _free.Message);
+                Canvas.ForceUpdateCanvases();
+                _hud.Tick(0);
                 return;
             }
 
@@ -251,12 +259,13 @@ namespace CaveGame
                     break;
                 case PointerPhase.Moved:
                     if (_ignoreUntilRelease || !_free.Holding) break;
-                    // При уходе за край листа оставляем хват доступным, в том числе после отпускания.
-                    Rect area = Screen.safeArea;
-                    var min = ScreenToKnot(new Vector2(area.xMin + area.width * 0.03f, area.yMin + area.height * FreeBottom));
-                    var max = ScreenToKnot(new Vector2(area.xMax - area.width * 0.03f, area.yMax - area.height * topUiFraction));
-                    var end = Vector2.Max(min, Vector2.Min(max, _pointer + _grabOffset));
-                    _free.Move(end - _grabOffset);
+                    Vector2 start = targetCamera.WorldToScreenPoint(transform.TransformPoint(_free.End));
+                    Vector2 desired = targetCamera.WorldToScreenPoint(transform.TransformPoint(_pointer + _grabOffset));
+                    float margin = Mathf.Min(_sheet.width, _sheet.height) * 0.018f;
+                    Vector2 end = Vector2.Max(_sheet.min + Vector2.one * margin,
+                        Vector2.Min(_sheet.max - Vector2.one * margin, desired));
+                    foreach (var panel in _panels) end = FreeSheet.Avoid(start, end, panel, margin);
+                    _free.Move(ScreenToKnot(end) - _grabOffset);
                     break;
                 case PointerPhase.Released:
                     _ignoreUntilRelease = false;
@@ -418,16 +427,60 @@ namespace CaveGame
 
             Vector2 size = max - min + Vector2.one * (cameraPadding * 2f);
             float aspect = Mathf.Max(0.1f, targetCamera.aspect);
-            float bottom = _free == null ? 0f : FreeBottom;
-            float visibleHeightFraction = 1f - topUiFraction - bottom;
+            if (_free != null)
+            {
+                FitFreeSheet(size, transform.TransformPoint((min + max) * 0.5f));
+                return;
+            }
+            float visibleHeightFraction = 1f - topUiFraction;
             float halfHeight = Mathf.Max(size.y / visibleHeightFraction, size.x / aspect) * 0.5f;
             targetCamera.orthographicSize = halfHeight;
 
             // Сдвигаем камеру вверх, чтобы узел оказался в свободной нижней части экрана.
             Vector2 center = transform.TransformPoint((min + max) * 0.5f);
-            float shift = halfHeight * (topUiFraction - bottom);
+            float shift = halfHeight * topUiFraction;
             var cameraTransform = targetCamera.transform;
             cameraTransform.position = new Vector3(center.x, center.y + shift, cameraTransform.position.z);
+        }
+
+        private Rect PanelBounds(RectTransform panel)
+        {
+            panel.GetWorldCorners(_corners);
+            Vector2 min = _corners[0], max = min;
+            foreach (var p in _corners)
+            {
+                min = Vector2.Min(min, p);
+                max = Vector2.Max(max, p);
+            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private void FitFreeSheet(Vector2 size, Vector2 center)
+        {
+            Rect screen = targetCamera.pixelRect;
+            if (screen.height < 1 || screen.width < 1) return;
+            _freeView.LayoutControls();
+            _panels[0] = PanelBounds(_hud.HintCard);
+            _panels[1] = PanelBounds(_hud.MenuCard);
+            _panels[2] = PanelBounds(_freeView.Actions);
+            _panels[3] = PanelBounds(_freeView.Options);
+            // Масштаб фиксируем между изменениями экрана, иначе при смене текста прыгает верёвка.
+            if (_lastSize != screen.size || _lastSafeArea != Screen.safeArea)
+            {
+                _lastSize = screen.size;
+                _lastSafeArea = Screen.safeArea;
+                _sheet = FreeSheet.Bounds(screen, _lastSafeArea);
+                _frame = _sheet;
+                _frame.yMin = Mathf.Min(_sheet.center.y - _sheet.height * 0.16f,
+                    Mathf.Max(_sheet.yMin, Mathf.Max(_panels[2].yMax, _panels[3].yMax)));
+                _frame.yMax = Mathf.Max(_sheet.center.y + _sheet.height * 0.16f,
+                    Mathf.Min(_sheet.yMax, Mathf.Min(_panels[0].yMin, _panels[1].yMin)));
+            }
+            float unit = Mathf.Max(size.x / _frame.width, size.y / _frame.height);
+            targetCamera.orthographicSize = unit * screen.height * 0.5f;
+            Vector2 position = center + (screen.center - _frame.center) * unit;
+            var cam = targetCamera.transform;
+            cam.position = new Vector3(position.x, position.y, cam.position.z);
         }
 
         /// <summary>

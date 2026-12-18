@@ -40,6 +40,9 @@ namespace CaveGame
         private float _typeTime = -1f;
         private float _pillTime = -1f;
 
+        internal RectTransform HintCard => _hintCard;
+        internal RectTransform MenuCard => _menu;
+
         public event Action RestartRequested;
         public event Action NextRequested;
         public event Action MenuRequested;

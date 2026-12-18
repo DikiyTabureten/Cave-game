@@ -49,6 +49,13 @@ namespace CaveGame
             if (showCap) LineFactory.SetPoints(_cap, bight.Cap, ref _positions);
         }
 
+        public void SetColor(Color color)
+        {
+            LineFactory.SetColor(_left, color);
+            LineFactory.SetColor(_right, color);
+            LineFactory.SetColor(_cap, color);
+        }
+
         public void Hide()
         {
             _left.enabled = _right.enabled = _cap.enabled = false;

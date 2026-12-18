@@ -98,6 +98,24 @@ namespace CaveGame
         public int Step => Changing ? _knot.crossings[Split].stepIndex - 1 : Return == null ? _pattern.Step(_crossings.Count)
             : _pattern.LastTrace + (ReturnIndex < 2 ? 1 : ReturnIndex == 2 ? 2 : 3);
 
+        internal FreeKnotPattern Pattern => _pattern;
+        public int HintIndex => HintAt(_crossings.Count, Switched || Return != null);
+
+        // Индекс относится к инструкции движения. Вопрос, ошибка и переключатели его не меняют.
+        public int HintAt(int count, bool second)
+        {
+            int index = 0;
+            for (int i = 1; i <= Mathf.Min(count, PrimaryCount); i++)
+                if (i == Split || _pattern.Hint(i) != _pattern.Hint(i - 1)) index++;
+            if (Split >= 0 && (count > Split || count == Split && second)) index++;
+            if (HasReturn && second)
+            {
+                int passed = count - PrimaryCount;
+                index += passed < 2 ? 1 : passed == 2 ? 2 : 3;
+            }
+            return index;
+        }
+
         public string Message
         {
             get

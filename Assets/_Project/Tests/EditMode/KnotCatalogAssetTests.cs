@@ -32,13 +32,13 @@ namespace CaveGame.Tests
         }
 
         [Test]
-        public void FirstSixTrainingKnots_HaveSeparateFreeMode()
+        public void AllTrainingKnots_HaveSeparateFreeMode()
         {
             var catalog = Catalog();
             var training = catalog.Available(KnotMode.Training);
             var check = catalog.Available(KnotMode.SelfCheck);
-            CollectionAssert.AreEqual(training.Take(6), check.Take(6));
-            foreach (var knot in check.Take(6))
+            CollectionAssert.AreEqual(training, check.Take(training.Count));
+            foreach (var knot in check.Take(training.Count))
             {
                 Assert.IsTrue(catalog.IsFree(KnotMode.SelfCheck, knot));
                 Assert.IsFalse(catalog.IsFree(KnotMode.Training, knot));
@@ -49,7 +49,7 @@ namespace CaveGame.Tests
         public void SelfCheck_KeepsWrapKnotsAfterFreeKnots()
         {
             var catalog = Catalog();
-            var knots = catalog.Available(KnotMode.SelfCheck).Skip(6).ToList();
+            var knots = catalog.Available(KnotMode.SelfCheck).Skip(catalog.AvailableKnots.Count).ToList();
             CollectionAssert.AreEqual(
                 new[] { "Штык", "Восьмёрка одним концом", "Грейпвайн" },
                 knots.Select(k => k.displayName).ToArray());

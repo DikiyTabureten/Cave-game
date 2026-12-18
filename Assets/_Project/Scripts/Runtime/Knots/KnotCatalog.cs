@@ -9,7 +9,7 @@ namespace CaveGame
         /// <summary>Обучение: игрок ведёт верёвку по пунктиру.</summary>
         Training,
 
-        /// <summary>«Проверь себя»: свободная вязка и задания с обмотками.</summary>
+        /// <summary>«Проверь себя»: свободная вязка.</summary>
         SelfCheck
     }
 
@@ -22,7 +22,7 @@ namespace CaveGame
         [Tooltip("Вкладка «Обучение»")]
         public List<KnotDefinition> knots = new List<KnotDefinition>();
 
-        [Tooltip("Вкладка «Проверь себя»")]
+        [Tooltip("Дополнительные задания вкладки «Проверь себя»")]
         public List<KnotDefinition> selfCheckKnots = new List<KnotDefinition>();
 
         [Tooltip("Образцы для свободной вязки в начале вкладки «Проверь себя»")]

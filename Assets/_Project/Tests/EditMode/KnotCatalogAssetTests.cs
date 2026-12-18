@@ -37,8 +37,8 @@ namespace CaveGame.Tests
             var catalog = Catalog();
             var training = catalog.Available(KnotMode.Training);
             var check = catalog.Available(KnotMode.SelfCheck);
-            CollectionAssert.AreEqual(training, check.Take(training.Count));
-            foreach (var knot in check.Take(training.Count))
+            CollectionAssert.AreEqual(training, check);
+            foreach (var knot in check)
             {
                 Assert.IsTrue(catalog.IsFree(KnotMode.SelfCheck, knot));
                 Assert.IsFalse(catalog.IsFree(KnotMode.Training, knot));
@@ -46,18 +46,13 @@ namespace CaveGame.Tests
         }
 
         [Test]
-        public void SelfCheck_KeepsWrapKnotsAfterFreeKnots()
+        public void SelfCheck_EndsAfterLastFreeKnot()
         {
-            var catalog = Catalog();
-            var knots = catalog.Available(KnotMode.SelfCheck).Skip(catalog.AvailableKnots.Count).ToList();
-            CollectionAssert.AreEqual(
-                new[] { "Штык", "Восьмёрка одним концом", "Грейпвайн" },
-                knots.Select(k => k.displayName).ToArray());
-            foreach (var knot in knots)
-            {
-                Assert.IsFalse(catalog.IsFree(KnotMode.SelfCheck, knot));
-                Assert.IsTrue(knot.steps.Any(s => s is WrapStep), knot.displayName);
-            }
+            var knots = Catalog().Available(KnotMode.SelfCheck);
+            var navigator = new KnotNavigator(knots, knots.Count - 1);
+            Assert.AreEqual("AlpineButterfly", navigator.Current.name);
+            Assert.IsFalse(navigator.HasNext);
+            Assert.IsFalse(navigator.MoveNext());
         }
     }
 }

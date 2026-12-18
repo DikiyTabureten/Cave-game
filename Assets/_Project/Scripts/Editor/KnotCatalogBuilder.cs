@@ -6,7 +6,7 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка (концом), Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый, Брамшкотовый,
-    /// Грейпвайн, Стремя одним концом, Восьмёрка одним концом, Восьмёрка-проводник, Девятка, Рифовый, Заячьи уши, Австрийский проводник; «Проверь себя»: все учебные узлы свободно, затем Штык, Восьмёрка одним концом и Грейпвайн на обмотке. Дальше в каждой вкладке — узлы, добавленные
+    /// Грейпвайн, Стремя одним концом, Восьмёрка одним концом, Восьмёрка-проводник, Девятка, Рифовый, Заячьи уши, Австрийский проводник; «Проверь себя»: свободная вязка тех же узлов. Дальше в каждой вкладке — узлы, добавленные
     /// в каталог вручную, в своём порядке.
     /// </summary>
     public static class KnotCatalogBuilder
@@ -34,11 +34,11 @@ namespace CaveGame.EditorTools
                 LoadOrCreate(BunnyEarsRecipe.AssetPath, BunnyEarsRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(AlpineButterflyRecipe.AssetPath, AlpineButterflyRecipe.CreateOrUpdateAsset)
             };
-            var selfCheck = new List<KnotDefinition>
+            var legacyWraps = new List<KnotDefinition>
             {
-                LoadOrCreate(TwoHalfHitchesWrapRecipe.AssetPath, TwoHalfHitchesWrapRecipe.CreateOrUpdateAsset),
-                LoadOrCreate(FigureEightFollowThroughRecipe.AssetPath, FigureEightFollowThroughRecipe.CreateOrUpdateAsset),
-                LoadOrCreate(GrapevineRecipe.WrapAssetPath, GrapevineRecipe.CreateOrUpdateWrapAsset)
+                AssetDatabase.LoadAssetAtPath<KnotDefinition>(TwoHalfHitchesWrapRecipe.AssetPath),
+                AssetDatabase.LoadAssetAtPath<KnotDefinition>(FigureEightFollowThroughRecipe.AssetPath),
+                AssetDatabase.LoadAssetAtPath<KnotDefinition>(GrapevineRecipe.WrapAssetPath)
             };
 
             var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>(AssetPath);
@@ -50,8 +50,9 @@ namespace CaveGame.EditorTools
 
             // Свои узлы — в начале в заданном порядке, добавленные вручную — следом, как были.
             // Узел, переехавший в другую вкладку, из старой убирается.
-            catalog.knots = Merge(ordered, catalog.knots, selfCheck);
-            catalog.selfCheckKnots = Merge(selfCheck, catalog.selfCheckKnots, ordered);
+            catalog.knots = Merge(ordered, catalog.knots, legacyWraps);
+            catalog.selfCheckKnots = Merge(new List<KnotDefinition>(), catalog.selfCheckKnots, ordered);
+            catalog.selfCheckKnots.RemoveAll(legacyWraps.Contains);
             catalog.freeKnots = new List<KnotDefinition>(ordered);
 
             EditorUtility.SetDirty(catalog);

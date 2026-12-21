@@ -145,6 +145,41 @@ namespace CaveGame.Tests
             Assert.IsTrue(_game.Completed, _game.Message);
         }
 
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void Geometry_ExitThroughNarrowRightLoopFromPlayMode(int side)
+        {
+            // Слева размах 5,6, справа всего 1,7. Раньше требовалось отступить на 1,96.
+            var path = new[]
+            {
+                new Vector2(-.47f,-.04f), new Vector2(2.78f,.24f), new Vector2(3.24f,.39f),
+                new Vector2(3.36f,.58f), new Vector2(3.61f,2.06f), new Vector2(3.35f,2.30f),
+                new Vector2(2.71f,2.30f), new Vector2(2.16f,1.87f), new Vector2(1.92f,1.12f),
+                new Vector2(1.88f,-.40f), new Vector2(1.49f,-1.10f), new Vector2(1.04f,-1.54f),
+                new Vector2(-.10f,-1.87f), new Vector2(-1.69f,-1.88f), new Vector2(-3.17f,-1.60f),
+                new Vector2(-3.58f,-1.14f), new Vector2(-3.67f,.04f), new Vector2(-2.99f,2.09f),
+                new Vector2(-2.36f,2.79f), new Vector2(-1.23f,3.11f), new Vector2(-.11f,3.06f),
+                new Vector2(1.60f,2.71f), new Vector2(2.30f,2.52f), new Vector2(2.85f,2.17f),
+                new Vector2(3.03f,1.11f), new Vector2(2.98f,.32f), new Vector2(2.98f,-.4f),
+                new Vector2(5,-.4f)
+            };
+            for (int i = 0; i < path.Length; i++) path[i].y *= side;
+            DrawAutomatic(path);
+            Assert.AreEqual(4, _game.Crossings.Count, _game.Message);
+            Assert.IsTrue(_game.Completed, _game.Message);
+        }
+
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void Geometry_AllowsObliqueExit(int side)
+        {
+            DrawAutomatic(new Vector2(-1,0), new Vector2(0,1.25f * side),
+                new Vector2(2,1.25f * side), new Vector2(2,3 * side), new Vector2(-1,3 * side),
+                new Vector2(-1,-side), new Vector2(-3.6f,-side), new Vector2(-3.6f,2 * side),
+                new Vector2(.05f,2 * side), new Vector2(.05f,.6f * side), new Vector2(3,.6f * side));
+            Assert.IsTrue(_game.Completed, _game.Message);
+        }
+
         [Test]
         public void Geometry_RejectsSkewedAttemptFromPlayMode()
         {

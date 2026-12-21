@@ -51,9 +51,21 @@ namespace CaveGame
                 if (left.Area > 10f * right.Area)
                     return "Отмени ход и сделай левую петлю меньше.";
             }
-            if (crossings.Count == 3 &&
-                (x < .35f * span || x > 3f * span || Mathf.Abs(y) > x))
-                return "Отмени ход и выйди через дальнюю ветвь петли справа от центра.";
+            if (crossings.Count == 3)
+            {
+                // Широкая левая петля не должна сдвигать выход за край правой.
+                float rightWidth = 0f;
+                for (int i = 0; i < game.Points.Count; i++)
+                {
+                    if (game.Lengths[i] <= first.Earlier) continue;
+                    if (game.Lengths[i] >= first.Later) break;
+                    rightWidth = Mathf.Max(rightWidth, Vector2.Dot(game.Points[i] - first.Position, _axis));
+                }
+                float minExit = .35f * Mathf.Min(span, rightWidth);
+                // Разрешаем отклонение от оси примерно до 56° в обе стороны.
+                if (x < minExit || x > 3f * span || Mathf.Abs(y) > 1.5f * x)
+                    return "Отмени ход и выйди через дальнюю ветвь петли справа от центра.";
+            }
             return null;
         }
 

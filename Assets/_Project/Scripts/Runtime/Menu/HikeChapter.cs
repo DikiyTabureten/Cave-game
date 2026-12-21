@@ -31,10 +31,12 @@ namespace CaveGame
         public HikeChapter Previous => Number > 1 ? All[Number - 2] : null;
         public HikeChapter Next => Number < All.Count ? All[Number] : null;
 
-        public static HikeChapter Unlocked(CampProgress camp, CampProgress river = null)
+        public static HikeChapter Unlocked(params CampProgress[] history)
         {
-            if (camp.Chapter != Camp || !camp.Finished) return Camp;
-            return river?.Chapter == River && river.Finished ? Cave : River;
+            int i = 0;
+            while (i + 1 < All.Count && i < history.Length &&
+                   history[i]?.Chapter == All[i] && history[i].Finished) i++;
+            return All[i];
         }
 
         // В v1 четвёртая ячейка лагеря больше не используется. Палаточный остаётся в пятой.
@@ -103,6 +105,29 @@ namespace CaveGame
                 "У «Заячьих ушей» две петли с общим основанием.")
         });
 
-        public static readonly IReadOnlyList<HikeChapter> All = System.Array.AsReadOnly(new[] { Camp, River, Cave });
+        public static readonly HikeChapter Vertical = new HikeChapter(4, "Вертикальный зал", "В зал",
+            "VerticalHall", "CaveGame.VerticalHall.v1",
+            "Читай витки", "Читай витки", "Знаток витков", "А я эти витки считаю вверх ногами!",
+            new[] { 0, 1, 2, 3 }, new[] { 2, 0, 3, 1 }, new[]
+        {
+            new CampProgress.Lesson("clove-loops",
+                "Эхо нашёл стойку со свободным верхом. Сложи две петли в середине шнура, чтобы надеть их на стойку вместе.",
+                "Верх стойки свободен. Какой способ позволяет заранее сложить обе петли?",
+                "Стремя петлями собирают на шнуре до того, как надеть его на стойку."),
+            new CampProgress.Lesson("clove-hitch",
+                "На второй стойке сверху перекладина. Свяжи то же стремя прямо на стойке, работая концом шнура.",
+                "Сверху мешает перекладина. Каким способом здесь связали стремя?",
+                "Стремя одним концом вяжут прямо на опоре."),
+            new CampProgress.Lesson("prusik",
+                "На учебной верёвке в зале Эхо оставил метку. Повтори рисунок из одинаковых групп витков по обе стороны от петли.",
+                "Витки расходятся от середины в обе стороны. Какой узел показал Эхо?",
+                "У Прусика витки симметричны относительно середины."),
+            new CampProgress.Lesson("klemheist",
+                "У водопада другая метка. Собери витки в один ряд и проследи, как длинная петля возвращается вдоль них.",
+                "Длинная петля идёт вдоль всего ряда витков. Что это за узел?",
+                "У австрийского схватывающего петля охватывает весь ряд витков.")
+        });
+
+        public static readonly IReadOnlyList<HikeChapter> All = System.Array.AsReadOnly(new[] { Camp, River, Cave, Vertical });
     }
 }

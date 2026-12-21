@@ -41,7 +41,14 @@ namespace CaveGame
         private KnotCardEntry[] _cards;
         private CampProgress _progress;
         private HikeChapter Chapter => _progress.Chapter;
-        private Vector2[] Trail => Chapter == HikeChapter.Cave ? CaveTrail :
+        private static readonly Vector2[] VerticalTrail =
+        {
+            new Vector2(210, 363), new Vector2(610, 398), new Vector2(998, 360),
+            new Vector2(673, 698), new Vector2(224, 716)
+        };
+        private string LessonTitle(int i) => _cards[i].knotId == "clove-loops" ? "Стремя петлями" : _cards[i].Title;
+        private Vector2[] Trail => Chapter == HikeChapter.Vertical ? VerticalTrail :
+            Chapter == HikeChapter.Cave ? CaveTrail :
             Chapter == HikeChapter.River ? RiverTrail : CampTrail;
         private readonly ArtStyleSettings _art;
         private RectTransform _page;
@@ -198,14 +205,19 @@ namespace CaveGame
             }
             for (int i = 0; i < Trail.Length; i++) Node(i);
             bool final = _progress.Next == _cards.Length;
-            Box("Route", 84, 904, 1752, 134, Dark);
+            // Оставляем видимым снаряжение на уступе справа.
+            bool compact = Chapter == HikeChapter.Vertical;
+            float buttonX = compact ? 790 : 1350;
+            Box("Route", 84, 904, buttonX + 486 - 84, 134, Dark);
             string caption = _progress.Finished ? "Нашивка получена" : final ? "Испытание главы" : $"Урок {_progress.Next+1} из {_cards.Length}";
-            string title = _progress.Finished ? Chapter.Badge : final ? Chapter.FinalTitle : _cards[_progress.Next].Title;
-            Label(caption, 128, 913, 690, 44, 28, Gold);
-            Label(title, 126, 949, 870, 77, 43, Cream, true);
-            Label($"Пройдено  {_progress.Next} / {_cards.Length}", 979, 935, 326, 72, 31, Cream);
+            string title = _progress.Finished ? Chapter.Badge : final ? Chapter.FinalTitle : LessonTitle(_progress.Next);
+            Label(caption, 128, 913, compact ? 355 : 690, 44, 28, Gold);
+            Label(title, 126, 949, compact ? 640 : 870, 77, 43, Cream, true);
+            string count = $"Пройдено  {_progress.Next} / {_cards.Length}";
+            if (compact) Label(count, 513, 913, 255, 44, 28, Cream);
+            else Label(count, 979, 935, 326, 72, 31, Cream);
             ActionButton("Continue", _progress.Finished ? "Итоги главы" : final ? "К испытанию" : "К уроку",
-                1350, 922, 464, () => Select(_progress.Next), true, 98);
+                buttonX, 922, 464, () => Select(_progress.Next), true, 98);
         }
 
         private void Node(int i)
@@ -226,7 +238,7 @@ namespace CaveGame
             Label(final ? "Финал" : (i+1).ToString(), pos.x-55, pos.y-50, 110, 97, final ? 29 : 57, available ? Ink : Muted,
                 true, TextAnchor.MiddleCenter);
             if (!final) Stars(pos.x, pos.y-85, _progress.Stars(i), 29);
-            string caption = final ? Chapter.Challenge : _cards[i].Title;
+            string caption = final ? Chapter.Challenge : LessonTitle(i);
             var rect = CampMark.Caption(pos);
             Label(caption, rect.x, rect.y, rect.width, rect.height, 32, available ? Cream : Muted, false, TextAnchor.MiddleCenter);
         }
@@ -244,7 +256,7 @@ namespace CaveGame
             ActionButton("Map", "К карте", 91, 55, 215, ShowMap, false, 80);
             Label($"УРОК  {i+1} / {_cards.Length}", 348, 57, 300, 75, 35, Gold);
             Stars(901, 92, _progress.Stars(i), 59);
-            Label(_cards[i].Title, 98, 148, 1050, 114, 71, Cream, true);
+            Label(LessonTitle(i), 98, 148, 1050, 114, 71, Cream, true);
             var paper = Box("Paper", 104, 287, 937, 291, Cream);
             var picture = CreateImage(paper, "Knot", Color.white);
             picture.sprite = _cards[i].image;
@@ -277,16 +289,33 @@ namespace CaveGame
             var lesson = Chapter.Lessons[answer];
             ActionButton("Map", "К карте", 91, 55, 215, ShowMap, false, 80);
             Label($"ИСПЫТАНИЕ    /    {_progress.Solved+1} ИЗ {_cards.Length}", 352, 58, 670, 73, 33, Gold);
-            Label(Chapter.FinalTitle, 95, 155, 1100, 115, 77, Cream, true);
-            Box("QuestionPaper", 99, 302, 1000, 186, Cream);
-            Label(lesson.Question, 138, 316, 924, 156, 37, Ink);
-            var feedback = Label("Выбери узел для этой ситуации.", 104, 843, 982, 113, 35, Cream);
+            bool visual = Chapter == HikeChapter.Vertical;
+            int offset = visual ? 48 : 0;
+            if (visual)
+            {
+                Label(Chapter.FinalTitle, 95, 132, 1100, 88, 70, Cream, true);
+                var paper = Box("QuestionPaper", 99, 230, 1000, 318, Cream);
+                var sample = CreateImage(paper, "Specimen", Color.white);
+                sample.sprite = _cards[answer].image;
+                sample.preserveAspect = true;
+                sample.raycastTarget = false;
+                Place(sample.rectTransform, Vector2.up, new Vector2(16, -6), new Vector2(968, 212));
+                Label(lesson.Question, 125, 450, 948, 92, 35, Ink);
+            }
+            else
+            {
+                Label(Chapter.FinalTitle, 95, 155, 1100, 115, 77, Cream, true);
+                Box("QuestionPaper", 99, 302, 1000, 186, Cream);
+                Label(lesson.Question, 138, 316, 924, 156, 37, Ink);
+            }
+            var feedback = Label(visual ? "Рассмотри схему и выбери ответ." : "Выбери узел для этой ситуации.",
+                104, 843 + offset, 982, 113, 35, Cream);
             var options = new Button[_cards.Length];
             bool resolved = false;
             for (int i = 0; i < _cards.Length; i++)
             {
                 int choice = i;
-                options[i] = ActionButton("Answer" + i, _cards[i].Title, 100 + i%2*510, 518 + i/2*106,
+                options[i] = ActionButton("Answer" + i, LessonTitle(i), 100 + i%2*510, 518 + offset + i/2*106,
                     488, () =>
                     {
                         if (resolved) return;
@@ -304,7 +333,7 @@ namespace CaveGame
                         feedback.text = "Верно! " + lesson.Feedback;
                         feedback.color = Gold;
                         ActionButton("Advance", _progress.Finished ? "Получить нашивку" : "Дальше",
-                            610, 730, 488, () => { if (_progress.Finished) Finish(); else Storm(); }, true, 92);
+                            610, 730 + offset, 488, () => { if (_progress.Finished) Finish(); else Storm(); }, true, 92);
                     }, false, 92);
             }
         }

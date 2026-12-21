@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace CaveGame
@@ -100,7 +101,7 @@ namespace CaveGame
 
     internal static class CampSave
     {
-        public static HikeChapter Latest() => HikeChapter.Unlocked(Load(), Load(HikeChapter.River));
+        public static HikeChapter Latest() => HikeChapter.Unlocked(HikeChapter.All.Select(Load).ToArray());
 
         public static CampProgress Load(HikeChapter chapter = null)
         {

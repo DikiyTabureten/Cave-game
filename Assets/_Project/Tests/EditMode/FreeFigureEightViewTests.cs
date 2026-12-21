@@ -132,6 +132,37 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void VectorRopeDrawsEveryFreeKnotAndClearsBridgesOnReset()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>("Assets/_Project/Data/KnotCatalog.asset");
+            var material = Line("FreeRope").sharedMaterial;
+            foreach (var knot in catalog.freeKnots)
+            {
+                var layout = new KnotLayout(knot);
+                var game = new FreeKnotSession(knot, 1, layout, checkAtEnd: true);
+                var root = new GameObject(knot.name, typeof(RectTransform)).transform;
+                root.SetParent(_root.transform, false);
+                var view = new FreeKnotView(root, (RectTransform)root, game, new KnotVisualSettings(),
+                    material, null, 1, layout);
+                using var ink = new KnotInkRenderer(root, null, null, null, null, .01f,
+                    Resources.Load<Shader>("VectorRope"));
+                DrawForReview(game, layout, false);
+                view.Render(100);
+                ink.Sync();
+                var body = root.Find("VectorRope").GetComponent<MeshFilter>().sharedMesh;
+                var top = root.Find("VectorBridges").GetComponent<MeshFilter>().sharedMesh;
+                Assert.Greater(body.vertexCount, 0, knot.name);
+                Assert.IsTrue(body.vertices.All(p => p.sqrMagnitude < 10000), knot.name);
+                Assert.IsTrue(top.vertices.All(p => p.sqrMagnitude < 10000), knot.name);
+                game.Reset();
+                view.Render(100);
+                ink.Sync();
+                Assert.AreEqual(0, top.vertexCount, knot.name);
+                Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        [Test]
         public void ReviewAllKnots_CorrectInPlaceIncludingReturnPass()
         {
             var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>("Assets/_Project/Data/KnotCatalog.asset");

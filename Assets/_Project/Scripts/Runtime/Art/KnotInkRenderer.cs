@@ -4,7 +4,8 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// Стиль «тушь + заливка» поверх видов игры. Каждая линия верёвки получает четыре слоя <see cref="KnotInkStyle"/>
+    /// В сцене вязки верёвку рисует VectorRope. Для карточек и устройств без поддержки шейдера
+    /// каждая линия верёвки получает четыре слоя <see cref="KnotInkStyle"/>
     /// по тому же пути: тень-штриховку, контур тушью, заливку «свивкой» и блик. Слои повторяют линию игры при каждом
     /// <see cref="Sync"/>: путь, толщину, цвет и видимость. Сама линия игры остаётся под управлением своего вида,
     /// но не рисуется (<see cref="Renderer.forceRenderingOff"/>). Обводка игры и тени перехлёстов не рисуются:
@@ -13,8 +14,10 @@ namespace CaveGame
     /// Пунктир пути (ниже обводки) и направляющая с хватом (<see cref="KnotSorting.OverlayOrder"/> и выше) не трогаются.
     /// Используется и в сцене вязки (каждый кадр), и при съёмке картинок карточек (один раз).
     /// </summary>
-    public sealed class KnotInkRenderer
+    public sealed class KnotInkRenderer : System.IDisposable
     {
+        private readonly VectorRope _vector;
+        public void Dispose() => _vector?.Dispose();
         public readonly struct Layered
         {
             public readonly LineRenderer Source;
@@ -65,9 +68,11 @@ namespace CaveGame
         /// <param name="hatchMaterial">Материал с ink_hatch; null — материал исходной линии.</param>
         /// <param name="layMaterial">Материал с rope_lay; null — материал исходной линии.</param>
         /// <param name="worldPerPixel">Размер пикселя в мировых единицах: для контура опор в пикселях.</param>
+        /// <param name="vectorShader">Процедурная оплётка в игре. Для съёмки карточек оставляем null.</param>
         public KnotInkRenderer(Transform root, KnotInkStyle style, Material lineMaterial, Material hatchMaterial,
-            Material layMaterial, float worldPerPixel)
+            Material layMaterial, float worldPerPixel, Shader vectorShader = null)
         {
+            if (vectorShader != null && vectorShader.isSupported) _vector = new VectorRope(root, vectorShader);
             _root = root;
             _style = style ?? new KnotInkStyle();
             _lineMaterial = lineMaterial;
@@ -96,6 +101,7 @@ namespace CaveGame
             }
 
             foreach (var mirror in _mirrors) Update(mirror);
+            _vector?.Sync();
         }
 
         /// <summary>Тень перехлёста: линия «CrossingN_Shadow» («…_Shadow2» у второго уха) или ветвь двойной тени.</summary>
@@ -131,7 +137,8 @@ namespace CaveGame
                     continue;
                 }
 
-                AddRope(line);
+                if (_vector != null) _vector.Add(line);
+                else AddRope(line);
             }
         }
 

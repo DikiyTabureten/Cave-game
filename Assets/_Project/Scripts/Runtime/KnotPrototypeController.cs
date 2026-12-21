@@ -162,7 +162,7 @@ namespace CaveGame
             if (artStyle != null && artStyle.inkRopeInGame)
             {
                 _ink = new KnotInkRenderer(transform, artStyle.knotInk, lineMaterial, artStyle.inkHatchMaterial,
-                    artStyle.ropeLayMaterial, InkWorldPerPixel());
+                    artStyle.ropeLayMaterial, InkWorldPerPixel(), Resources.Load<Shader>("VectorRope"));
             }
 
         }
@@ -175,6 +175,8 @@ namespace CaveGame
             // Пока вяжут, экран не гаснет: палец может надолго замереть, читая подсказку.
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
         }
+
+        private void OnDestroy() => _ink?.Dispose();
 
         private void OnDisable()
         {

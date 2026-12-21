@@ -9,7 +9,8 @@ namespace CaveGame
     {
         private static readonly Color Red = new Color32(163, 33, 27, 255);
         private static readonly Color Paper = new Color32(255, 246, 216, 255);
-        private readonly RectTransform _root, _echo;
+        private readonly RectTransform _root, _echo, _ring;
+        private float _radius;
         private readonly Text _comment;
         private readonly FreeKnotSession _game;
         private readonly Transform _world;
@@ -25,7 +26,7 @@ namespace CaveGame
         {
             public RectTransform Badge;
             public Text Number, Caption;
-            public CampMark Disc;
+            public ReviewShape Disc;
             public ReviewArrow Arrow;
             public int Index;
         }
@@ -38,14 +39,21 @@ namespace CaveGame
             _root = Child(canvas, "ReviewNotes");
             Stretch(_root);
             for (int i = 0; i < _notes.Length; i++) _notes[i] = MakeNote();
-            var paper = CreateImage(_root, "EchoNote", Paper);
+            var ring = Child(_root, "ReviewRing").gameObject.AddComponent<ReviewShape>();
+            ring.Kind = ReviewShape.Shape.Ring;
+            ring.raycastTarget = false;
+            ring.color = new Color32(185, 21, 44, 255);
+            _ring = ring.rectTransform;
+            var paper = Child(_root, "EchoNote").gameObject.AddComponent<ReviewShape>();
+            paper.Kind = ReviewShape.Shape.Paper;
+            paper.color = Paper;
             paper.raycastTarget = false;
             _echo = paper.rectTransform;
             _echo.sizeDelta = new Vector2(365, 136);
             _echo.localRotation = Quaternion.Euler(0, 0, 3);
             paper.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(4, -7);
-            var portrait = Child(_echo, "Echo").gameObject.AddComponent<RawImage>();
-            portrait.texture = Resources.Load<Texture2D>("ReviewEcho");
+            var portrait = Child(_echo, "Echo").gameObject.AddComponent<ReviewShape>();
+            portrait.Kind = ReviewShape.Shape.Echo;
             portrait.raycastTarget = false;
             Place(portrait.rectTransform, Vector2.up, new Vector2(8, -10), Vector2.one * 115);
             _comment = CreateText(_echo, "Comment", "", 36, FontStyle.Bold, new Color32(36, 57, 78, 255),
@@ -69,7 +77,7 @@ namespace CaveGame
             note.Arrow.raycastTarget = false;
             note.Badge = Child(_root, "ErrorBadge");
             note.Badge.sizeDelta = Vector2.one * 76;
-            var border = note.Badge.gameObject.AddComponent<CampMark>();
+            var border = note.Badge.gameObject.AddComponent<ReviewShape>();
             border.color = Red;
             var button = note.Badge.gameObject.AddComponent<Button>();
             button.targetGraphic = border;
@@ -78,7 +86,7 @@ namespace CaveGame
                 if (_game.Reviewing && _game.IsWrong(note.Index))
                     _game.FocusAt(_game.Crossings[note.Index].Position);
             });
-            note.Disc = Child(note.Badge, "Fill").gameObject.AddComponent<CampMark>();
+            note.Disc = Child(note.Badge, "Fill").gameObject.AddComponent<ReviewShape>();
             note.Disc.rectTransform.sizeDelta = Vector2.one * 66;
             note.Disc.raycastTarget = false;
             note.Number = CreateText(note.Badge, "Number", "", 42, FontStyle.Bold, Paper, TextAnchor.MiddleCenter, _font);
@@ -101,7 +109,9 @@ namespace CaveGame
         public void Layout(Camera camera, Rect sheet, Rect[] panels, float radius)
         {
             _root.gameObject.SetActive(true);
-            if (_focus == _game.Focus && _left == _game.ErrorsLeft && _sheet == sheet && _hint == panels[0]) return;
+            if (_focus == _game.Focus && _left == _game.ErrorsLeft && _sheet == sheet && _hint == panels[0]
+                && Mathf.Approximately(_radius, radius)) return;
+            _radius = radius;
             _focus = _game.Focus;
             _left = _game.ErrorsLeft;
             _sheet = sheet;
@@ -111,6 +121,8 @@ namespace CaveGame
             Vector2 Project(Vector2 point) => Local(camera.WorldToScreenPoint(_world.TransformPoint(point)));
             Rect Bounds(Rect r) => new Rect(Local(r.min), r.size / scale);
             var area = Bounds(sheet);
+            _ring.anchoredPosition = Project(_game.Crossings[_focus].Position);
+            _ring.sizeDelta = Vector2.one * (2 * radius / scale);
             _occupied.Clear();
             foreach (var panel in panels) _occupied.Add(Bounds(panel));
             _rope.Clear();

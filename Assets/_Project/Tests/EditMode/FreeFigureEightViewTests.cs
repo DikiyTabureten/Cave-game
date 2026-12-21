@@ -198,16 +198,16 @@ namespace CaveGame.Tests
             Assert.IsTrue(root.transform.Find("Failure").gameObject.activeSelf);
             CollectionAssert.AreEquivalent(new[] { "ShowErrors", "RetryKnot" },
                 root.GetComponentsInChildren<Button>().Select(b => b.name));
-            Assert.IsFalse(root.GetComponentsInChildren<LineRenderer>().Any(l => l.name == "ReviewRing" && l.enabled));
+            Assert.IsFalse(root.GetComponentsInChildren<ReviewShape>().Any());
             root.GetComponentsInChildren<Button>().Single(b => b.name == "ShowErrors").onClick.Invoke();
             view.Render(100);
             Assert.IsFalse(root.transform.Find("Failure").gameObject.activeSelf);
-            Assert.IsTrue(root.GetComponentsInChildren<LineRenderer>().Any(l => l.name == "ReviewHalo" && l.enabled));
+            Assert.IsTrue(root.GetComponentsInChildren<ReviewShape>().Any(l => l.name == "Echo"));
             var buttons = root.GetComponentsInChildren<Button>();
             Assert.IsFalse(buttons.Any(b => b.name == "ShowGuide" || b.name == "AutoLayer"));
             Assert.IsFalse(buttons.Single(b => b.name == "NextError").interactable);
             Assert.IsFalse(root.GetComponentsInChildren<LineRenderer>().Any(l => l.name == "Dash" && l.enabled));
-            Assert.IsTrue(root.GetComponentsInChildren<LineRenderer>().Any(l => l.name == "ReviewRing" && l.enabled));
+            Assert.IsFalse(root.GetComponentsInChildren<ReviewShape>().Single(l => l.name == "ReviewRing").raycastTarget);
             root.GetComponentsInChildren<Button>().Single(b => b.name == "Over").onClick.Invoke();
             var line = root.GetComponentsInChildren<LineRenderer>().Single(l => l.name == "FreeOutline");
             var before = new Vector3[line.positionCount];
@@ -286,8 +286,22 @@ namespace CaveGame.Tests
         [Test]
         public void ReviewArtworkAndCyrillicAreIncluded()
         {
-            Assert.IsNotNull(Resources.Load<Texture2D>("ReviewEcho"));
             Assert.IsTrue(Resources.Load<Font>("Caveat").HasCharacter('Э'));
+            var canvas = _root.AddComponent<Canvas>();
+            var rect = new GameObject("Portrait", typeof(RectTransform));
+            rect.transform.SetParent(canvas.transform, false);
+            var echo = rect.AddComponent<ReviewShape>();
+            echo.Kind = ReviewShape.Shape.Echo;
+            var arrow = new GameObject("Arrow", typeof(RectTransform)).AddComponent<ReviewArrow>();
+            arrow.transform.SetParent(canvas.transform, false);
+            arrow.Point(Vector2.zero, new Vector2(220, 100), 30);
+            foreach (Graphic graphic in new Graphic[] { echo, arrow })
+            {
+                graphic.Rebuild(CanvasUpdate.PreRender);
+                var colors = graphic.canvasRenderer.GetMesh().colors32;
+                Assert.IsTrue(colors.Any(c => c.a == 0));
+                Assert.IsTrue(colors.Any(c => c.a == 255));
+            }
         }
 
         [Test]

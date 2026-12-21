@@ -29,7 +29,6 @@ namespace CaveGame
         public event System.Action SettingsChanged;
         public event System.Action RetryRequested;
         private readonly KnotFailureDialog _failure;
-        private LineRenderer _ring, _halo;
         private float _radius;
         private ReviewNotes _notes;
         private readonly Button _over, _under, _undo;
@@ -181,7 +180,6 @@ namespace CaveGame
         {
             if (!_game.Completed) _tension = 0f;
             if (Tightened) return;
-            if (_ring != null) _ring.enabled = _halo.enabled = false;
             if (!_game.Reviewing) _notes?.Hide();
             _buffer.Clear();
             for (int i = 0; i < _game.Points.Count; i++) _buffer.Add(_game.Points[i]);
@@ -295,38 +293,13 @@ namespace CaveGame
             _status.color = new Color32(164, 41, 29, 255);
             _status.text = _game.HasError ? "Этот слой уже выбран" :
                 $"Ошибка №{_game.ErrorNumber(_game.Focus)}\nСейчас {(over ? "над" : "под")}";
-            // Только выбранная точка получает кольцо. На плотных витках круги не сливаются.
-            if (_ring == null)
-            {
-                _halo = MakeRing("ReviewHalo", Color.white, KnotSorting.OverlayOrder);
-                _ring = MakeRing("ReviewRing", new Color32(185, 21, 44, 255), KnotSorting.OverlayOrder + 1);
-            }
-            _halo.enabled = _ring.enabled = true;
-            _halo.transform.localPosition = _ring.transform.localPosition = _game.Crossings[_game.Focus].Position;
-            _halo.widthMultiplier = 13 / pixelsPerUnit;
-            _ring.widthMultiplier = 7 / pixelsPerUnit;
             _radius = Mathf.Max(_settings.ropeWidth * 1.8f, 27 / pixelsPerUnit);
-            for (int j = 0; j < 40; j++)
-            {
-                float angle = j * Mathf.PI / 20;
-                var point = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * _radius;
-                _halo.SetPosition(j, point);
-                _ring.SetPosition(j, point);
-            }
-        }
-
-        private LineRenderer MakeRing(string name, Color color, int order)
-        {
-            var line = LineFactory.Create(_strands.parent, name, _rope.sharedMaterial, .05f, color, order);
-            line.loop = true;
-            line.positionCount = 40;
-            return line;
+            if (_notes == null) _notes = new ReviewNotes((RectTransform)_bar.parent, _strands.parent, _game);
         }
 
         internal void LayoutReview(Camera camera, Rect sheet, Rect[] panels)
         {
             if (!_game.Reviewing) return;
-            if (_notes == null) _notes = new ReviewNotes((RectTransform)_bar.parent, _strands.parent, _game);
             _notes.Layout(camera, sheet, panels, _radius * camera.pixelHeight / (2 * camera.orthographicSize));
         }
 

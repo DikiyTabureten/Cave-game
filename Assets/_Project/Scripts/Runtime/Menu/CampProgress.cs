@@ -18,40 +18,27 @@ namespace CaveGame
             }
         }
 
-        public static readonly IReadOnlyList<Lesson> Lessons = System.Array.AsReadOnly(new[]
-        {
-            new Lesson("figure-eight", "Шнур утяжки рюкзака выскальзывает из фиксатора. Сделай на конце стопор.",
-                "Ветер дёргает шнур чехла. Какой стопор на самом конце не даст шнуру выскочить из фиксатора?",
-                "Восьмёрка утолщает конец шнура."),
-            new Lesson("square-knot", "Стяни свёрнутый спальник шнуром. Завяжи два полуузла навстречу друг другу.",
-                "Нужно перевязать свёрток двумя встречными полуузлами. Оба конца вытягиваем полностью. Что выберешь?",
-                "В прямом узле оба конца протянуты полностью."),
-            new Lesson("reef-knot-single-end", "Перевяжи чехол дождевика так, чтобы его можно было быстро открыть за один хвостик.",
-                "Дождь уже начался. Как перевязать чехол, чтобы распустить обвязку одним движением?",
-                "В рифовом узле оставляют петлю для быстрого развязывания."),
-            new Lesson("taut-line", "Тент провис. Сделай регулируемую оттяжку, чтобы не переставлять колышек.",
-                "Ливень растянул тент. Какой узел можно сдвинуть по оттяжке и снова натянуть её?",
-                "Палаточный узел позволяет регулировать длину оттяжки.")
-        });
+        public static IReadOnlyList<Lesson> Lessons => HikeChapter.Camp.Lessons;
+        public HikeChapter Chapter { get; }
+        private int Count => Chapter.Lessons.Count;
+        private IReadOnlyList<int> Order => Chapter.Order;
 
         // По четыре флага на урок. Сохранение не зависит от порядка узлов в общем каталоге.
         private const int Guided = 1, Manual = 2, Blind = 4, Quiz = 8;
-        // В v1 четвёртая ячейка больше не используется. Палаточный остаётся в пятой.
-        private static readonly int[] Slots = { 0, 1, 2, 4 };
-        private static readonly int[] Order = { 2, 0, 3, 1 };
-        private static int Shift(int index) => Slots[index] * 4;
+        private int Shift(int index) => Chapter.Slots[index] * 4;
         public int Data { get; private set; }
 
-        public CampProgress(int data = 0)
+        public CampProgress(int data = 0, HikeChapter chapter = null)
         {
-            if (data < 0 || data >> ((Slots[Slots.Length - 1] + 1) * 4) != 0) return;
-            for (int i = 0; i < Lessons.Count; i++)
+            Chapter = chapter ?? HikeChapter.Camp;
+            if (data < 0 || data >> (Shift(Count - 1) + 4) != 0) return;
+            for (int i = 0; i < Count; i++)
             {
                 int flags = (data >> Shift(i)) & 7;
                 if (flags != 1 && flags != 3 && flags != 7) break;
                 Mark(i, flags);
             }
-            if (Next == Lessons.Count)
+            if (Next == Count)
                 foreach (int i in Order)
                 {
                     if ((data & (Quiz << Shift(i))) == 0) break;
@@ -65,12 +52,12 @@ namespace CaveGame
         {
             get
             {
-                for (int i = 0; i < Lessons.Count; i++) if (!Has(i, Guided)) return i;
-                return Lessons.Count;
+                for (int i = 0; i < Count; i++) if (!Has(i, Guided)) return i;
+                return Count;
             }
         }
 
-        public bool Unlocked(int index) => index >= 0 && index < Lessons.Count && index <= Next;
+        public bool Unlocked(int index) => index >= 0 && index < Count && index <= Next;
         public bool Independent(int index) => Has(index, Blind);
         public int Stars(int index) => !Has(index, Guided) ? 0 : !Has(index, Manual) ? 1 :
             Independent(index) && Has(index, Quiz) ? 3 : 2;
@@ -79,7 +66,7 @@ namespace CaveGame
             get
             {
                 int sum = 0;
-                for (int i = 0; i < Lessons.Count; i++) sum += Stars(i);
+                for (int i = 0; i < Count; i++) sum += Stars(i);
                 return sum;
             }
         }
@@ -96,13 +83,13 @@ namespace CaveGame
             get
             {
                 int count = 0;
-                while (count < Order.Length && Has(Order[count], Quiz)) count++;
+                while (count < Order.Count && Has(Order[count], Quiz)) count++;
                 return count;
             }
         }
 
-        public bool Finished => Solved == Order.Length;
-        public int Question => Next == Lessons.Count && !Finished ? Order[Solved] : -1;
+        public bool Finished => Solved == Order.Count;
+        public int Question => Next == Count && !Finished ? Order[Solved] : -1;
         public bool Answer(int index)
         {
             if (index < 0 || index != Question) return false;
@@ -113,11 +100,15 @@ namespace CaveGame
 
     internal static class CampSave
     {
-        private const string Key = "CaveGame.BaseCamp.v1";
-        public static CampProgress Load() => new CampProgress(PlayerPrefs.GetInt(Key, 0));
+        public static CampProgress Load(HikeChapter chapter = null)
+        {
+            chapter ??= HikeChapter.Camp;
+            return new CampProgress(PlayerPrefs.GetInt(chapter.SaveKey, 0), chapter);
+        }
+
         public static void Write(CampProgress progress)
         {
-            PlayerPrefs.SetInt(Key, progress.Data);
+            PlayerPrefs.SetInt(progress.Chapter.SaveKey, progress.Data);
             PlayerPrefs.Save();
         }
     }

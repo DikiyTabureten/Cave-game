@@ -14,23 +14,27 @@ namespace CaveGame
         /// <summary>Вкладка меню, из которой выбран узел: в неё же возвращаемся из сцены вязки.</summary>
         public static KnotMode Mode { get; private set; }
         public static int? CampLesson { get; private set; }
+        public static HikeChapter Chapter { get; private set; }
 
-        public static void SelectCamp(Cards.KnotCardEntry card, KnotMode mode)
+        public static void SelectCamp(Cards.KnotCardEntry card, KnotMode mode, HikeChapter chapter = null)
         {
-            for (int i = 0; i < CampProgress.Lessons.Count; i++)
+            chapter ??= HikeChapter.Camp;
+            for (int i = 0; i < chapter.Lessons.Count; i++)
             {
-                if (CampProgress.Lessons[i].Id != card.knotId) continue;
+                if (chapter.Lessons[i].Id != card.knotId) continue;
                 Select(new[] { card.knot }, 0, mode);
                 CampLesson = i;
+                Chapter = chapter;
                 return;
             }
-            throw new System.ArgumentException("Узел не входит в главу «Базовый лагерь».", nameof(card));
+            throw new System.ArgumentException($"Узел не входит в главу «{chapter.Name}».", nameof(card));
         }
 
         public static void Select(IReadOnlyList<KnotDefinition> knots, int index, KnotMode mode = KnotMode.Training)
         {
             Navigator = new KnotNavigator(knots, index);
             CampLesson = null;
+            Chapter = null;
             Mode = mode;
         }
 
@@ -40,6 +44,7 @@ namespace CaveGame
         {
             Navigator = null;
             CampLesson = null;
+            Chapter = null;
             Mode = KnotMode.Training;
         }
     }

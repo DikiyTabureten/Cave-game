@@ -405,7 +405,7 @@ namespace CaveGame
         private void RecordCampResult()
         {
             if (!(KnotSelection.CampLesson is int lesson)) return;
-            var progress = CampSave.Load();
+            var progress = CampSave.Load(KnotSelection.Chapter);
             bool manual = _free != null && _free.ManualCount == _free.Crossings.Count;
             progress.Complete(lesson, KnotSelection.Mode, manual, _usedGuide);
             CampSave.Write(progress);
@@ -413,7 +413,7 @@ namespace CaveGame
                 : _free == null ? "Урок пройден. Продолжай путь по карте."
                 : !manual ? "Для второй звезды выбери все слои вручную."
                 : _usedGuide ? "Для третьей звезды попробуй без подсказок."
-                : "Осталось решить задачу в испытании «Гроза».";
+                : $"Осталось решить задачу в испытании «{progress.Chapter.Challenge}».";
             _hud.ShowCampResult(progress.Stars(lesson), note);
         }
 

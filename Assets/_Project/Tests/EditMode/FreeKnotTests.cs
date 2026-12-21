@@ -104,6 +104,110 @@ namespace CaveGame.Tests
             }
         }
 
+        [TestCase("Bowline")]
+        [TestCase("CounterFigureEight")]
+        [TestCase("FigureEightBight")]
+        [TestCase("FigureNine")]
+        [TestCase("BunnyEars")]
+        public void MirroredGuideLeadsToCompletion(string name)
+        {
+            var knot = Load(name);
+            var layout = new KnotLayout(knot);
+            var game = new FreeKnotSession(knot, 1, layout);
+            var guide = new FreeGuidePath(game, layout);
+            game.SetAutomatic(true);
+            game.Grab(game.End);
+            foreach (var p in knot.Trace(0).points)
+            {
+                game.Move(new Vector2(p.x, -p.y));
+                if (game.Crossings.Count > 0) break;
+            }
+            Assert.AreEqual(1, game.Crossings.Count);
+            for (int i = 0; i < 1500 && !game.Completed; i++)
+            {
+                if (name == "BunnyEars" && game.Crossings.Count == 7)
+                    StringAssert.Contains("вверх", game.Message);
+                if (!game.Holding) game.Grab(game.End);
+                game.Move(guide.Current().PointAt(game.ReturnDistance + .16f));
+                Assert.IsFalse(game.HasError, game.Message);
+            }
+            Assert.IsTrue(game.Completed, game.Message);
+        }
+
+        [TestCase("Bowline")]
+        [TestCase("CounterFigureEight")]
+        [TestCase("FigureEightBight")]
+        [TestCase("FigureNine")]
+        [TestCase("BunnyEars")]
+        public void FreeStrandsAcceptDifferentHeightsAndReflection(string name)
+        {
+            var knot = Load(name);
+            foreach (float height in new[] { .7f, 1.55f, -1f })
+            {
+                var game = new FreeKnotSession(knot);
+                game.SetAutomatic(true);
+                Assert.IsTrue(game.Grab(game.End));
+                foreach (var step in knot.TraceSteps)
+                {
+                    if (game.Return != null) break;
+                    foreach (var p in step.points)
+                    {
+                        game.Move(new Vector2(p.x, p.y * height));
+                        if (game.Return != null) break;
+                    }
+                }
+                Assert.IsTrue(game.Completed || game.Return != null,
+                    $"{name}, высота {height}, проход {game.Crossings.Count}: {game.Message}");
+                if (game.Return == null) continue;
+                game.Grab(game.End);
+                var lane = game.Return.Lane;
+                for (int i = 1; i < lane.Count; i++) game.Move(lane[i]);
+                Assert.IsTrue(game.Completed, game.Message);
+            }
+        }
+
+        [TestCase("Bowline")]
+        [TestCase("FigureNine")]
+        [TestCase("FigureEightBight")]
+        [TestCase("BunnyEars")]
+        [TestCase("CounterFigureEight")]
+        [TestCase("FigureEightFollowThroughTrace")]
+        public void CollapsedOpeningLoopCanBeUndone(string name)
+        {
+            var game = new FreeKnotSession(Load(name));
+            game.SetAutomatic(true);
+            var start = game.End;
+            game.Grab(start);
+            foreach (var point in new[] { new Vector2(6,0), new Vector2(6,.25f),
+                new Vector2(1,.25f), new Vector2(1,-1) })
+                game.Move(start + point);
+            Assert.IsTrue(game.GeometryError, game.Message);
+            Assert.AreEqual(0, game.Crossings.Count);
+            game.Undo();
+            Assert.IsFalse(game.HasError || game.GeometryError);
+            Assert.IsTrue(game.Grab(start));
+        }
+
+        [TestCase("TwoHalfHitches")]
+        [TestCase("CloveHitch")]
+        [TestCase("SquareKnot")]
+        [TestCase("ReefKnotSingleEnd")]
+        public void RejectsExtremeDetourBeforeCrossingFixedBranch(string name)
+        {
+            var knot = Load(name);
+            var game = new FreeKnotSession(knot);
+            var start = game.End;
+            game.Grab(start);
+            game.Move(start + new Vector2(.1f, 7));
+            game.Move(start + new Vector2(.3f, .05f));
+            foreach (var p in knot.Trace(0).points)
+                if (p.x > start.x + .32f) game.Move(p);
+            Assert.IsTrue(game.GeometryError, game.Message);
+            Assert.IsFalse(game.Waiting);
+            game.Undo();
+            Assert.IsFalse(game.GeometryError);
+        }
+
         [Test]
         public void GrapevineChangesEndsWithoutAimingAtTemplateTail()
         {

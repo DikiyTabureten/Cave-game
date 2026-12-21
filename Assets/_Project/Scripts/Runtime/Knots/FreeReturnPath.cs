@@ -14,7 +14,7 @@ namespace CaveGame
         {
             float total = game.Lengths[game.Lengths.Count - 1];
             var reference = FollowGeometry.Reference(game.Points, true, 0, standing);
-            Lane = FollowGeometry.Offset(reference, step.laneOffset * FollowGeometry.SideSign(step.side));
+            Lane = FollowGeometry.Offset(reference, step.laneOffset * FollowGeometry.SideSign(step.side) * (game.Mirrored ? -1 : 1));
 
             // Уложенный участок проходит одно и то же пересечение с двух сторон.
             // На обратном пути каждая сторона сохраняет свой слой.

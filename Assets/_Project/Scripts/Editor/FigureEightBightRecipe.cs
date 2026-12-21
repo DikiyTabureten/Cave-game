@@ -58,6 +58,7 @@ namespace CaveGame.EditorTools
 
             var knot = Compose(finish, FinishHints);
             knot.name = "FigureEightBight";
+            knot.checkFigureEightShape = true;
             knot.displayName = "Восьмёрка-проводник";
             // TODO: проверить инструктором — черновик по первой строке схемы и её шагу «затяни».
             knot.description = "Незатягивающаяся петля на конце верёвки, завязанная сложенной вдвое верёвкой. " +

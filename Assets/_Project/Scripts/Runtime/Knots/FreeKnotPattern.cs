@@ -5,7 +5,7 @@ namespace CaveGame
 {
     /// <summary>
     /// Схема свободной вязки. Читаем порядок проходов вдоль каждой линии из рецепта.
-    /// На своей верёвке важен порядок, а не расстояния или размер рисунка.
+    /// Порядок ветвей проверяем отдельно от мягких допусков формы.
     /// </summary>
     internal sealed class FreeKnotPattern
     {
@@ -102,7 +102,16 @@ namespace CaveGame
         public bool External(int index) => _external[index];
         public float FirstStart => _firstStart;
 
-        public string Hint(int index) => _hints[index];
+        public string Hint(int index, bool mirrored = false)
+        {
+            if (mirrored && _knot.PrimaryStrand.IsMovingBight && Count == 7)
+            {
+                if (index == 3) return "Проведи изгиб вверх.";
+                if (index == 4) return "Сформируй уши и верни изгиб вниз.";
+                if (index == 7) return "Потяни кончик вверх.";
+            }
+            return _hints[index];
+        }
 
         public bool ReadyToSwitch(Vector2 point, FreeKnotSession.Crossing last)
         {
@@ -113,11 +122,32 @@ namespace CaveGame
             return Vector2.Dot(point - last.Position, direction) >= 1.2f;
         }
 
-        public bool Finished(Vector2 point, float length, FreeKnotSession.Crossing last) =>
-            Vector2.Dot(point - last.Position, _exit) >= 0.8f * _tailLength && length - last.Later >= _tailLength;
+        public bool Mirrored(IReadOnlyList<FreeKnotSession.Crossing> accepted) =>
+            Other == null && accepted.Count > 0 && accepted[0].Direction != _directions[0];
 
-        public bool Allows(FreeKnotSession.Crossing hit, IReadOnlyList<FreeKnotSession.Crossing> accepted,
-            IReadOnlyList<Vector2> points, IReadOnlyList<float> lengths)
+        public Vector2 Exit(bool mirrored) => mirrored ? new Vector2(_exit.x, -_exit.y) : _exit;
+
+        public bool Finished(Vector2 point, float length, IReadOnlyList<FreeKnotSession.Crossing> crossings)
+        {
+            var last = crossings[Count - 1];
+            float required = _tailLength;
+            // У свободного изгиба с вертикальным выходом высота рисунка определяет длину протяжки.
+            if (Other == null && _exit.y != 0 && _knot.PrimaryStrand.IsMovingBight)
+            {
+                float origin = FirstPath.Start.y;
+                float reference = 0f, drawn = 0f;
+                for (int i = 0; i < Count; i++)
+                {
+                    reference = Mathf.Max(reference, Mathf.Abs(_knot.crossings[i].position.y - origin));
+                    drawn = Mathf.Max(drawn, Mathf.Abs(crossings[i].Position.y - origin));
+                }
+                if (reference > .01f) required *= Mathf.Clamp(drawn / reference, .6f, 1f);
+            }
+            return Vector2.Dot(point - last.Position, Exit(Mirrored(crossings))) >= .8f * required &&
+                   length - last.Later >= required;
+        }
+
+        public bool Allows(FreeKnotSession.Crossing hit, IReadOnlyList<FreeKnotSession.Crossing> accepted)
         {
             int n = accepted.Count;
             bool second = Split >= 0 && n >= Split;
@@ -146,19 +176,7 @@ namespace CaveGame
                 if (!hit.External && (hit.Earlier < prior.Later) != (_earlier[n] < _later[i])) return false;
             }
 
-            if (n != 0 || hit.External || _knot.crossings[n].otherStepIndex == KnotCrossing.StandingPart) return true;
-            // У простой восьмёрки площадь и форму проверяет FigureEightShape на том же перехлёсте.
-            if (_knot.checkFigureEightShape) return true;
-            if (_knot.PrimaryStrand.HasSlack) return hit.Later - hit.Earlier >= 1.5f;
-            if (hit.Later - hit.Earlier < 3f) return false;
-            float area = 0f;
-            for (int i = points.Count - 1; i > 0 && lengths[i - 1] > hit.Earlier; i--)
-            {
-                var a = points[i - 1] - hit.Position;
-                var b = points[i] - hit.Position;
-                area += a.x * b.y - a.y * b.x;
-            }
-            return Mathf.Abs(area) >= 1.5f;
+            return true;
         }
 
         // Подсказки к каждому решению не раскрывают правильный слой.

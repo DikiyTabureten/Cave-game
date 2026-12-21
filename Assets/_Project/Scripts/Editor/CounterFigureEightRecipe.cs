@@ -41,6 +41,7 @@ namespace CaveGame.EditorTools
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "CounterFigureEight";
+            knot.checkFigureEightShape = true;
             knot.displayName = "Встречная восьмёрка";
             knot.description = "Связывает две верёвки: на одной вяжут восьмёрку, второй повторяют её путь навстречу. " +
                                "Надёжный узел, который легко проверить на глаз.";

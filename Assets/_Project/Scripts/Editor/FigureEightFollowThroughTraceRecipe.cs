@@ -88,6 +88,7 @@ namespace CaveGame.EditorTools
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "FigureEightFollowThroughTrace";
+            knot.checkFigureEightShape = true;
             knot.displayName = "Восьмёрка одним концом";
             // TODO: проверить инструктором — черновик по первой строке схемы и её шагу «контрольный узел».
             knot.description = "Петля-восьмёрка, завязанная вокруг опоры, карабина или обвязки, когда петлю нельзя накинуть. " +

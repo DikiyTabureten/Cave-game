@@ -11,6 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91cd7632e2ab8c74fa63e858b88b34a6, type: 3}
   m_Name: FigureEightBight
+  checkFigureEightShape: 1
   m_EditorClassIdentifier: CaveGame.Runtime::CaveGame.KnotDefinition
   displayName: "\u0412\u043E\u0441\u044C\u043C\u0451\u0440\u043A\u0430-\u043F\u0440\u043E\u0432\u043E\u0434\u043D\u0438\u043A"
   description: "\u041D\u0435\u0437\u0430\u0442\u044F\u0433\u0438\u0432\u0430\u044E\u0449\u0430\u044F\u0441\u044F

@@ -36,7 +36,7 @@ namespace CaveGame
             _points = _game.Points.Count;
             _end = _game.End;
             var path = _paths[index];
-            if (_game.Shape != null && n > 0 && _game.Crossings[0].Direction > 0)
+            if (_game.Mirrored)
             {
                 _reflected ??= new Polyline[_paths.Length];
                 if (_reflected[index] == null)

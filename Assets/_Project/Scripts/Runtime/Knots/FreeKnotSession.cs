@@ -64,7 +64,8 @@ namespace CaveGame
         private Crossing? _question;
         private string _error;
         private readonly bool _checkAtEnd;
-        internal FigureEightShape Shape { get; }
+        private readonly FigureEightShape _eight;
+        internal bool Mirrored => _pattern.Mirrored(_crossings);
         public bool GeometryError { get; private set; }
         private readonly List<bool> _manual = new List<bool>();
         private readonly Stack<int> _corrections = new Stack<int>();
@@ -80,7 +81,7 @@ namespace CaveGame
         public FreeKnotSession(KnotDefinition knot, float grabScale = 1f, KnotLayout layout = null, bool checkAtEnd = false)
         {
             _checkAtEnd = checkAtEnd;
-            if (knot.checkFigureEightShape) Shape = new FigureEightShape(knot.StandingPart);
+            if (knot.checkFigureEightShape) _eight = new FigureEightShape(knot.StandingPart);
             _knot = knot;
             _pattern = new FreeKnotPattern(knot, layout ?? new KnotLayout(knot));
             _scale = grabScale;
@@ -140,7 +141,7 @@ namespace CaveGame
                 if (HasError) return _error;
                 if (Waiting) return "Как провести конец? Выбери «Над» или «Под», затем снова возьми конец.";
                 if (Changing) return HasSlack ? "Соедини концы у правой ветви." : "Вытяни первый хвост вправо и возьми вторую верёвку.";
-                return Return == null ? _pattern.Hint(_crossings.Count) : _knot.steps[Step].hint;
+                return Return == null ? _pattern.Hint(_crossings.Count, Mirrored) : _knot.steps[Step].hint;
             }
         }
 
@@ -202,17 +203,19 @@ namespace CaveGame
                 var next = Vector2.Lerp(last, _sample, 0.55f);
                 if (FindCrossing(last, next, out var hit))
                 {
-                    if (Changing || !_pattern.Allows(hit, _crossings, _points, _lengths))
+                    if (Changing || !_pattern.Allows(hit, _crossings))
                     {
                         _sample = End = last;
                         Holding = false;
                         SelectedOver = null;
-                        _error = CanChoose ? "Не та ветвь. Отмени движение. " + _pattern.Hint(_crossings.Count)
+                        _error = CanChoose ? "Не та ветвь. Отмени движение. " + _pattern.Hint(_crossings.Count, Mirrored)
                             : "Лишнее пересечение. Отмени движение и выведи конец.";
                         return;
                     }
 
-                    string problem = Shape?.CheckCrossing(this, hit);
+                    string problem = _eight != null && _crossings.Count < 4
+                        ? _eight.CheckCrossing(this, hit)
+                        : FreeKnotShape.CheckCrossing(this, hit);
                     if (problem != null)
                     {
                         RejectShape(last, problem);
@@ -230,11 +233,14 @@ namespace CaveGame
                     return;
                 }
                 if (_crossings.Count == PrimaryCount &&
-                    _pattern.Finished(next, _lengths[_lengths.Count - 1], _crossings[PrimaryCount - 1]))
+                    _pattern.Finished(next, _lengths[_lengths.Count - 1], _crossings))
                 {
-                    if (Shape != null && !Shape.TailFits(next - _crossings[PrimaryCount - 1].Position))
+                    var offset = next - _crossings[PrimaryCount - 1].Position;
+                    bool endsWithEight = _eight != null && PrimaryCount == 4;
+                    if (endsWithEight ? !_eight.TailFits(offset) : !FreeKnotShape.TailFits(offset, _pattern.Exit(Mirrored)))
                     {
-                        RejectShape(next, "Отмени ход и выведи конец правее, вдоль коренной части.");
+                        RejectShape(next, endsWithEight ? "Отмени ход и выведи конец правее, вдоль коренной части."
+                            : "Отмени ход и выведи конец прямее от последнего перехлёста.");
                         return;
                     }
                     End = next;

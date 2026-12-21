@@ -11,6 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91cd7632e2ab8c74fa63e858b88b34a6, type: 3}
   m_Name: BunnyEars
+  checkFigureEightShape: 1
   m_EditorClassIdentifier: CaveGame.Runtime::CaveGame.KnotDefinition
   displayName: "\u0417\u0430\u044F\u0447\u044C\u0438 \u0443\u0448\u0438 (\u043F\u0435\u0440\u0435\u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C)"
   description: "\u0414\u0432\u0435 \u043F\u0435\u0442\u043B\u0438 (\xAB\u0443\u0448\u0438\xBB)

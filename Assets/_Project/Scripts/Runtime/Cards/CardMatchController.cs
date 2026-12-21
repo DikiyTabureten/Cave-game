@@ -49,7 +49,12 @@ namespace CaveGame.Cards
         private Mode _mode;
         private Text _title, _task, _backLabel;
         private RectTransform _underline;
+        private static SituationDeck _deck = new SituationDeck();
         private SituationRound _situation;
+        private Text _question;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetDeck() => _deck = new SituationDeck();
         private CardRound _round;
         // Пока идёт «неверно» (штамп и покачивание), нажатия не принимаются: игрок видит, какая пара была неверной.
         private float _lockedUntil;
@@ -379,12 +384,16 @@ namespace CaveGame.Cards
 
         private void BuildSituation()
         {
-            _situation = new SituationRound(catalog.entries, _random);
+            _situation = _deck.Deal(catalog.entries, _random);
             _mistakes.text = CardTexts.MistakeCounter(0);
             float width = CardGridLayout.NaturalGridSize(4, Style).x;
-            var question = CreateText(_grid, "Question", _situation.Question, Style.summaryTextSize,
+            _question = CreateText(_grid, "Question", _situation.Question, Style.summaryTextSize,
                 FontStyle.Normal, Ink(1f), TextAnchor.MiddleCenter, BodyFont);
-            Place(question.rectTransform, Vector2.up, Vector2.zero, new Vector2(width, Style.cardSize.y));
+            _question.resizeTextForBestFit = true;
+            _question.resizeTextMinSize = Style.cardTextMinSize;
+            _question.resizeTextMaxSize = Style.summaryTextSize;
+            _question.verticalOverflow = VerticalWrapMode.Truncate;
+            Place(_question.rectTransform, Vector2.up, Vector2.zero, new Vector2(width, Style.cardSize.y));
             for (int i = 0; i < _situation.Options.Count; i++)
             {
                 int index = i;
@@ -421,6 +430,7 @@ namespace CaveGame.Cards
                 return;
             }
             _task.text = "Верно! Теперь завяжи узел";
+            _question.text = _situation.Explanation;
             option.GetComponentInChildren<Text>().text = "Верно!\n" + _situation.Answer.Title;
             var next = CreateCardButton(_grid, "Tie", "Завязать узел", () =>
             {

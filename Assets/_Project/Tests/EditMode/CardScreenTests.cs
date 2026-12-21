@@ -128,11 +128,27 @@ namespace CaveGame.Tests
         {
             var entries = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath).entries;
             var seen = new HashSet<string>();
+            var answers = new List<string>();
+            var deck = new SituationDeck();
             var random = new System.Random(42);
-            for (int i = 0; i < 100; i++)
+            for (int i = 0; i < 30; i++)
             {
-                var round = new SituationRound(entries, random);
-                seen.Add(round.Question);
+                var round = deck.Deal(entries, random);
+                Assert.IsTrue(seen.Add(round.Question), round.Question);
+                answers.Add(round.Answer.knotId);
+                Assert.IsNotEmpty(round.Explanation);
+                Assert.LessOrEqual(round.Question.Length, 130);
+                Assert.LessOrEqual(round.Explanation.Length, 130);
+                var families = new[]
+                {
+                    new[] { "counter-figure-eight", "sheet-bend", "double-sheet-bend", "grapevine" },
+                    new[] { "reef-knot-single-end", "square-knot" },
+                    new[] { "bowline", "clove-hitch", "two-half-hitches", "figure-eight-follow-through",
+                        "alpine-butterfly", "figure-nine", "bunny-ears", "figure-eight-bight" }
+                };
+                foreach (var family in families)
+                    if (family.Contains(round.Answer.knotId))
+                        Assert.AreEqual(1, round.Options.Count(e => family.Contains(e.knotId)), round.Question);
                 Assert.AreEqual(4, round.Options.Select(e => e.knotId).Distinct().Count());
                 Assert.IsTrue(round.Options.All(e => e.IsPlayable && e.knot != null));
                 int correct = round.Options.ToList().IndexOf(round.Answer);
@@ -144,8 +160,33 @@ namespace CaveGame.Tests
                 Assert.AreEqual(CardSelectResult.RoundComplete, round.Choose(correct));
                 Assert.AreEqual(CardSelectResult.Ignored, round.Choose(correct));
             }
-            Assert.AreEqual(6, seen.Count);
-            Assert.Throws<System.InvalidOperationException>(() => new SituationRound(entries.Take(3), random));
+            Assert.AreEqual(30, seen.Count);
+            Assert.AreEqual(15, answers.Distinct().Count());
+            Assert.IsTrue(answers.GroupBy(id => id).All(group => group.Count() == 2));
+            Assert.IsTrue(seen.Contains(deck.Deal(entries, random).Question));
+            Assert.Throws<System.InvalidOperationException>(() => deck.Deal(entries.Take(3), random));
+        }
+
+        [Test]
+        public void SituationDeck_SkipsUnavailableAndDuplicateCards()
+        {
+            var entries = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath).entries;
+            var subset = entries.Where(e => new[] { "figure-eight", "square-knot", "grapevine", "bowline" }
+                .Contains(e.knotId)).ToList();
+            subset.Add(null);
+            subset.Add(subset[0]);
+            subset.Add(new KnotCardEntry { knotId = "clove-hitch", knot = entries[0].knot,
+                image = entries[0].image, enabled = false });
+            var deck = new SituationDeck();
+            var random = new System.Random(13);
+            var seen = new HashSet<string>();
+            for (int i = 0; i < 8; i++)
+            {
+                var round = deck.Deal(subset, random);
+                Assert.IsTrue(seen.Add(round.Question));
+                Assert.AreEqual(4, round.Options.Select(e => e.knotId).Distinct().Count());
+                Assert.IsTrue(round.Options.All(e => e.IsPlayable));
+            }
         }
 
         private static void Mistake(CardRound round, int left, int right)

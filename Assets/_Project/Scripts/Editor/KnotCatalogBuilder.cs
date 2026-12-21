@@ -6,7 +6,7 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Создаёт каталог узлов Data/KnotCatalog.asset. «Обучение»: Восьмёрка (концом), Штык, Булинь, Встречная восьмёрка, Прямой, Шкотовый, Брамшкотовый,
-    /// Грейпвайн, Стремя одним концом, Восьмёрка одним концом, Восьмёрка-проводник, Девятка, Рифовый, Заячьи уши, Австрийский проводник; «Проверь себя»: свободная вязка тех же узлов. Дальше в каждой вкладке — узлы, добавленные
+    /// Грейпвайн, Стремя одним концом, Восьмёрка одним концом, Восьмёрка-проводник, Девятка, Рифовый, Заячьи уши, Австрийский проводник и походные узлы ExpeditionRecipes. «Проверь себя»: свободная вязка тех же узлов. Дальше в каждой вкладке — узлы, добавленные
     /// в каталог вручную, в своём порядке.
     /// </summary>
     public static class KnotCatalogBuilder
@@ -14,7 +14,9 @@ namespace CaveGame.EditorTools
         public const string AssetPath = "Assets/_Project/Data/KnotCatalog.asset";
 
         [MenuItem("Tools/Cave Game/Create Knot Catalog")]
-        public static KnotCatalog CreateOrUpdate()
+        public static KnotCatalog CreateOrUpdate() => Build(false);
+
+        internal static KnotCatalog Build(bool rebuildExpedition)
         {
             var ordered = new List<KnotDefinition>
             {
@@ -34,6 +36,7 @@ namespace CaveGame.EditorTools
                 LoadOrCreate(BunnyEarsRecipe.AssetPath, BunnyEarsRecipe.CreateOrUpdateAsset),
                 LoadOrCreate(AlpineButterflyRecipe.AssetPath, AlpineButterflyRecipe.CreateOrUpdateAsset)
             };
+            ordered.AddRange(ExpeditionRecipes.Assets(rebuildExpedition));
             var legacyWraps = new List<KnotDefinition>
             {
                 AssetDatabase.LoadAssetAtPath<KnotDefinition>(TwoHalfHitchesWrapRecipe.AssetPath),

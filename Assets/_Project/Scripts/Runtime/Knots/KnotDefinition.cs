@@ -57,6 +57,9 @@ namespace CaveGame
         [Tooltip("Первые четыре перехлёста образуют восьмёрку в режиме «Проверь себя».")]
         public bool checkFigureEightShape;
 
+        [Tooltip("Использовать общие подсказки шагов и в свободной вязке.")]
+        public bool useTraceHints;
+
         [TextArea(2, 5)]
         public string description;
 

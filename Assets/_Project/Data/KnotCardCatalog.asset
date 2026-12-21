@@ -148,3 +148,48 @@ MonoBehaviour:
     license: 
     sourceUrl: 
     enabled: 1
+  - knotId: clove-loops
+    knot: {fileID: 11400000, guid: e72749dcb4831244eb36879a9832a735, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 1b254aaa1c3ee924d95c3c8ca66bf4ca, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: prusik
+    knot: {fileID: 11400000, guid: ce7e60e1a1c54e8449c9db55ad59f613, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: a0842265cf523da47bb0644f814988fc, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: klemheist
+    knot: {fileID: 11400000, guid: 13bb1921941bbd04fb6701ec60563f41, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 3a1089f52bde63d4a8d4fbd37b29a6a5, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: taut-line
+    knot: {fileID: 11400000, guid: 3d1863822b00abe4586385d98fbb57d4, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: c8095b3f80adccb409bc04859ff1ac4f, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1
+  - knotId: cow-hitch
+    knot: {fileID: 11400000, guid: c47cc2a287a0bbb47bbc1e8afb719c62, type: 2}
+    title: 
+    image: {fileID: 21300000, guid: 4b8f183b09ea0f7439c9a59424c72967, type: 3}
+    imageSource: 0
+    author: 
+    license: 
+    sourceUrl: 
+    enabled: 1

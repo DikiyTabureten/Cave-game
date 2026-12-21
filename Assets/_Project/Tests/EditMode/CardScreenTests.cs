@@ -131,7 +131,7 @@ namespace CaveGame.Tests
             var answers = new List<string>();
             var deck = new SituationDeck();
             var random = new System.Random(42);
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; i < 40; i++)
             {
                 var round = deck.Deal(entries, random);
                 Assert.IsTrue(seen.Add(round.Question), round.Question);
@@ -144,7 +144,8 @@ namespace CaveGame.Tests
                     new[] { "counter-figure-eight", "sheet-bend", "double-sheet-bend", "grapevine" },
                     new[] { "reef-knot-single-end", "square-knot" },
                     new[] { "bowline", "clove-hitch", "two-half-hitches", "figure-eight-follow-through",
-                        "alpine-butterfly", "figure-nine", "bunny-ears", "figure-eight-bight" }
+                        "alpine-butterfly", "figure-nine", "bunny-ears", "figure-eight-bight",
+                        "clove-loops", "prusik", "klemheist", "taut-line", "cow-hitch" }
                 };
                 foreach (var family in families)
                     if (family.Contains(round.Answer.knotId))
@@ -160,8 +161,8 @@ namespace CaveGame.Tests
                 Assert.AreEqual(CardSelectResult.RoundComplete, round.Choose(correct));
                 Assert.AreEqual(CardSelectResult.Ignored, round.Choose(correct));
             }
-            Assert.AreEqual(30, seen.Count);
-            Assert.AreEqual(15, answers.Distinct().Count());
+            Assert.AreEqual(40, seen.Count);
+            Assert.AreEqual(20, answers.Distinct().Count());
             Assert.IsTrue(answers.GroupBy(id => id).All(group => group.Count() == 2));
             Assert.IsTrue(seen.Contains(deck.Deal(entries, random).Question));
             Assert.Throws<System.InvalidOperationException>(() => deck.Deal(entries.Take(3), random));

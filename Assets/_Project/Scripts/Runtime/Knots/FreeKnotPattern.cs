@@ -198,7 +198,7 @@ namespace CaveGame
         // Подсказки к каждому решению не раскрывают правильный слой.
         private string[] Hints()
         {
-            if (Second != null)
+            if (Second != null || _knot.useTraceHints)
             {
                 var hints = new string[Count + 1];
                 for (int i = 0; i <= Count; i++) hints[i] = _knot.steps[Step(i)].hint;

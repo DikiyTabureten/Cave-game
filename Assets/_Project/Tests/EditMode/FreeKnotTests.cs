@@ -40,6 +40,11 @@ namespace CaveGame.Tests
         [TestCase("ReefKnotSingleEnd", 8)]
         [TestCase("BunnyEars", 7)]
         [TestCase("AlpineButterfly", 9)]
+        [TestCase("CloveLoops", 4)]
+        [TestCase("Prusik", 14)]
+        [TestCase("Klemheist", 24)]
+        [TestCase("TautLine", 10)]
+        [TestCase("CowHitch", 6)]
         public void CanTieWithBothSettingsAndRenderEveryCrossing(string name, int count)
         {
             var knot = Load(name);
@@ -123,6 +128,11 @@ namespace CaveGame.Tests
         }
 
         [TestCase("FigureEightFollowThroughTrace", 1.8f)]
+        [TestCase("CloveLoops", 1.2f)]
+        [TestCase("CowHitch", 1.2f)]
+        [TestCase("Prusik", 1.2f)]
+        [TestCase("TautLine", 1.2f)]
+        [TestCase("Klemheist", 1.2f)]
         [TestCase("BunnyEars", 1.1f)]
         public void ShortTipsCanBePulledPastTheTrainingEndpoint(string name, float minimum)
         {
@@ -142,6 +152,7 @@ namespace CaveGame.Tests
         }
 
         [TestCase("Bowline")]
+        [TestCase("CloveLoops")]
         [TestCase("CounterFigureEight")]
         [TestCase("FigureEightBight")]
         [TestCase("FigureNine")]

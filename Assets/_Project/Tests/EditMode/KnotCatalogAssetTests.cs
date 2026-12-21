@@ -23,7 +23,7 @@ namespace CaveGame.Tests
             CollectionAssert.AreEqual(
                 new[] { "Восьмёрка (концом)", "Штык", "Булинь", "Встречная восьмёрка", "Прямой", "Шкотовый", "Брамшкотовый", "Грейпвайн",
                     "Стремя одним концом", "Восьмёрка одним концом", "Восьмёрка-проводник", "Девятка", "Рифовый", "Заячьи уши (перепроверить)",
-                    "Австрийский проводник" },
+                    "Австрийский проводник", "Стремя", "Прусик", "Австрийский схватывающий", "Палаточный", "Коровий узел" },
                 knots.Select(k => k.displayName).ToArray());
             foreach (var knot in knots)
             {
@@ -50,9 +50,31 @@ namespace CaveGame.Tests
         {
             var knots = Catalog().Available(KnotMode.SelfCheck);
             var navigator = new KnotNavigator(knots, knots.Count - 1);
-            Assert.AreEqual("AlpineButterfly", navigator.Current.name);
+            Assert.AreEqual("CowHitch", navigator.Current.name);
             Assert.IsFalse(navigator.HasNext);
             Assert.IsFalse(navigator.MoveNext());
+        }
+
+        [TestCase("CloveLoops", 0)]
+        [TestCase("Prusik", 12)]
+        [TestCase("Klemheist", 20)]
+        [TestCase("TautLine", 2)]
+        [TestCase("CowHitch", 4)]
+        public void Expedition_TraceCompletesWithExpectedSupportPasses(string id, int passes)
+        {
+            var knot = Catalog().Available(KnotMode.Training).Single(k => k.name == id);
+            CollectionAssert.IsEmpty(knot.Validate());
+            if (id == "CloveLoops")
+                CollectionAssert.AreEqual(new[] { true, false, false, true }, knot.crossings.Select(c => c.isOver));
+            Assert.AreEqual(passes, knot.crossings.Count(c => c.IsAnchor));
+            var session = new KnotSession(knot);
+            Assert.IsTrue(session.PointerDown(knot.Trace(0).points[0]));
+            foreach (var step in knot.TraceSteps)
+            {
+                Assert.IsNotEmpty(step.hint);
+                foreach (var p in step.points) session.PointerMove(p);
+            }
+            Assert.AreEqual(KnotSessionState.Completed, session.State);
         }
     }
 }

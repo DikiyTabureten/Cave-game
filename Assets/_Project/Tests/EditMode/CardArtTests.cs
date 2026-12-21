@@ -16,6 +16,38 @@ namespace CaveGame.Tests
         private static CardArtStyle Style => new CardArtStyle();
 
         [Test]
+        public void SituationPicturesUseTheWidthAboveTheName()
+        {
+            var size = KnotCardImageRenderer.ImageSizeFor(Style);
+            var picture = SituationLayout.Picture;
+            float height = Mathf.Min(picture.height, picture.width * size.y / size.x);
+            Assert.Greater(height, 150);
+            Assert.LessOrEqual(picture.yMax, SituationLayout.Label.yMin);
+            Assert.LessOrEqual(SituationLayout.Label.yMax, SituationLayout.Option(0).height);
+        }
+
+        [TestCase(1920, 1080)]
+        [TestCase(978, 2120)]
+        [TestCase(2120, 978)]
+        [TestCase(1600, 1200)]
+        public void SituationFitsWithQuestionFourImagesAndTieButton(int width, int height)
+        {
+            var layout = new SituationLayout(new Vector2(width, height), Style);
+            var rects = new List<Rect> { SituationLayout.Question, SituationLayout.Tie };
+            for (int i = 0; i < 4; i++) rects.Add(SituationLayout.Option(i));
+            for (int i = 0; i < rects.Count; i++)
+            {
+                var min = layout.TopLeft + rects[i].min * layout.Scale;
+                var max = layout.TopLeft + rects[i].max * layout.Scale;
+                Assert.GreaterOrEqual(min.x, Style.sideMargin - .01f);
+                Assert.GreaterOrEqual(min.y, Style.tableTop - .01f);
+                Assert.LessOrEqual(max.x, width - Style.sideMargin + .01f);
+                Assert.LessOrEqual(max.y, height);
+                for (int j = 0; j < i; j++) Assert.IsFalse(rects[i].Overlaps(rects[j]));
+            }
+        }
+
+        [Test]
         public void Grid_Pc16x9_MatchesMockup()
         {
             var layout = CardGridLayout.Compute(new Vector2(1920f, 1080f), 4, Style);

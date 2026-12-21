@@ -385,36 +385,37 @@ namespace CaveGame.Cards
             return view;
         }
 
+        private static void PlaceSituation(RectTransform rect, Rect area) =>
+            Place(rect, Vector2.up, new Vector2(area.x, -area.y), area.size);
+
         private void BuildSituation()
         {
             _situation = _deck.Deal(catalog.entries, _random);
             _mistakes.text = CardTexts.MistakeCounter(0);
-            float width = CardGridLayout.NaturalGridSize(4, Style).x;
             _question = CreateText(_grid, "Question", _situation.Question, Style.summaryTextSize,
                 FontStyle.Normal, Ink(1f), TextAnchor.MiddleCenter, BodyFont);
             _question.resizeTextForBestFit = true;
             _question.resizeTextMinSize = Style.cardTextMinSize;
             _question.resizeTextMaxSize = Style.summaryTextSize;
             _question.verticalOverflow = VerticalWrapMode.Truncate;
-            Place(_question.rectTransform, Vector2.up, Vector2.zero, new Vector2(width, Style.cardSize.y));
+            PlaceSituation(_question.rectTransform, SituationLayout.Question);
             for (int i = 0; i < _situation.Options.Count; i++)
             {
                 int index = i;
                 var entry = _situation.Options[i];
                 var button = CreateCardButton(_grid, "Option" + i, entry.Title, () => Choose(index));
-                Place(button, Vector2.up, new Vector2(i % 2 * Style.columnPitch, -(1 + i / 2) * Style.rowPitch),
-                    Style.cardSize);
+                PlaceSituation(button, SituationLayout.Option(i));
                 var label = button.GetComponentInChildren<Text>();
                 label.resizeTextForBestFit = true;
                 label.resizeTextMaxSize = Style.buttonSize;
                 label.resizeTextMinSize = Style.cardTextMinSize;
-                label.rectTransform.offsetMin = new Vector2(150, 8);
-                label.rectTransform.offsetMax = new Vector2(-16, -8);
+                label.verticalOverflow = VerticalWrapMode.Truncate;
+                PlaceSituation(label.rectTransform, SituationLayout.Label);
                 var image = CreateImage(button, "Picture", Color.white);
                 image.raycastTarget = false;
                 image.sprite = entry.image;
                 image.preserveAspect = true;
-                Place(image.rectTransform, Vector2.up, new Vector2(12, -10), new Vector2(134, 130));
+                PlaceSituation(image.rectTransform, SituationLayout.Picture);
             }
             LayoutScreen();
         }
@@ -434,13 +435,13 @@ namespace CaveGame.Cards
             }
             _task.text = "Верно! Теперь завяжи узел";
             _question.text = _situation.Explanation;
-            option.GetComponentInChildren<Text>().text = "Верно!\n" + _situation.Answer.Title;
+            option.GetComponentInChildren<Text>().text = "Верно! " + _situation.Answer.Title;
             var next = CreateCardButton(_grid, "Tie", "Завязать узел", () =>
             {
                 KnotSelection.Select(new[] { _situation.Answer.knot }, 0, KnotMode.SelfCheck);
                 SceneManager.LoadScene(SceneNames.KnotPrototype);
             });
-            Place(next, Vector2.up, new Vector2(Style.columnPitch / 2f, -3 * Style.rowPitch), Style.cardSize);
+            PlaceSituation(next, SituationLayout.Tie);
         }
 
         private void LayoutScreen()
@@ -455,7 +456,15 @@ namespace CaveGame.Cards
             Place(_pairs.rectTransform, new Vector2(1f, 1f), new Vector2(-inset - CounterWidth, -style.pairsTop),
                 new Vector2(CounterWidth, CounterHeight));
 
-            int rows = _mode == Mode.Menu ? 3 : _mode == Mode.Situation ? 4 : Mathf.Max(_left.Count, 1);
+            if (_mode == Mode.Situation)
+            {
+                var situation = new SituationLayout(screen, style);
+                _grid.anchoredPosition = new Vector2(situation.TopLeft.x, -situation.TopLeft.y);
+                _grid.sizeDelta = SituationLayout.Size;
+                _grid.localScale = new Vector3(situation.Scale, situation.Scale, 1f);
+                return;
+            }
+            int rows = _mode == Mode.Menu ? 3 : Mathf.Max(_left.Count, 1);
             var layout = CardGridLayout.Compute(screen, rows, style);
             _grid.anchoredPosition = new Vector2(layout.GridTopLeft.x, -layout.GridTopLeft.y);
             _grid.sizeDelta = layout.GridSize;

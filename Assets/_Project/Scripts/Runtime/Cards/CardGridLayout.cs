@@ -2,6 +2,28 @@ using UnityEngine;
 
 namespace CaveGame.Cards
 {
+    // В «Выбери узел» под изображением есть подпись. Место для действия оставляем
+    // с начала раунда, чтобы при ответе карточки не смещались под указателем.
+    public readonly struct SituationLayout
+    {
+        public static readonly Vector2 Size = new Vector2(1184, 720);
+        public static readonly Rect Question = new Rect(0, 0, Size.x, 100);
+        public static Rect Option(int i) => new Rect(i % 2 * 608, 112 + i / 2 * 256, 576, 236);
+        public static readonly Rect Picture = new Rect(16, 11, 544, 170);
+        public static readonly Rect Label = new Rect(12, 181, 552, 47);
+        public static readonly Rect Tie = new Rect((Size.x - 440) / 2, 628, 440, 92);
+        public readonly Vector2 TopLeft;
+        public readonly float Scale;
+
+        public SituationLayout(Vector2 screen, CardArtStyle style)
+        {
+            var area = CardGridLayout.TableArea(screen, style);
+            area.height += style.tableBottom * .5f;
+            Scale = Mathf.Max(.01f, Mathf.Min(style.maxGridScale, area.width / Size.x, area.height / Size.y));
+            TopLeft = area.center - Size * (Scale * .5f);
+        }
+    }
+
     /// <summary>
     /// Сетка карточек «Карточки» в координатах холста (1920×1080, Match 0.5), ось y — вниз от верха экрана.
     /// Сетка из макета (два столбца, карточка 440×150, шаг строк 172) ставится по центру стола и целиком

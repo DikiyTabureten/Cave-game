@@ -1,0 +1,88 @@
+using System.Linq;
+using CaveGame.Cards;
+using CaveGame.EditorTools;
+using NUnit.Framework;
+using UnityEditor;
+
+namespace CaveGame.Tests
+{
+    public class CampProgressTests
+    {
+        [Test]
+        public void FiveDistinctLessonsHavePlayableCardsAndBothModes()
+        {
+            var cards = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath);
+            var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>(KnotCatalogBuilder.AssetPath);
+            Assert.AreEqual(5, CampProgress.Lessons.Select(l => l.Id).Distinct().Count());
+            foreach (var lesson in CampProgress.Lessons)
+            {
+                var card = cards.entries.Single(c => c.knotId == lesson.Id);
+                Assert.IsTrue(card.IsPlayable);
+                Assert.Contains(card.knot, catalog.AvailableKnots);
+                Assert.IsTrue(catalog.IsFree(KnotMode.SelfCheck, card.knot));
+            }
+        }
+
+        [Test]
+        public void OnlyGuidedCompletionOpensTheNextLesson()
+        {
+            var p = new CampProgress();
+            Assert.AreEqual(0, p.Next);
+            Assert.IsFalse(p.Unlocked(1));
+            p.Complete(1, KnotMode.Training);
+            p.Complete(0, KnotMode.SelfCheck, true);
+            Assert.AreEqual(0, p.TotalStars);
+            Assert.IsFalse(p.Answer(2));
+            p.Complete(0, KnotMode.Training);
+            p.Complete(0, KnotMode.Training);
+            var saved = new CampProgress(p.Data);
+            Assert.AreEqual(1, saved.Next);
+            Assert.IsTrue(saved.Unlocked(1));
+            Assert.AreEqual(1, saved.TotalStars);
+        }
+
+        [Test]
+        public void AssistanceAndReplayNeverOverwriteBestResult()
+        {
+            var p = new CampProgress();
+            p.Complete(0, KnotMode.Training);
+            p.Complete(0, KnotMode.SelfCheck, false);
+            Assert.AreEqual(1, p.Stars(0));
+            p.Complete(0, KnotMode.SelfCheck, true, true);
+            Assert.AreEqual(2, p.Stars(0));
+            Assert.IsFalse(p.Independent(0));
+            p.Complete(0, KnotMode.SelfCheck, true, false);
+            p.Complete(0, KnotMode.Training);
+            p.Complete(0, KnotMode.SelfCheck, false);
+            Assert.IsTrue(p.Independent(0));
+            Assert.AreEqual(2, p.Stars(0));
+        }
+
+        [Test]
+        public void StormResumesAfterEachAnswerAndAllowsLaterMastery()
+        {
+            var p = new CampProgress();
+            for (int i = 0; i < 5; i++) p.Complete(i, KnotMode.Training);
+            Assert.AreEqual(5, p.Next);
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.IsFalse(p.Answer((p.Question + 1) % 5));
+                Assert.AreEqual(i, p.Solved);
+                Assert.IsTrue(p.Answer(p.Question));
+                p = new CampProgress(p.Data);
+            }
+            Assert.IsTrue(p.Finished);
+            Assert.IsFalse(p.Answer(0));
+            Assert.AreEqual(5, p.TotalStars);
+            for (int i = 0; i < 5; i++) p.Complete(i, KnotMode.SelfCheck, true, false);
+            Assert.AreEqual(15, new CampProgress(p.Data).TotalStars);
+        }
+
+        [Test]
+        public void InvalidSaveCannotUnlockLaterLessons()
+        {
+            Assert.AreEqual(0, new CampProgress(-1).TotalStars);
+            Assert.AreEqual(0, new CampProgress(1 << 8).TotalStars);
+        }
+    }
+}

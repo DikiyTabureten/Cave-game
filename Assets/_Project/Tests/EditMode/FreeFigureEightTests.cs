@@ -126,6 +126,80 @@ namespace CaveGame.Tests
             Assert.AreEqual(new Vector2(2, 2), _game.End);
         }
 
+        private void DrawAutomatic(params Vector2[] path)
+        {
+            _game.SetAutomatic(true);
+            Assert.IsTrue(_game.Grab(_game.End));
+            foreach (var point in path) _game.Move(point);
+        }
+
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void Geometry_AllowsRecipeAndItsReflection(int side)
+        {
+            _game.SetAutomatic(true);
+            _game.Grab(_game.End);
+            foreach (var step in _knot.TraceSteps)
+                foreach (var point in step.points)
+                    _game.Move(new Vector2(point.x, point.y * side));
+            Assert.IsTrue(_game.Completed, _game.Message);
+        }
+
+        [Test]
+        public void Geometry_RejectsSkewedAttemptFromPlayMode()
+        {
+            // Реальный ход с четырьмя верными слоями, упрощённый с допуском 0,13.
+            DrawAutomatic(new Vector2(-1.42f,-1.46f), new Vector2(-.57f,-1.75f),
+                new Vector2(.20f,-.88f), new Vector2(.19f,-.58f), new Vector2(-.12f,-.35f),
+                new Vector2(-.90f,-.26f), new Vector2(-2.74f,-.99f), new Vector2(-3.20f,-.90f),
+                new Vector2(-3.39f,-.66f), new Vector2(-3.54f,.37f), new Vector2(-3.34f,.88f),
+                new Vector2(-2.91f,1.04f), new Vector2(-2.05f,.93f), new Vector2(-1.32f,.01f),
+                new Vector2(-.36f,-.70f), new Vector2(-.57f,-1.25f), new Vector2(-1.37f,-1.67f),
+                new Vector2(-1.03f,-2.15f), new Vector2(-.4f,-2.34f));
+            Assert.IsFalse(_game.Completed);
+            Assert.IsTrue(_game.GeometryError, _game.Message);
+            Assert.IsFalse(_game.Holding || _game.Waiting || _game.Reviewing);
+            _game.Undo();
+            Assert.IsFalse(_game.HasError || _game.GeometryError);
+            Assert.IsTrue(_game.Grab(_game.End));
+        }
+
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void Geometry_RejectsFlatLoopEvenWhenLongEnough(int side)
+        {
+            DrawAutomatic(new Vector2(4,0), new Vector2(4,.25f * side),
+                new Vector2(-1,.25f * side), new Vector2(-1,-side));
+            Assert.IsTrue(_game.GeometryError, _game.Message);
+            Assert.AreEqual(0, _game.Crossings.Count);
+            _game.Reset();
+            Assert.IsFalse(_game.HasError || _game.GeometryError);
+        }
+
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void Geometry_SteepTailCanBeRedrawnWithoutLosingCrossings(int side)
+        {
+            DrawAutomatic(new Vector2(2,0), new Vector2(2,2*side), new Vector2(-1,2*side),
+                new Vector2(-1,-side), new Vector2(-3.6f,-side), new Vector2(-3.6f,side),
+                new Vector2(1,side), new Vector2(1,-2.4f*side), new Vector2(3,-2.4f*side));
+            Assert.IsTrue(_game.GeometryError, _game.Message);
+            Assert.AreEqual(4, _game.Crossings.Count);
+            Assert.IsFalse(_game.Completed);
+            _game.Undo();
+            Assert.AreEqual(4, _game.Crossings.Count);
+            DrawAutomatic(new Vector2(1,-.8f * side), new Vector2(3,-.8f * side));
+            Assert.IsTrue(_game.Completed, _game.Message);
+        }
+
+        [Test]
+        public void Geometry_MirroredLoopReflectsRemainingGuide()
+        {
+            DrawAutomatic(new Vector2(2,0), new Vector2(2,-2), new Vector2(-1,-2), new Vector2(-1,1));
+            var guide = new FreeGuidePath(_game, new KnotLayout(_knot));
+            Assert.Less(guide.Current().End.y, 0);
+        }
+
         private void Loop(float scale = 1)
         {
             Assert.IsTrue(_game.Grab(_game.End));

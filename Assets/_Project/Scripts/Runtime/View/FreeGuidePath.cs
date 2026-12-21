@@ -11,6 +11,7 @@ namespace CaveGame
         private readonly Polyline[] _paths;
         private readonly List<Vector2> _buffer = new List<Vector2>();
         private Polyline _cached;
+        private Polyline[] _reflected;
         private int _index = -1;
         private Vector2 _end;
         private int _points;
@@ -35,6 +36,19 @@ namespace CaveGame
             _points = _game.Points.Count;
             _end = _game.End;
             var path = _paths[index];
+            if (_game.Shape != null && n > 0 && _game.Crossings[0].Direction > 0)
+            {
+                _reflected ??= new Polyline[_paths.Length];
+                if (_reflected[index] == null)
+                {
+                    var points = new Vector2[path.Count];
+                    var originY = _paths[0].Start.y;
+                    for (int i = 0; i < path.Count; i++)
+                        points[i] = new Vector2(path[i].x, 2f * originY - path[i].y);
+                    _reflected[index] = new Polyline(points);
+                }
+                path = _reflected[index];
+            }
             int first = _game.Switched ? _game.Split : 0;
             float start = n == first ? (_game.Switched ? _pattern.SecondStart : _pattern.FirstStart)
                 : _game.Crossings[n - 1].Later;

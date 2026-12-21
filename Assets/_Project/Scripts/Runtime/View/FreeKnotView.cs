@@ -241,7 +241,7 @@ namespace CaveGame
             }
 
             Color color = _game.HasError ? _settings.errorColor : _game.Waiting ? Blue : _settings.gripColor;
-            if (ShowGuide)
+            if (ShowGuide && !_game.GeometryError)
             {
                 _marker.Hide();
                 _guide.Render(_path.Current(), _game.ReturnDistance, _game.End, _game.End, _game.Holding, false, color, pixelsPerUnit);
@@ -254,11 +254,12 @@ namespace CaveGame
             ShowState(_guideState, ShowGuide);
             ShowState(_autoState, _game.Automatic);
             _undo.interactable = _game.CanUndo;
-            _over.interactable = _under.interactable = !_game.Automatic && _game.CanChoose;
+            _over.interactable = _under.interactable = !_game.GeometryError && !_game.Automatic && _game.CanChoose;
             Tint(_over, _game.SelectedOver == true);
             Tint(_under, _game.SelectedOver == false);
             _status.color = _game.HasError ? new Color32(164, 41, 29, 255) : Ink;
-            _status.text = _game.HasError ? (_game.Waiting ? "Попробуй ещё раз" : "Не та ветвь")
+            _status.text = _game.GeometryError ? "Проверь форму. Нажми «Отменить»"
+                : _game.HasError ? (_game.Waiting ? "Попробуй ещё раз" : "Не та ветвь")
                 : _game.Waiting ? "Провести конец…"
                 : _game.SelectedOver.HasValue ? (_game.SelectedOver.Value ? "Следующий проход над верёвкой" : "Следующий проход под верёвкой")
                 : !_game.CanChoose ? "Выведи конец"

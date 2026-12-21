@@ -78,6 +78,7 @@ namespace CaveGame.EditorTools
 
             var knot = ScriptableObject.CreateInstance<KnotDefinition>();
             knot.name = "FigureEight";
+            knot.checkFigureEightShape = true;
             knot.displayName = "Восьмёрка (концом)";
             knot.description = "Простой стопорный узел. Завязывается на конце верёвки, " +
                                "чтобы она не выскользнула из спускового устройства или карабина.";

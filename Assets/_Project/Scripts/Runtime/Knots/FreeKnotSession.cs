@@ -64,6 +64,8 @@ namespace CaveGame
         private Crossing? _question;
         private string _error;
         private readonly bool _checkAtEnd;
+        internal FigureEightShape Shape { get; }
+        public bool GeometryError { get; private set; }
         private readonly List<bool> _manual = new List<bool>();
         private readonly Stack<int> _corrections = new Stack<int>();
         public int Focus { get; private set; } = -1;
@@ -78,6 +80,7 @@ namespace CaveGame
         public FreeKnotSession(KnotDefinition knot, float grabScale = 1f, KnotLayout layout = null, bool checkAtEnd = false)
         {
             _checkAtEnd = checkAtEnd;
+            if (knot.checkFigureEightShape) Shape = new FigureEightShape(knot.StandingPart);
             _knot = knot;
             _pattern = new FreeKnotPattern(knot, layout ?? new KnotLayout(knot));
             _scale = grabScale;
@@ -143,6 +146,7 @@ namespace CaveGame
 
         public void Reset()
         {
+            GeometryError = false;
             _first = null;
             Return = null;
             ReturnDistance = 0;
@@ -163,7 +167,7 @@ namespace CaveGame
 
         public bool Grab(Vector2 position)
         {
-            if (Reviewing || Waiting || Completed || Holding || Vector2.Distance(position, End) > _grab) return false;
+            if (GeometryError || Reviewing || Waiting || Completed || Holding || Vector2.Distance(position, End) > _grab) return false;
             _offset = End - position;
             Holding = _startStroke = true;
             _error = null;
@@ -208,6 +212,12 @@ namespace CaveGame
                         return;
                     }
 
+                    string problem = Shape?.CheckCrossing(this, hit);
+                    if (problem != null)
+                    {
+                        RejectShape(last, problem);
+                        return;
+                    }
                     Append(next);
                     End = _sample = next;
                     if (!Pass(hit)) return;
@@ -222,6 +232,11 @@ namespace CaveGame
                 if (_crossings.Count == PrimaryCount &&
                     _pattern.Finished(next, _lengths[_lengths.Count - 1], _crossings[PrimaryCount - 1]))
                 {
+                    if (Shape != null && !Shape.TailFits(next - _crossings[PrimaryCount - 1].Position))
+                    {
+                        RejectShape(next, "Отмени ход и выведи конец правее, вдоль коренной части.");
+                        return;
+                    }
                     End = next;
                     if (HasReturn)
                     {
@@ -234,6 +249,15 @@ namespace CaveGame
                 }
             }
             End = target;
+        }
+
+        private void RejectShape(Vector2 stop, string message)
+        {
+            _sample = End = stop;
+            Holding = false;
+            SelectedOver = null;
+            GeometryError = true;
+            _error = message;
         }
 
         private void SwitchStrand()
@@ -433,6 +457,7 @@ namespace CaveGame
                 _error = null;
                 return;
             }
+            GeometryError = false;
             ClearReview();
             // После переключения пропускаем старые паузы ручного выбора.
             Checkpoint prior;

@@ -54,6 +54,8 @@ namespace CaveGame
     public class KnotDefinition : ScriptableObject
     {
         public string displayName;
+        [Tooltip("Проверять геометрию простой восьмёрки в режиме «Проверь себя».")]
+        public bool checkFigureEightShape;
 
         [TextArea(2, 5)]
         public string description;

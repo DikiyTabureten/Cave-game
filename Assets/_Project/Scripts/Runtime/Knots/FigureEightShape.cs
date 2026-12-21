@@ -10,7 +10,11 @@ namespace CaveGame
     {
         private readonly Vector2 _axis;
         private readonly Vector2 _normal;
-        private const float MaxAreaRatio = 12f;
+        // Расширяем диапазон вокруг исходных игровых допусков.
+        private const float Relaxation = .4f;
+        private const float MinScale = 1f - Relaxation;
+        private const float MaxScale = 1f + Relaxation;
+        private const float MaxAreaRatio = 12f * MaxScale;
 
         public FigureEightShape(IReadOnlyList<Vector2> standing)
         {
@@ -33,7 +37,7 @@ namespace CaveGame
             float y = -first.Direction * Vector2.Dot(delta, _normal);
             if (crossings.Count == 1)
             {
-                if (-x < .5f || Mathf.Abs(y) > -1.2f * x)
+                if (-x < .5f * MinScale || Mathf.Abs(y) > -1.2f * MaxScale * x)
                     return "Отмени ход и обведи коренную часть левее первой петли.";
                 return null;
             }
@@ -43,7 +47,7 @@ namespace CaveGame
             {
                 // На входе в первую петлю замыкается вторая. Её граница идёт
                 // от первого пересечения до нового и обратно по общей ветви.
-                if (y < Mathf.Max(.33f, .15f * span) || Mathf.Abs(x) > span)
+                if (y < MinScale * Mathf.Max(.33f, .15f * span) || Mathf.Abs(x) > MaxScale * span)
                     return "Отмени ход и войди в первую петлю через боковую ветвь, дальше от центра.";
                 var right = Loop(game, first);
                 var left = Loop(game, hit);
@@ -62,9 +66,12 @@ namespace CaveGame
                     if (game.Lengths[i] >= first.Later) break;
                     rightWidth = Mathf.Max(rightWidth, Vector2.Dot(game.Points[i] - first.Position, _axis));
                 }
-                float minExit = .28f * Mathf.Min(span, rightWidth);
-                // Разрешаем отклонение от оси примерно до 59° в обе стороны.
-                if (x < minExit || x > 3.5f * span || Mathf.Abs(y) > 1.65f * x)
+                float minExit = .28f * MinScale * Mathf.Min(span, rightWidth);
+                // При низком входе выход не должен уходить почти целиком под центр петли.
+                float entryHeight = Mathf.Abs(Vector2.Dot(crossings[2].Position - first.Position, _normal));
+                bool lowEntry = entryHeight < Mathf.Max(.33f, .15f * span);
+                bool skewed = lowEntry && -y > x && -y > 2.5f * entryHeight;
+                if (skewed || x < minExit || x > 3.5f * MaxScale * span || Mathf.Abs(y) > 1.65f * MaxScale * x)
                     return "Отмени ход и выйди через дальнюю ветвь петли справа от центра.";
             }
             return null;
@@ -72,8 +79,9 @@ namespace CaveGame
 
         public bool TailFits(Vector2 offset)
         {
-            // После выхода допустим изгиб, но не почти вертикальный хвост.
-            return Mathf.Abs(Vector2.Dot(offset, _normal)) <= 2.1f * Vector2.Dot(offset, _axis);
+            // Сохраняем предел около 70°, чтобы почти вертикальный хвост можно было исправить.
+            float slope = Mathf.Min(2.1f * MaxScale, 2.7f);
+            return Mathf.Abs(Vector2.Dot(offset, _normal)) <= slope * Vector2.Dot(offset, _axis);
         }
 
         private readonly struct LoopSize
@@ -85,7 +93,9 @@ namespace CaveGame
             {
                 Area = area;
                 // 4πA/P² равно единице у круга и стремится к нулю у сплющенной петли.
-                Compact = area >= .6f && 4f * Mathf.PI * area >= .17f * perimeter * perimeter;
+                // У очень длинной плоской петли ширина просвета близка к 2A/P.
+                Compact = area >= .6f * MinScale && 2f * area >= .25f * perimeter &&
+                    4f * Mathf.PI * area >= .17f * MinScale * perimeter * perimeter;
             }
         }
 

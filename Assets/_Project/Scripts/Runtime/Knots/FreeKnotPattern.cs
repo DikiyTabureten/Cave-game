@@ -147,6 +147,8 @@ namespace CaveGame
             }
 
             if (n != 0 || hit.External || _knot.crossings[n].otherStepIndex == KnotCrossing.StandingPart) return true;
+            // У простой восьмёрки площадь и форму проверяет FigureEightShape на том же перехлёсте.
+            if (_knot.checkFigureEightShape) return true;
             if (_knot.PrimaryStrand.HasSlack) return hit.Later - hit.Earlier >= 1.5f;
             if (hit.Later - hit.Earlier < 3f) return false;
             float area = 0f;

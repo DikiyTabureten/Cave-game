@@ -180,6 +180,29 @@ namespace CaveGame.Tests
             Assert.IsTrue(_game.Completed, _game.Message);
         }
 
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void Geometry_AllowsSmallFirstLoopAndCloseTurn(int side)
+        {
+            DrawAutomatic(new Vector2(-.75f, 0), new Vector2(-.75f, .8f * side),
+                new Vector2(-1.6f, .8f * side), new Vector2(-1.6f, -side),
+                new Vector2(-2.15f, -side), new Vector2(-2.15f, side));
+            Assert.AreEqual(2, _game.Crossings.Count, _game.Message);
+            Assert.IsFalse(_game.HasError);
+        }
+
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void Geometry_AllowsLowEntryCloseExitAndSlantedTail(int side)
+        {
+            DrawAutomatic(new Vector2(2, 0), new Vector2(2, 2 * side),
+                new Vector2(-1, 2 * side), new Vector2(-1, -side),
+                new Vector2(-3.6f, -side), new Vector2(-3.6f, .42f * side),
+                new Vector2(-.16f, .42f * side), new Vector2(-.16f, -1.6f * side),
+                new Vector2(2, -1.6f * side));
+            Assert.IsTrue(_game.Completed, _game.Message);
+        }
+
         [Test]
         public void Geometry_RejectsSkewedAttemptFromPlayMode()
         {

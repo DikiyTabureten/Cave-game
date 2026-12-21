@@ -96,7 +96,7 @@ namespace CaveGame
             if (_knot.HasAnchors) new KnotAnchorView(transform, _knot.anchors, lineMaterial, visuals);
             if (catalog.IsFree(KnotSelection.Mode, _knot))
             {
-                _free = new FreeKnotSession(_knot, mobile ? mobileToleranceMultiplier : 1f, _layout);
+                _free = new FreeKnotSession(_knot, mobile ? mobileToleranceMultiplier : 1f, _layout, checkAtEnd: true);
                 _free.SetAutomatic(PlayerPrefs.GetInt(FreeAutoKey, 0) != 0);
                 _freeView = new FreeKnotView(transform, UiFactory.CreateCanvas(transform, "FreeUI"), _free,
                     visuals, lineMaterial, artStyle, mobile ? visuals.mobileGripScale : 1f, _layout);
@@ -255,6 +255,11 @@ namespace CaveGame
             {
                 case PointerPhase.Pressed:
                     _ignoreUntilRelease = IsOverUi(sample.ScreenPosition);
+                    if (!_ignoreUntilRelease && _free.Reviewing)
+                    {
+                        _free.FocusAt(_pointer);
+                        break;
+                    }
                     if (!_ignoreUntilRelease && _free.Grab(_pointer)) _grabOffset = _free.End - _pointer;
                     break;
                 case PointerPhase.Moved:
@@ -278,16 +283,17 @@ namespace CaveGame
         {
             if (_free != null)
             {
-                _freeView.Render(GuideLayout.PixelsPerUnit(targetCamera.orthographicSize));
+                _freeView.Render(GuideLayout.PixelsPerUnit(targetCamera.orthographicSize), Time.unscaledDeltaTime);
                 if (_freeHint != _free.Message || _freeStep != _free.Step)
                 {
                     _freeHint = _free.Message;
                     _freeStep = _free.Step;
                     _hud.ShowStep(_free.Step, _knot.steps.Count, _freeHint);
                 }
-                if (_freeComplete != _free.Completed)
+                if (_freeComplete != _freeView.Tightened)
                 {
-                    _freeComplete = _free.Completed;
+                    _freeComplete = _freeView.Tightened;
+                    if (_freeComplete) _hud.ShowFreeResult(_free);
                     _hud.ShowCompletion(_freeComplete);
                 }
                 return;

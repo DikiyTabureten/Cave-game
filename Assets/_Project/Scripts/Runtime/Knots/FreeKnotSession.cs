@@ -63,9 +63,21 @@ namespace CaveGame
         private bool _startStroke;
         private Crossing? _question;
         private string _error;
+        private readonly bool _checkAtEnd;
+        private readonly List<bool> _manual = new List<bool>();
+        private readonly Stack<int> _corrections = new Stack<int>();
+        public int Focus { get; private set; } = -1;
+        public bool Reviewing => Focus >= 0;
+        public int ErrorsLeft { get; private set; }
+        public int ManualCount { get; private set; }
+        public int? Accuracy { get; private set; }
+        public bool IsWrong(int index) => _crossings[index].Over != LayerAt(index);
+        internal bool LayerAt(int index) => index < PrimaryCount ? _knot.crossings[index].isOver
+            : Return.Passes[index - PrimaryCount].over;
 
-        public FreeKnotSession(KnotDefinition knot, float grabScale = 1f, KnotLayout layout = null)
+        public FreeKnotSession(KnotDefinition knot, float grabScale = 1f, KnotLayout layout = null, bool checkAtEnd = false)
         {
+            _checkAtEnd = checkAtEnd;
             _knot = knot;
             _pattern = new FreeKnotPattern(knot, layout ?? new KnotLayout(knot));
             _scale = grabScale;
@@ -120,6 +132,8 @@ namespace CaveGame
         {
             get
             {
+                if (Reviewing) return $"Осталось исправить {ErrorsLeft}. Выбери отмеченный перехлёст и нажми «Над» или «Под».";
+                if (Completed) return "Узел проверен. Затягиваем верёвку…";
                 if (HasError) return _error;
                 if (Waiting) return "Как провести конец? Выбери «Над» или «Под», затем снова возьми конец.";
                 if (Changing) return HasSlack ? "Соедини концы у правой ветви." : "Вытяни первый хвост вправо и возьми вторую верёвку.";
@@ -136,6 +150,8 @@ namespace CaveGame
             _lengths.Clear();
             _history.Clear();
             _crossings.Clear();
+            _manual.Clear();
+            ClearReview();
             foreach (var point in _knot.StandingPart) Append(point);
             _standing = _lengths[_lengths.Count - 1];
             End = _sample = _points[_points.Count - 1];
@@ -147,7 +163,7 @@ namespace CaveGame
 
         public bool Grab(Vector2 position)
         {
-            if (Waiting || Completed || Holding || Vector2.Distance(position, End) > _grab) return false;
+            if (Reviewing || Waiting || Completed || Holding || Vector2.Distance(position, End) > _grab) return false;
             _offset = End - position;
             Holding = _startStroke = true;
             _error = null;
@@ -212,7 +228,7 @@ namespace CaveGame
                         Return = new FreeReturnPath(this, _standing, (FollowStep)_knot.steps[_pattern.LastTrace + 1]);
                         End = Return.Lane.Start;
                     }
-                    else Completed = true;
+                    else Finish();
                     Holding = false;
                     return;
                 }
@@ -269,7 +285,7 @@ namespace CaveGame
             {
                 End = lane.End;
                 ReturnDistance = lane.Length;
-                Completed = true;
+                Finish();
                 Holding = false;
             }
         }
@@ -299,6 +315,25 @@ namespace CaveGame
 
         public void Choose(bool over)
         {
+            if (Reviewing)
+            {
+                if (over == _crossings[Focus].Over)
+                {
+                    _error = "Этот слой уже выбран";
+                    return;
+                }
+                _error = null;
+                _corrections.Push(Focus);
+                Flip(Focus);
+                ErrorsLeft--;
+                if (ErrorsLeft > 0) NextError();
+                else
+                {
+                    Focus = -1;
+                    Completed = true;
+                }
+                return;
+            }
             if (Automatic || !CanChoose) return;
             if (!Waiting)
             {
@@ -307,7 +342,7 @@ namespace CaveGame
             }
 
             SelectedOver = null;
-            if (ExpectedOver != over)
+            if (!_checkAtEnd && ExpectedOver != over)
             {
                 _error = over ? "Здесь конец должен пройти под верёвкой. Попробуй ещё раз."
                               : "Здесь конец должен пройти над верёвкой. Попробуй ещё раз.";
@@ -320,10 +355,61 @@ namespace CaveGame
 
         private void AcceptCrossing(bool over)
         {
+            _manual.Add(!Automatic);
             var hit = _question.Value;
             _crossings.Add(new Crossing(hit.Earlier, hit.Later, hit.Position, over, hit.Direction, hit.External));
             _question = null;
             _error = null;
+        }
+
+        private void ClearReview()
+        {
+            _corrections.Clear();
+            Focus = -1;
+            ManualCount = ErrorsLeft = 0;
+            Accuracy = null;
+        }
+
+        private void Finish()
+        {
+            for (int i = 0; i < _crossings.Count; i++)
+            {
+                if (_manual[i]) ManualCount++;
+                if (!IsWrong(i)) continue;
+                if (Focus < 0) Focus = i;
+                ErrorsLeft++;
+            }
+            // Оценка фиксируется до первого исправления. Автовыбор всегда верен.
+            if (ManualCount > 0)
+                Accuracy = Mathf.RoundToInt(100f * (ManualCount - ErrorsLeft) / ManualCount);
+            Completed = !Reviewing;
+        }
+
+        private void Flip(int index)
+        {
+            var c = _crossings[index];
+            _crossings[index] = new Crossing(c.Earlier, c.Later, c.Position, !c.Over, c.Direction, c.External);
+        }
+
+        public void NextError()
+        {
+            if (!Reviewing) return;
+            _error = null;
+            do { Focus = (Focus + 1) % _crossings.Count; } while (!IsWrong(Focus));
+        }
+
+        public void FocusAt(Vector2 point)
+        {
+            if (!Reviewing) return;
+            float best = _grab;
+            for (int i = 0; i < _crossings.Count; i++)
+            {
+                float distance = Vector2.Distance(point, _crossings[i].Position);
+                if (distance >= best || !IsWrong(i)) continue;
+                best = distance;
+                Focus = i;
+                _error = null;
+            }
         }
 
         private void Remember()
@@ -338,6 +424,16 @@ namespace CaveGame
         public void Undo()
         {
             if (!CanUndo) return;
+            if (_corrections.Count > 0)
+            {
+                Focus = _corrections.Pop();
+                Flip(Focus);
+                ErrorsLeft++;
+                Completed = false;
+                _error = null;
+                return;
+            }
+            ClearReview();
             // После переключения пропускаем старые паузы ручного выбора.
             Checkpoint prior;
             do { prior = _history.Pop(); }
@@ -352,6 +448,7 @@ namespace CaveGame
             _points.RemoveRange(prior.Points, _points.Count - prior.Points);
             _lengths.RemoveRange(prior.Points, _lengths.Count - prior.Points);
             _crossings.RemoveRange(prior.Answers, _crossings.Count - prior.Answers);
+            _manual.RemoveRange(prior.Answers, _manual.Count - prior.Answers);
             Return = prior.Return;
             ReturnDistance = prior.ReturnDistance;
             End = prior.End;

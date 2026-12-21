@@ -106,8 +106,118 @@ namespace CaveGame.Tests
                     game.Move(path.PointAt(game.ReturnDistance + 0.16f));
                     if (game.HasError || game.End == previous) break;
                 }
+                Assert.IsNull(game.Accuracy);
                 Assert.IsTrue(game.Completed, $"{knot.name}, пересечений {game.Crossings.Count}, {game.End}, {game.Message}");
             }
+        }
+
+        private static void DrawForReview(FreeKnotSession game, KnotLayout layout, bool mixed)
+        {
+            var guide = new FreeGuidePath(game, layout);
+            for (int i = 0; i < 2000 && !game.Reviewing && !game.Completed; i++)
+            {
+                if (game.Waiting)
+                {
+                    bool expected = game.ExpectedOver;
+                    int index = game.Crossings.Count;
+                    if (mixed && index == 1) game.SetAutomatic(true);
+                    else game.Choose(mixed && index > 1 ? expected : !expected);
+                    game.SetAutomatic(false);
+                    Assert.IsFalse(game.HasError);
+                }
+                if (!game.Holding) game.Grab(game.End);
+                game.Move(guide.Current().PointAt(game.ReturnDistance + .16f));
+                Assert.IsFalse(game.HasError, game.Message);
+            }
+        }
+
+        [Test]
+        public void ReviewAllKnots_CorrectInPlaceIncludingReturnPass()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>("Assets/_Project/Data/KnotCatalog.asset");
+            foreach (var knot in catalog.freeKnots)
+            {
+                var layout = new KnotLayout(knot);
+                var game = new FreeKnotSession(knot, 1, layout, checkAtEnd: true);
+                DrawForReview(game, layout, false);
+                Assert.IsTrue(game.Reviewing, knot.name);
+                Assert.IsFalse(game.Grab(game.End));
+                Assert.AreEqual(game.Crossings.Count, game.ErrorsLeft);
+                Assert.AreEqual(0, game.Accuracy);
+                var end = game.End;
+                game.NextError();
+                Assert.AreEqual(1, game.Focus);
+                game.FocusAt(game.Crossings[0].Position);
+                Assert.AreEqual(0, game.Focus);
+                game.Choose(game.Crossings[0].Over);
+                Assert.AreEqual(game.Crossings.Count, game.ErrorsLeft);
+                for (int i = 0; i < game.Crossings.Count; i++)
+                {
+                    int at = game.Focus;
+                    bool expected = at < game.PrimaryCount ? knot.crossings[at].isOver
+                        : (at - game.PrimaryCount) % 2 == 1;
+                    game.Choose(expected);
+                    Assert.AreEqual(game.Crossings.Count - i - 1, game.ErrorsLeft, knot.name);
+                }
+                Assert.IsTrue(game.Completed);
+                Assert.AreEqual(end, game.End);
+                Assert.AreEqual(0, game.Accuracy);
+                game.Reset();
+                Assert.IsFalse(game.Completed || game.Reviewing);
+                Assert.IsNull(game.Accuracy);
+            }
+        }
+
+        [Test]
+        public void ReviewButtons_HideGuide_ExcludeAuto_AndKeepInitialScore()
+        {
+            var knot = AssetDatabase.LoadAssetAtPath<KnotDefinition>("Assets/_Project/Data/Knots/FigureEight.asset");
+            var layout = new KnotLayout(knot);
+            var game = new FreeKnotSession(knot, 1, layout, checkAtEnd: true);
+            var root = new GameObject("Review", typeof(RectTransform));
+            root.transform.SetParent(_root.transform, false);
+            var view = new FreeKnotView(root.transform, (RectTransform)root.transform, game,
+                new KnotVisualSettings(), Line("FreeRope").sharedMaterial, null, 1, layout);
+            view.ShowGuide = true;
+            DrawForReview(game, layout, true);
+            view.Render(100);
+            Assert.AreEqual(67, game.Accuracy);
+            var buttons = root.GetComponentsInChildren<Button>();
+            Assert.IsFalse(buttons.Any(b => b.name == "ShowGuide" || b.name == "AutoLayer"));
+            Assert.IsFalse(buttons.Single(b => b.name == "NextError").interactable);
+            Assert.IsFalse(root.GetComponentsInChildren<LineRenderer>().Any(l => l.name == "Dash" && l.enabled));
+            Assert.IsTrue(root.GetComponentsInChildren<LineRenderer>().Any(l => l.name == "ReviewRing" && l.enabled));
+            root.GetComponentsInChildren<Button>().Single(b => b.name == "Over").onClick.Invoke();
+            var line = root.GetComponentsInChildren<LineRenderer>().Single(l => l.name == "FreeOutline");
+            var before = new Vector3[line.positionCount];
+            line.GetPositions(before);
+            view.Render(100, .25f);
+            Assert.IsFalse(view.Tightened);
+            Assert.IsTrue(before.Where((p, i) => Vector3.Distance(p, line.GetPosition(i)) > .01f).Any());
+            view.Render(100, 1f);
+            Assert.IsTrue(game.Completed);
+            Assert.AreEqual(67, game.Accuracy);
+            Assert.IsTrue(view.Tightened);
+            game.Reset();
+            view.Render(100);
+            Assert.IsFalse(view.Tightened);
+        }
+
+        [Test]
+        public void ReviewUndo_RestoresOriginalAnswerAndAllowsChangingIt()
+        {
+            var knot = AssetDatabase.LoadAssetAtPath<KnotDefinition>("Assets/_Project/Data/Knots/FigureEight.asset");
+            var layout = new KnotLayout(knot);
+            var game = new FreeKnotSession(knot, 1, layout, checkAtEnd: true);
+            DrawForReview(game, layout, false);
+            game.Choose(true);
+            Assert.AreEqual(3, game.ErrorsLeft);
+            game.Undo();
+            Assert.AreEqual(4, game.ErrorsLeft);
+            Assert.AreEqual(0, game.Focus);
+            game.Undo();
+            Assert.IsFalse(game.Reviewing);
+            Assert.IsNull(game.Accuracy);
         }
 
         [Test]

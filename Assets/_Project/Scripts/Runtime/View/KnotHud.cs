@@ -32,6 +32,8 @@ namespace CaveGame
         private readonly RectTransform _menu;
         private readonly Text _deviation;
         private readonly GameObject _completion;
+        private readonly string _fact;
+        private Text _result;
 
         private Vector2 _laidOutFor = new Vector2(-1f, -1f);
         private bool _hasStep;
@@ -137,6 +139,7 @@ namespace CaveGame
             Place(_deviation.rectTransform, new Vector2(0.5f, 0), new Vector2(-600, 60 + Margin), new Vector2(1200, 60));
             _deviation.enabled = false;
 
+            _fact = knot.description;
             _completion = CreateCompletionScreen(_root, knot, settings, hasNextKnot, art);
             _completion.SetActive(false);
         }
@@ -200,6 +203,18 @@ namespace CaveGame
         {
             _deviation.text = "Это другой конец. Возьми тот, у которого пунктир";
             _deviation.enabled = true;
+        }
+
+        public void ShowFreeResult(FreeKnotSession game)
+        {
+            string score = game.Accuracy.HasValue
+                ? $"Точность до исправлений — {game.Accuracy}% (вручную {game.ManualCount} из {game.Crossings.Count})"
+                : "Все перехлёсты выбраны автоматически.";
+            _result.resizeTextForBestFit = true;
+            _result.resizeTextMinSize = 18;
+            _result.resizeTextMaxSize = 30;
+            _result.verticalOverflow = VerticalWrapMode.Truncate;
+            _result.text = score + "\n" + _fact;
         }
 
         public void ShowCompletion(bool visible)
@@ -298,9 +313,9 @@ namespace CaveGame
                 heading != null ? FontStyle.Normal : FontStyle.Bold, settings.ropeColor, TextAnchor.UpperLeft, heading);
             Place(title.rectTransform, new Vector2(0, 1), new Vector2(50, -30), new Vector2(740, 100));
 
-            var description = CreateText(panel.rectTransform, "Description", knot.description, 30, FontStyle.Normal,
+            _result = CreateText(panel.rectTransform, "Description", knot.description, 30, FontStyle.Normal,
                 TextColor, TextAnchor.UpperLeft, ArtStyleSettings.Body(art));
-            Place(description.rectTransform, new Vector2(0, 1), new Vector2(50, -135), new Vector2(740, 120));
+            Place(_result.rectTransform, new Vector2(0, 1), new Vector2(50, -135), new Vector2(740, 120));
 
             // Справа столбиком: «Заново», под ней «Следующий узел» или «В меню».
             var again = CreateButton(panel.rectTransform, "AgainButton", "Заново", 34, () => RestartRequested?.Invoke(),

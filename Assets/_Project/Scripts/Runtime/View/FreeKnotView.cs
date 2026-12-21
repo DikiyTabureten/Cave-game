@@ -29,6 +29,13 @@ namespace CaveGame
         public event System.Action SettingsChanged;
         private readonly Button _over, _under, _undo;
         private readonly Text _status;
+        private readonly Button _nextError;
+        private readonly List<Button> _switches = new List<Button>(2);
+        private readonly List<LineRenderer> _rings = new List<LineRenderer>();
+        private readonly Transform _strands;
+        private readonly List<LineRenderer> _lines = new List<LineRenderer>();
+        private float _tension;
+        public bool Tightened => _tension >= 1f;
         private static readonly Color Ink = new Color32(45, 50, 56, 255);
         private static readonly Color Blue = new Color32(31, 82, 147, 255);
         private static readonly Color Selected = new Color32(42, 114, 63, 255);
@@ -38,6 +45,10 @@ namespace CaveGame
         {
             _game = game;
             _settings = settings;
+            var root = parent;
+            _strands = new GameObject("FreeStrands").transform;
+            _strands.SetParent(root, false);
+            parent = _strands;
             float w = settings.ropeWidth;
             _outline = LineFactory.Create(parent, "FreeOutline", material, w * settings.outlineScale,
                 settings.outlineColor, KnotSorting.OutlineOrder);
@@ -74,6 +85,7 @@ namespace CaveGame
                     bight.bightHalfGap, settings.shadowColor, KnotSorting.CrossingShadowOrder(i), true);
             }
 
+            parent = root;
             var guide = art != null && art.guide != null ? art.guide : new GuideStyle();
             _diameter = guide.endDiameter * markerScale;
             _marker = new EndMarkerView(parent, "FreeEnd", guide, material, KnotSorting.OverlayOrder);
@@ -105,6 +117,9 @@ namespace CaveGame
             _options.anchorMin = _options.anchorMax = new Vector2(0.5f, 0);
             _options.pivot = _bar.pivot;
             _options.sizeDelta = new Vector2(464, 138);
+            _nextError = CreateButton(_options, "NextError", "Другая ошибка", 32, Ink, game.NextError, font);
+            Place((RectTransform)_nextError.transform, Vector2.up, new Vector2(12, -14), new Vector2(440, 110));
+            _nextError.gameObject.SetActive(false);
             _guideState = CreateSwitch("ShowGuide", "Отображать пунктир", 10, font, () =>
             {
                 ShowGuide = !ShowGuide;
@@ -120,6 +135,7 @@ namespace CaveGame
         private Text CreateSwitch(string name, string label, float top, Font font, System.Action toggle)
         {
             var button = CreatePlainButton(_options, name, new Color32(239, 230, 196, 255), toggle);
+            _switches.Add(button);
             Place((RectTransform)button.transform, Vector2.up, new Vector2(12, -top), new Vector2(440, 56));
             var caption = CreateText(button.transform, "Label", label, 26, FontStyle.Normal, Ink, TextAnchor.MiddleLeft, font);
             Place(caption.rectTransform, Vector2.up, new Vector2(12, 0), new Vector2(326, 56));
@@ -152,8 +168,11 @@ namespace CaveGame
             _options.anchoredPosition = new Vector2(stack ? 0f : -488f * scale, 14f + (stack ? 150f * scale : 0f));
         }
 
-        public void Render(float pixelsPerUnit)
+        public void Render(float pixelsPerUnit, float deltaTime = 0f)
         {
+            if (!_game.Completed) _tension = 0f;
+            if (Tightened) return;
+            foreach (var ring in _rings) ring.enabled = false;
             _buffer.Clear();
             for (int i = 0; i < _game.Points.Count; i++) _buffer.Add(_game.Points[i]);
             if (_game.Return == null && _buffer[_buffer.Count - 1] != _game.End) _buffer.Add(_game.End);
@@ -207,6 +226,17 @@ namespace CaveGame
             {
                 _marker.Hide();
                 _guide.Hide();
+                Tighten(deltaTime);
+                return;
+            }
+
+            foreach (var toggle in _switches) toggle.gameObject.SetActive(!_game.Reviewing);
+            _nextError.gameObject.SetActive(_game.Reviewing);
+            if (_game.Reviewing)
+            {
+                _guide.Hide();
+                _marker.Hide();
+                RenderErrors(pixelsPerUnit);
                 return;
             }
 
@@ -233,6 +263,81 @@ namespace CaveGame
                 : _game.SelectedOver.HasValue ? (_game.SelectedOver.Value ? "Следующий проход над верёвкой" : "Следующий проход под верёвкой")
                 : !_game.CanChoose ? "Выведи конец"
                 : _game.Automatic ? "Слой выбирается автоматически" : "Можно выбрать заранее";
+        }
+
+        private void RenderErrors(float pixelsPerUnit)
+        {
+            _nextError.interactable = _game.ErrorsLeft > 1;
+            _undo.interactable = _game.CanUndo;
+            _over.interactable = _under.interactable = true;
+            bool over = _game.Crossings[_game.Focus].Over;
+            Tint(_over, false);
+            Tint(_under, false);
+            _status.color = new Color32(164, 41, 29, 255);
+            _status.text = _game.HasError ? "Этот слой уже выбран" :
+                $"Перехлёст №{_game.Focus + 1}\nСейчас {(over ? "над" : "под")}";
+            int used = 0;
+            for (int i = 0; i < _game.Crossings.Count; i++)
+            {
+                if (!_game.IsWrong(i)) continue;
+                if (used == _rings.Count)
+                {
+                    var line = LineFactory.Create(_strands.parent, "ReviewRing", _rope.sharedMaterial,
+                        .05f, Color.red, KnotSorting.OverlayOrder);
+                    line.loop = true;
+                    line.positionCount = 40;
+                    for (int j = 0; j < 40; j++)
+                    {
+                        float angle = j * Mathf.PI / 20;
+                        line.SetPosition(j, new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0));
+                    }
+                    _rings.Add(line);
+                }
+                var ring = _rings[used++];
+                bool focused = i == _game.Focus;
+                ring.enabled = true;
+                ring.transform.localPosition = _game.Crossings[i].Position;
+                float radius = Mathf.Max(_settings.ropeWidth * 1.5f, 20f / pixelsPerUnit);
+                ring.transform.localScale = Vector3.one * radius * (focused ? 1.35f : 1f);
+                ring.widthMultiplier = (focused ? 6f : 3f) / pixelsPerUnit;
+                ring.sortingOrder = KnotSorting.OverlayOrder + (focused ? 1 : 0);
+                LineFactory.SetColor(ring, focused ? new Color32(255, 139, 0, 255) : new Color32(204, 37, 39, 255));
+            }
+        }
+
+        // Единое поле смещения для обеих ветвей, обводок и верхних слоёв.
+        // Витки сходятся к центру, на свободных концах смещение затухает.
+        private void Tighten(float deltaTime)
+        {
+            _tension = Mathf.Clamp01(_tension + deltaTime / .65f);
+            float pull = .21f * Mathf.SmoothStep(0f, 1f, _tension);
+            Vector2 center = Vector2.zero;
+            foreach (var hit in _game.Crossings) center += hit.Position;
+            center /= _game.Crossings.Count;
+            float radius = 1f;
+            foreach (var hit in _game.Crossings) radius = Mathf.Max(radius, Vector2.Distance(hit.Position, center));
+            _strands.GetComponentsInChildren(false, _lines);
+            foreach (var line in _lines)
+            {
+                if (!line.enabled || line.positionCount == 0) continue;
+                int count = line.positionCount;
+                if (_positions.Length < count) _positions = new Vector3[Mathf.NextPowerOfTwo(count)];
+                line.GetPositions(_positions);
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2 point = _positions[i];
+                    Vector2 offset = center - point;
+                    float weight = 1f - Mathf.SmoothStep(0f, 1f, (offset.magnitude - radius) / (radius + 1f));
+                    if (_game.IsAnchor)
+                    {
+                        var bar = _game.Other;
+                        bar.ClosestDistance(point, 0, bar.Length, out float gap);
+                        weight *= Mathf.SmoothStep(0f, 1f, gap / (radius + .5f));
+                    }
+                    _positions[i] = point + offset * (pull * weight);
+                }
+                line.SetPositions(_positions);
+            }
         }
 
         private Color CrossingColor(bool other, float distance)

@@ -18,10 +18,12 @@ namespace CaveGame
 
             // Уложенный участок проходит одно и то же пересечение с двух сторон.
             // На обратном пути каждая сторона сохраняет свой слой.
-            foreach (var hit in game.Crossings)
+            for (int i = 0; i < game.Crossings.Count; i++)
             {
-                AddPass(hit.Later, hit.Over);
-                if (hit.Earlier > standing) AddPass(hit.Earlier, !hit.Over);
+                var hit = game.Crossings[i];
+                bool over = game.LayerAt(i);
+                AddPass(hit.Later, over);
+                if (hit.Earlier > standing) AddPass(hit.Earlier, !over);
             }
             _passes.Sort((a, b) => a.distance.CompareTo(b.distance));
 

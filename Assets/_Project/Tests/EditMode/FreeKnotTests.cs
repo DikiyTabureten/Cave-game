@@ -72,6 +72,12 @@ namespace CaveGame.Tests
                             if (game.Crossings.Count != before || !game.Holding) view.Render(100);
                         }
                     }
+                    // При вязке по короткому учебному образцу можно отпустить конец раньше цели.
+                    if (name == "BunnyEars" || name == "FigureEightFollowThroughTrace")
+                    {
+                        Assert.IsTrue(game.CanFinishOnRelease);
+                        game.Release();
+                    }
                     Assert.AreEqual(count, game.Crossings.Count, game.Message);
                     for (int i = 0; i < count; i++)
                         Assert.AreEqual(knot.crossings[i].isOver, game.Crossings[i].Over);
@@ -92,6 +98,18 @@ namespace CaveGame.Tests
                             Assert.AreEqual(i % 2 == 1, game.Crossings[count + i].Over, $"Встречный проход {i + 1}");
                     }
                     Assert.IsTrue(game.Completed, game.Message);
+                    if (game.Return == null)
+                    {
+                        var endPoints = knot.Trace(knot.steps.Count - 1).points;
+                        var reach = Vector2.Distance(knot.crossings[count - 1].position, endPoints[endPoints.Count - 1]);
+                        float drawn = Vector2.Distance(game.End, game.Crossings[count - 1].Position);
+                        Assert.GreaterOrEqual(drawn, .8f * reach, name);
+                    }
+                    else
+                    {
+                        var passes = game.Return.Passes;
+                        Assert.Greater(game.Return.Lane.Length - passes[passes.Count - 1].distance, 1.5f);
+                    }
                     view.Render(100);
                     Assert.IsFalse(root.transform.Find("FreeActions").gameObject.activeSelf);
                     game.Reset();
@@ -102,6 +120,25 @@ namespace CaveGame.Tests
                 }
                 finally { Object.DestroyImmediate(root); }
             }
+        }
+
+        [TestCase("FigureEightFollowThroughTrace", 1.8f)]
+        [TestCase("BunnyEars", 1.1f)]
+        public void ShortTipsCanBePulledPastTheTrainingEndpoint(string name, float minimum)
+        {
+            var knot = Load(name);
+            var layout = new KnotLayout(knot);
+            var game = new FreeKnotSession(knot, 1, layout);
+            var guide = new FreeGuidePath(game, layout);
+            game.SetAutomatic(true);
+            game.Grab(game.End);
+            for (int i = 0; i < 1500 && !game.Completed; i++)
+            {
+                game.Move(guide.Current().PointAt(.16f));
+                Assert.IsFalse(game.HasError, game.Message);
+            }
+            Assert.IsTrue(game.Completed, game.Message);
+            Assert.Greater(Vector2.Distance(game.End, game.Crossings[game.PrimaryCount - 1].Position), minimum);
         }
 
         [TestCase("Bowline")]
@@ -156,6 +193,7 @@ namespace CaveGame.Tests
                         if (game.Return != null) break;
                     }
                 }
+                game.Release();
                 Assert.IsTrue(game.Completed || game.Return != null,
                     $"{name}, высота {height}, проход {game.Crossings.Count}: {game.Message}");
                 if (game.Return == null) continue;
@@ -223,6 +261,8 @@ namespace CaveGame.Tests
                 }
             Assert.IsTrue(game.Changing);
             game.Move(game.End + new Vector2(1.7f, -0.5f));
+            Assert.IsTrue(game.Changing);
+            game.Release();
             Assert.AreEqual("B", game.ActiveStrand.id);
             Assert.IsFalse(game.Holding);
         }
@@ -326,6 +366,8 @@ namespace CaveGame.Tests
             Assert.AreEqual(7, game.Crossings.Count);
             Assert.IsFalse(game.Completed);
             game.Move(game.End + Vector2.up * 1.3f);
+            Assert.IsFalse(game.Completed);
+            game.Release();
             Assert.IsTrue(game.Completed, game.Message);
         }
 
@@ -338,6 +380,8 @@ namespace CaveGame.Tests
             foreach (var corner in new[] { new Vector2(3, 0), new Vector2(3, 2), new Vector2(-1, 2),
                 new Vector2(-1, -1), new Vector2(-4, -1), new Vector2(-4, 1), new Vector2(1, 1),
                 new Vector2(1, -1), new Vector2(3, -1) }) game.Move(corner);
+            Assert.IsNull(game.Return);
+            game.Release();
             Assert.IsNotNull(game.Return);
             var start = game.End;
             Assert.AreEqual(start, game.Return.Lane.Start);

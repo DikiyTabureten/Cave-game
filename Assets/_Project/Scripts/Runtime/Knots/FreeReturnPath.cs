@@ -13,7 +13,12 @@ namespace CaveGame
         internal FreeReturnPath(FreeKnotSession game, float standing, FollowStep step)
         {
             float total = game.Lengths[game.Lengths.Count - 1];
-            var reference = FollowGeometry.Reference(game.Points, true, 0, standing);
+            // Продолжаем возврат по коренной части, оставляя зазор до ближайшего
+            // предыдущего пересечения. Новых вопросов «Над / Под» здесь нет.
+            float trim = Mathf.Max(0f, standing - 1.4f);
+            foreach (var hit in game.Crossings)
+                if (hit.Earlier <= standing) trim = Mathf.Max(trim, hit.Earlier + .5f);
+            var reference = FollowGeometry.Reference(game.Points, true, 0, Mathf.Min(standing, trim));
             Lane = FollowGeometry.Offset(reference, step.laneOffset * FollowGeometry.SideSign(step.side) * (game.Mirrored ? -1 : 1));
 
             // Уложенный участок проходит одно и то же пересечение с двух сторон.

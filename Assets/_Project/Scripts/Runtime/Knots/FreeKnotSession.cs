@@ -175,7 +175,39 @@ namespace CaveGame
             return true;
         }
 
-        public void Release() => Holding = false;
+        public bool CanFinishOnRelease => Holding && Return == null && !Waiting &&
+            TailReady(_points[_points.Count - 1], true);
+
+        public void Release()
+        {
+            if (CanFinishOnRelease) FinishTail(_points[_points.Count - 1]);
+            Holding = false;
+        }
+
+        private bool TailReady(Vector2 point, bool released)
+        {
+            if (Changing)
+                return !(released && HasSlack) && _pattern.ReadyToSwitch(point, _crossings[Split - 1], released);
+            return _crossings.Count == PrimaryCount &&
+                _pattern.TailReady(point, _lengths[_lengths.Count - 1], _crossings, released);
+        }
+
+        private void FinishTail(Vector2 point)
+        {
+            if (Changing)
+            {
+                SwitchStrand();
+                return;
+            }
+            End = _sample = point;
+            Holding = false;
+            if (HasReturn)
+            {
+                Return = new FreeReturnPath(this, _standing, (FollowStep)_knot.steps[_pattern.LastTrace + 1]);
+                End = Return.Lane.Start;
+            }
+            else Finish();
+        }
 
         public void Move(Vector2 position)
         {
@@ -227,13 +259,7 @@ namespace CaveGame
                 }
                 else Append(next);
 
-                if (Changing && _pattern.ReadyToSwitch(next, _crossings[Split - 1]))
-                {
-                    SwitchStrand();
-                    return;
-                }
-                if (_crossings.Count == PrimaryCount &&
-                    _pattern.Finished(next, _lengths[_lengths.Count - 1], _crossings))
+                if (_crossings.Count == PrimaryCount && TailReady(next, true))
                 {
                     var offset = next - _crossings[PrimaryCount - 1].Position;
                     bool endsWithEight = _eight != null && PrimaryCount == 4;
@@ -243,14 +269,10 @@ namespace CaveGame
                             : "Отмени ход и выведи конец прямее от последнего перехлёста.");
                         return;
                     }
-                    End = next;
-                    if (HasReturn)
-                    {
-                        Return = new FreeReturnPath(this, _standing, (FollowStep)_knot.steps[_pattern.LastTrace + 1]);
-                        End = Return.Lane.Start;
-                    }
-                    else Finish();
-                    Holding = false;
+                }
+                if (TailReady(next, false))
+                {
+                    FinishTail(next);
                     return;
                 }
             }
@@ -515,6 +537,8 @@ namespace CaveGame
                 start = crossing;
             }
             rope.CopyRange(start, rope.Length, buffer);
+            if (_pattern.TailExtension != Vector2.zero)
+                buffer.Add(rope.End + _pattern.TailExtension);
             paths[paths.Length - 1] = new Polyline(buffer);
             return paths;
         }

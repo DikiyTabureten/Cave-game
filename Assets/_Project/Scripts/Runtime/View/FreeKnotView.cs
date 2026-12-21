@@ -262,6 +262,7 @@ namespace CaveGame
                 : _game.HasError ? (_game.Waiting ? "Попробуй ещё раз" : "Не та ветвь")
                 : _game.Waiting ? "Провести конец…"
                 : _game.SelectedOver.HasValue ? (_game.SelectedOver.Value ? "Следующий проход над верёвкой" : "Следующий проход под верёвкой")
+                : _game.CanFinishOnRelease ? "Тяни дальше или отпусти"
                 : !_game.CanChoose ? "Выведи конец"
                 : _game.Automatic ? "Слой выбирается автоматически" : "Можно выбрать заранее";
         }

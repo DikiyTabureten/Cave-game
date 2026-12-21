@@ -131,6 +131,7 @@ namespace CaveGame.Tests
             _game.SetAutomatic(true);
             Assert.IsTrue(_game.Grab(_game.End));
             foreach (var point in path) _game.Move(point);
+            _game.Release();
         }
 
         [TestCase(1)]
@@ -290,6 +291,32 @@ namespace CaveGame.Tests
             _game.Move(new Vector2(-1, -1) * scale);
         }
 
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void TailRemainsInHandUntilNearGuideEndOrRelease(int side)
+        {
+            _game.SetAutomatic(true);
+            _game.Grab(_game.End);
+            foreach (var step in _knot.TraceSteps)
+                foreach (var point in step.points)
+                {
+                    if (_game.Crossings.Count == 4) break;
+                    _game.Move(new Vector2(point.x, point.y * side));
+                }
+            var last = _game.Crossings[3].Position;
+            _game.Release();
+            Assert.IsFalse(_game.Completed);
+            Assert.IsTrue(_game.Grab(_game.End));
+            _game.Move(last + new Vector2(.3f, -side));
+            _game.Move(last + new Vector2(2, -side));
+            Assert.IsTrue(_game.Holding && _game.CanFinishOnRelease);
+            Assert.IsFalse(_game.Completed);
+            if (side == 1) _game.Release();
+            else _game.Move(last + new Vector2(5, -side));
+            Assert.IsTrue(_game.Completed, _game.Message);
+            Assert.Greater(_game.End.x - last.x, side == 1 ? 1.8f : 3.8f);
+        }
+
         [Test]
         public void TouchAndRetreatDoNotAskForLayer()
         {
@@ -350,6 +377,7 @@ namespace CaveGame.Tests
                     Assert.IsFalse(_game.Waiting);
                 }
             }
+            _game.Release();
             Assert.IsTrue(_game.Completed, _game.Message);
             Assert.AreEqual(4, _game.Crossings.Count);
             _game.Reset();
@@ -417,6 +445,7 @@ namespace CaveGame.Tests
             _game.Choose(false);
             _game.Grab(_game.End);
             _game.Move(new Vector2(4, 1));
+            _game.Release();
             Assert.IsTrue(_game.Completed);
         }
     }

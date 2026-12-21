@@ -26,6 +26,10 @@ namespace CaveGame
         public float SecondStart { get; }
         private readonly float _firstStart;
         private readonly float _tailLength;
+        private readonly float _tailReach;
+        public Vector2 TailExtension { get; }
+        // Оставляем запас на сглаживание конца и дискретный шаг указателя.
+        private const float AutoReach = .85f;
         public bool HasReturn => _knot.steps[_knot.steps.Count - 1] is FollowStep;
         public int Count => _knot.crossings.Count;
         public int LastTrace => _knot.crossings[Count - 1].stepIndex + (HasReturn ? 1 : 0);
@@ -82,12 +86,18 @@ namespace CaveGame
             // У шкотового хвост за петлёй загибается в сторону. Достаточно выйти из петли вверх.
             var finalPath = SecondPath ?? FirstPath;
             float remaining = finalPath.Length - _later[Count - 1];
+            var displacement = finalPath.End - knot.crossings[Count - 1].position;
             _tailLength = Second != null && Second.IsMiddleBight ? remaining * 0.9f : Mathf.Min(1f, remaining * 0.8f);
             var tail = Other != null && !IsAnchor && knot.strands[1].IsFixedBight
                 ? Tangent(layout.Rope, _later[Count - 1])
                 : finalPath.End - knot.crossings[Count - 1].position;
             _exit = Mathf.Abs(tail.x) > Mathf.Abs(tail.y)
                 ? Vector2.right * Mathf.Sign(tail.x) : Vector2.up * Mathf.Sign(tail.y);
+            // У коротких учебных схем продлеваем только свободный выход.
+            // Внутри «ушей» оставляем просвет до коренной части.
+            if (displacement.magnitude < 1.2f)
+                TailExtension = _exit * (_knot.PrimaryStrand.IsMovingBight ? .4f : 1.2f);
+            _tailReach = (displacement + TailExtension).magnitude;
             _hints = Hints();
         }
 
@@ -113,13 +123,14 @@ namespace CaveGame
             return _hints[index];
         }
 
-        public bool ReadyToSwitch(Vector2 point, FreeKnotSession.Crossing last)
+        public bool ReadyToSwitch(Vector2 point, FreeKnotSession.Crossing last, bool released)
         {
             // Середину соединяем с неподвижной ветвью. У двух свободных концов достаточно
             // вытянуть первый хвост по направлению выхода из витков.
             if (Second.IsMiddleBight) return Vector2.Distance(point, FirstPath.End) < 0.26f;
-            var direction = (FirstPath.End - _knot.crossings[Split - 1].position).normalized;
-            return Vector2.Dot(point - last.Position, direction) >= 1.2f;
+            var tail = FirstPath.End - _knot.crossings[Split - 1].position;
+            float reach = released ? 1.2f : Mathf.Max(1.2f, AutoReach * tail.magnitude);
+            return Vector2.Dot(point - last.Position, tail.normalized) >= reach;
         }
 
         public bool Mirrored(IReadOnlyList<FreeKnotSession.Crossing> accepted) =>
@@ -127,10 +138,10 @@ namespace CaveGame
 
         public Vector2 Exit(bool mirrored) => mirrored ? new Vector2(_exit.x, -_exit.y) : _exit;
 
-        public bool Finished(Vector2 point, float length, IReadOnlyList<FreeKnotSession.Crossing> crossings)
+        public bool TailReady(Vector2 point, float length, IReadOnlyList<FreeKnotSession.Crossing> crossings, bool released)
         {
             var last = crossings[Count - 1];
-            float required = _tailLength;
+            float scale = 1f;
             // У свободного изгиба с вертикальным выходом высота рисунка определяет длину протяжки.
             if (Other == null && _exit.y != 0 && _knot.PrimaryStrand.IsMovingBight)
             {
@@ -141,8 +152,13 @@ namespace CaveGame
                     reference = Mathf.Max(reference, Mathf.Abs(_knot.crossings[i].position.y - origin));
                     drawn = Mathf.Max(drawn, Mathf.Abs(crossings[i].Position.y - origin));
                 }
-                if (reference > .01f) required *= Mathf.Clamp(drawn / reference, .6f, 1f);
+                if (reference > .01f) scale = Mathf.Clamp(drawn / reference, .6f, 1f);
             }
+            float required = _tailLength * scale;
+            // При удержании ориентируемся на размах хвоста, чтобы зигзаги на месте
+            // не завершали узел. При отпускании достаточно прежнего минимума.
+            if (!released && Vector2.Distance(point, last.Position) < AutoReach * _tailReach * scale)
+                return false;
             return Vector2.Dot(point - last.Position, Exit(Mirrored(crossings))) >= .8f * required &&
                    length - last.Later >= required;
         }

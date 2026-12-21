@@ -43,6 +43,8 @@ namespace CaveGame
         private Text _hint;
         private ScrollRect _list;
         private KnotMode _mode;
+        private CampMenu _camp;
+        private RectTransform _training;
 
         private void Awake()
         {
@@ -63,22 +65,37 @@ namespace CaveGame
 
             BuildUi();
             ShowTab(KnotSelection.Mode);
+            bool returning = KnotSelection.Navigator != null;
+            int? lesson = KnotSelection.CampLesson;
+            if (lesson.HasValue) KnotSelection.Reset();
+            if (cards != null && cards.Catalog != null)
+            {
+                _camp = new CampMenu(transform, cards.Catalog, cards.Art, _training);
+                if (lesson.HasValue) _camp.ShowMap();
+                else if (returning) _camp.Training();
+                else _camp.Home();
+            }
         }
 
         private void Update()
         {
             if (!BackButton.WasPressed()) return;
-            // «Назад» на экране «Карточки» возвращает в меню, в самом меню — выход из приложения
-            // (в редакторе Application.Quit ничего не делает).
             if (cards != null && cards.IsOpen) cards.Close();
+            else if (_camp != null && _camp.Back()) return;
             else Application.Quit();
         }
 
         private void BuildUi()
         {
             var root = CreateCanvas(transform, "MenuUI");
+            _training = root;
+            if (cards != null && cards.Catalog != null)
+            {
+                var back = CreateButton(root, "Home", "Главная", 32, () => _camp.Home());
+                Place((RectTransform)back.transform, Vector2.up, new Vector2(30, -30), new Vector2(205, 92));
+            }
 
-            var title = CreateText(root, "Title", "Cave Game", 120, FontStyle.Bold, visuals.ropeColor, TextAnchor.MiddleCenter);
+            var title = CreateText(root, "Title", "Свободная тренировка", 72, FontStyle.Bold, visuals.ropeColor, TextAnchor.MiddleCenter);
             Place(title.rectTransform, new Vector2(0.5f, 1), new Vector2(-700, -40), new Vector2(1400, 150));
 
             float tabsLeft = -CardWidth / 2f;

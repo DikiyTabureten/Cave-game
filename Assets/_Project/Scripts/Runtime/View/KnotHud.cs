@@ -33,6 +33,7 @@ namespace CaveGame
         private readonly Text _deviation;
         private readonly GameObject _completion;
         private readonly string _fact;
+        private readonly bool _camp;
         private Text _result;
 
         private Vector2 _laidOutFor = new Vector2(-1f, -1f);
@@ -52,8 +53,9 @@ namespace CaveGame
         /// <param name="hasNextKnot">Есть ли в каталоге следующий узел: иначе на экране завершения кнопка «В меню».</param>
         /// <param name="art">Шрифты и спрайты карточек; null — встроенный шрифт и простые прямоугольники.</param>
         public KnotHud(Transform parent, KnotDefinition knot, KnotVisualSettings settings, bool hasNextKnot,
-            ArtStyleSettings art = null)
+            ArtStyleSettings art = null, bool camp = false)
         {
+            _camp = camp;
             _root = CreateCanvas(parent, "HUD");
             _style = art != null && art.hud != null ? art.hud : new HudStyle();
             _spriteInset = art != null && art.cards != null ? art.cards.spriteInset : Vector4.zero;
@@ -130,7 +132,7 @@ namespace CaveGame
                 };
             }
             button.onClick.AddListener(() => MenuRequested?.Invoke());
-            var menuLabel = CreateText(_menu, "Label", "Меню", _style.menuTextSize,
+            var menuLabel = CreateText(_menu, "Label", _camp ? "К карте" : "Меню", _style.menuTextSize,
                 _pillFont != null ? FontStyle.Normal : FontStyle.Bold, _style.ink, TextAnchor.MiddleCenter, _pillFont);
             Stretch(menuLabel.rectTransform);
 
@@ -215,6 +217,15 @@ namespace CaveGame
             _result.resizeTextMaxSize = 30;
             _result.verticalOverflow = VerticalWrapMode.Truncate;
             _result.text = score + "\n" + _fact;
+        }
+
+        public void ShowCampResult(int stars, string note)
+        {
+            _result.resizeTextForBestFit = true;
+            _result.resizeTextMinSize = 18;
+            _result.resizeTextMaxSize = 30;
+            _result.verticalOverflow = VerticalWrapMode.Truncate;
+            _result.text = $"Звёзды урока  {stars} / 3   •   {note}\n{_fact}";
         }
 
         public void ShowCompletion(bool visible)
@@ -326,7 +337,7 @@ namespace CaveGame
             var forward = hasNextKnot
                 ? CreateButton(panel.rectTransform, "NextButton", "Следующий узел", 34, AccentButton(settings),
                     () => NextRequested?.Invoke(), ArtStyleSettings.Button(art))
-                : CreateButton(panel.rectTransform, "MenuButton", "В меню", 34, AccentButton(settings),
+                : CreateButton(panel.rectTransform, "MenuButton", _camp ? "К карте" : "В меню", 34, AccentButton(settings),
                     () => MenuRequested?.Invoke(), ArtStyleSettings.Button(art));
             Place((RectTransform)forward.transform, new Vector2(1, 1), new Vector2(-40 - 340, -30 - MinButtonHeight - 15),
                 new Vector2(340, MinButtonHeight));

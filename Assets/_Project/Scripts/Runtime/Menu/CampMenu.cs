@@ -1,0 +1,295 @@
+using System;
+using System.Linq;
+using CaveGame.Cards;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using static CaveGame.UiFactory;
+
+namespace CaveGame
+{
+    /// <summary>Навигация по лагерю. Вязка открывается в общей сцене, тренировка сохраняет свою вкладку.</summary>
+    internal sealed class CampMenu
+    {
+        private enum Page { Home, Training, Map, Lesson, Storm, Finish }
+        private static readonly Color Gold = new Color32(249, 183, 65, 255);
+        private static readonly Color Cream = new Color32(255, 242, 211, 255);
+        private static readonly Color Ink = new Color32(26, 34, 39, 255);
+        private static readonly Color Muted = new Color32(183, 202, 206, 255);
+        private static readonly Color Dark = new Color32(14, 23, 28, 228);
+        private static readonly Vector2[] Trail =
+        {
+            new Vector2(220, 393), new Vector2(560, 324), new Vector2(914, 391),
+            new Vector2(822, 652), new Vector2(465, 650), new Vector2(179, 756)
+        };
+
+        private readonly RectTransform _root, _training;
+        private readonly KnotCardEntry[] _cards;
+        private readonly CampProgress _progress = CampSave.Load();
+        private readonly ArtStyleSettings _art;
+        private RectTransform _page;
+        private Page _current;
+
+        public CampMenu(Transform parent, KnotCardCatalog catalog, ArtStyleSettings art, RectTransform training)
+        {
+            _training = training;
+            _art = art;
+            _cards = CampProgress.Lessons.Select(l => catalog.entries.Find(c => c.knotId == l.Id)).ToArray();
+            _root = CreateCanvas(parent, "Expedition");
+            var canvas = _root.GetComponentInParent<CanvasScaler>();
+            canvas.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            var bg = new GameObject("Forest", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            bg.transform.SetParent(_root, false);
+            bg.texture = Resources.Load<Texture2D>("BaseCamp");
+            bg.raycastTarget = false;
+            var fit = bg.gameObject.AddComponent<AspectRatioFitter>();
+            fit.aspectRatio = 16f / 9;
+            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        }
+
+        private void Open(Page page)
+        {
+            _current = page;
+            _training.gameObject.SetActive(page == Page.Training);
+            _root.gameObject.SetActive(page != Page.Training);
+            if (_page != null)
+            {
+                _page.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(_page.gameObject);
+            }
+            if (page == Page.Training) return;
+            _page = new GameObject(page.ToString(), typeof(RectTransform)).GetComponent<RectTransform>();
+            _page.SetParent(_root, false);
+            _page.sizeDelta = ReferenceResolution;
+        }
+
+        private RectTransform Box(string id, float x, float y, float w, float h, Color color)
+        {
+            var image = CreateImage(_page, id, color);
+            image.raycastTarget = false;
+            Place(image.rectTransform, Vector2.up, new Vector2(x, -y), new Vector2(w, h));
+            return image.rectTransform;
+        }
+
+        private Text Label(string value, float x, float y, float w, float h, int size, Color color,
+            bool heading = false, TextAnchor align = TextAnchor.MiddleLeft)
+        {
+            var font = heading ? ArtStyleSettings.Heading(_art) : ArtStyleSettings.Body(_art);
+            var t = CreateText(_page, "Text", value, size, font == null ? FontStyle.Bold : FontStyle.Normal,
+                color, align, font);
+            Place(t.rectTransform, Vector2.up, new Vector2(x, -y), new Vector2(w, h));
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = Math.Min(22, size);
+            t.resizeTextMaxSize = size;
+            if (color == Cream || color == Gold) t.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1, -3);
+            return t;
+        }
+
+        private Button ActionButton(string id, string label, float x, float y, float w,
+            Action action, bool primary = false, float height = 100)
+        {
+            var button = CreateButton(_page, id, label, 36, primary ? Gold : Dark, action, ArtStyleSettings.Button(_art));
+            Place((RectTransform)button.transform, Vector2.up, new Vector2(x, -y), new Vector2(w, height));
+            button.GetComponentInChildren<Text>().color = primary ? Ink : Cream;
+            return button;
+        }
+
+        private CampMark Mark(Vector2 center, float size, Color color, bool star = false)
+        {
+            var m = new GameObject(star ? "Star" : "Dot", typeof(RectTransform), typeof(CampMark)).GetComponent<CampMark>();
+            m.transform.SetParent(_page, false);
+            m.color = color;
+            m.star = star;
+            m.raycastTarget = false;
+            Place(m.rectTransform, Vector2.up, new Vector2(center.x - size / 2, -center.y + size / 2), Vector2.one * size);
+            return m;
+        }
+
+        private void Stars(float x, float y, int count, float size)
+        {
+            for (int i = 0; i < 3; i++)
+                Mark(new Vector2(x + (i - 1) * size * 1.14f, y), size, i < count ? Gold : new Color32(103,120,128,255), true);
+        }
+
+        public void Home()
+        {
+            Open(Page.Home);
+            Label("Cave Game", 123, 194, 940, 190, 142, Cream, true);
+            Box("Rule", 135, 393, 126, 6, Gold);
+            Label("Узлы, которые держат", 135, 416, 840, 78, 48, Cream);
+            var start = _progress.Finished ? "Карта похода" : _progress.Next > 0 ? "Продолжить поход" : "Начать поход";
+            var hike = ActionButton("Hike", start, 135, 568, 587, ShowMap, true, 116);
+            ActionButton("Training", "Свободная тренировка", 135, 704, 587, Training, false, 116);
+            bool ready = _cards.All(c => c != null && c.IsPlayable && c.knot != null);
+            hike.interactable = ready;
+            Label(ready ? $"Базовый лагерь   /   {_progress.Next} из 5 уроков" : "Не все карточки лагеря доступны",
+                140, 852, 800, 54, 31, Cream);
+        }
+
+        public void Training() => Open(Page.Training);
+
+        public bool Back()
+        {
+            if (_current == Page.Home) return false;
+            if (_current == Page.Training || _current == Page.Map) Home();
+            else ShowMap();
+            return true;
+        }
+
+        public void ShowMap()
+        {
+            Open(Page.Map);
+            ActionButton("Home", "Главная", 92, 54, 216, Home, false, 81);
+            Label("ГЛАВА  01", 348, 60, 252, 68, 32, Gold);
+            Mark(new Vector2(913, 95), 52, Gold, true);
+            Label($"{_progress.TotalStars} / 15", 958, 58, 210, 72, 39, Cream, true);
+            Label("Базовый лагерь", 93, 143, 960, 106, 76, Cream, true);
+            for (int i = 1; i < Trail.Length; i++)
+            {
+                var a = Trail[i-1];
+                var b = Trail[i];
+                int n = Mathf.RoundToInt(Vector2.Distance(a, b) / 26);
+                for (int j = 1; j < n; j++)
+                {
+                    float t = (float)j / n;
+                    var point = Vector2.Lerp(a, b, t) + Vector2.up * (32 * Mathf.Sin(t * Mathf.PI));
+                    Mark(point, 9, i <= _progress.Next ? Gold : Muted);
+                }
+            }
+            for (int i = 0; i < Trail.Length; i++) Node(i);
+            bool final = _progress.Next == _cards.Length;
+            Box("Route", 84, 904, 1752, 134, Dark);
+            string caption = _progress.Finished ? "Нашивка получена" : final ? "Испытание главы" : $"Урок {_progress.Next+1} из 5";
+            string title = _progress.Finished ? "Лагерь готов" : final ? "Надвигается гроза" : _cards[_progress.Next].Title;
+            Label(caption, 128, 913, 690, 44, 28, Gold);
+            Label(title, 126, 949, 870, 77, 43, Cream, true);
+            Label("Пройдено  " + _progress.Next + " / 5", 979, 935, 326, 72, 31, Cream);
+            ActionButton("Continue", _progress.Finished ? "Итоги главы" : final ? "К испытанию" : "К уроку",
+                1350, 922, 464, () => Select(_progress.Next), true, 98);
+        }
+
+        private void Node(int i)
+        {
+            var pos = Trail[i];
+            bool current = i == _progress.Next && !_progress.Finished;
+            bool available = i <= _progress.Next;
+            bool final = i == _cards.Length;
+            if (current) Mark(pos, 150, Gold);
+            Mark(pos, 138, Ink);
+            var circle = Mark(pos, 118, current ? Gold : available ? Cream : new Color32(59,76,87,255));
+            circle.name = "Stop" + i;
+            circle.raycastTarget = true;
+            var button = circle.gameObject.AddComponent<Button>();
+            button.targetGraphic = circle;
+            button.interactable = available;
+            button.onClick.AddListener(() => Select(i));
+            Label(final ? "Финал" : (i+1).ToString(), pos.x-55, pos.y-50, 110, 97, final ? 29 : 57, available ? Ink : Muted,
+                true, TextAnchor.MiddleCenter);
+            if (!final) Stars(pos.x, pos.y-85, _progress.Stars(i), 29);
+            string caption = final ? "Гроза" : _cards[i].Title;
+            Label(caption, pos.x-161, pos.y+68, 322, 58, 32, available ? Cream : Muted, false, TextAnchor.MiddleCenter);
+        }
+
+        private void Select(int i)
+        {
+            if (i == _cards.Length)
+            {
+                if (_progress.Finished) Finish();
+                else if (_progress.Question >= 0) Storm();
+                return;
+            }
+            if (!_progress.Unlocked(i)) return;
+            Open(Page.Lesson);
+            ActionButton("Map", "К карте", 91, 55, 215, ShowMap, false, 80);
+            Label($"УРОК  {i+1} / 5", 348, 57, 300, 75, 35, Gold);
+            Stars(901, 92, _progress.Stars(i), 59);
+            Label(_cards[i].Title, 98, 148, 1050, 114, 71, Cream, true);
+            var paper = Box("Paper", 104, 287, 937, 291, Cream);
+            var picture = CreateImage(paper, "Knot", Color.white);
+            picture.sprite = _cards[i].image;
+            picture.preserveAspect = true;
+            Place(picture.rectTransform, Vector2.up, new Vector2(25, -18), new Vector2(887, 255));
+            Label(CampProgress.Lessons[i].Task, 105, 600, 953, 148, 38, Cream);
+            bool passed = _progress.Stars(i) > 0;
+            ActionButton("Guided", passed ? "Повторить по шагам" : "Вязать по шагам", 105, 782, 451,
+                () => Launch(i, KnotMode.Training), !passed);
+            if (passed)
+                ActionButton("Manual", "Вязать самому", 580, 782, 460, () => Launch(i, KnotMode.SelfCheck), true);
+            else Label("Откроет следующий этап", 588, 782, 530, 100, 31, Gold);
+            string hint = !passed ? "Первая звезда — за вязку по пунктиру." :
+                _progress.Stars(i) == 3 ? "Все три звезды получены." :
+                _progress.Independent(i) ? "Для третьей звезды реши задачу в финале главы." :
+                "Вторая звезда — за ручной выбор. Третья — за вязку без подсказок и верный ответ в «Грозе».";
+            Label(hint, 107, 909, 974, 115, 32, Cream);
+        }
+
+        private void Launch(int i, KnotMode mode)
+        {
+            KnotSelection.SelectCamp(_cards[i], mode);
+            SceneManager.LoadScene(SceneNames.KnotPrototype);
+        }
+
+        private void Storm()
+        {
+            Open(Page.Storm);
+            int answer = _progress.Question;
+            var lesson = CampProgress.Lessons[answer];
+            ActionButton("Map", "К карте", 91, 55, 215, ShowMap, false, 80);
+            Label($"ИСПЫТАНИЕ    /    {_progress.Solved+1} ИЗ 5", 352, 58, 670, 73, 33, Gold);
+            Label("Надвигается гроза", 95, 155, 1100, 115, 77, Cream, true);
+            Box("QuestionPaper", 99, 302, 1000, 186, Cream);
+            Label(lesson.Question, 138, 316, 924, 156, 37, Ink);
+            var feedback = Label("Выбери узел для этой ситуации.", 104, 843, 982, 113, 35, Cream);
+            var options = new Button[_cards.Length];
+            bool resolved = false;
+            for (int i = 0; i < _cards.Length; i++)
+            {
+                int choice = i;
+                options[i] = ActionButton("Answer" + i, _cards[i].Title, 100 + i%2*510, 518 + i/2*106,
+                    488, () =>
+                    {
+                        if (resolved) return;
+                        if (!_progress.Answer(choice))
+                        {
+                            MarkAnswer(options[choice], new Color32(109, 49, 39, 255));
+                            feedback.text = CampProgress.Lessons[choice].Feedback + " Попробуй ещё раз.";
+                            feedback.color = Gold;
+                            return;
+                        }
+                        resolved = true;
+                        CampSave.Write(_progress);
+                        for (int j = 0; j < options.Length; j++)
+                            MarkAnswer(options[j], j == answer ? new Color32(34, 96, 70, 255) : Dark);
+                        feedback.text = "Верно! " + lesson.Feedback;
+                        feedback.color = Gold;
+                        ActionButton("Advance", _progress.Finished ? "Получить нашивку" : "Дальше",
+                            610, 730, 488, () => { if (_progress.Finished) Finish(); else Storm(); }, true, 92);
+                    }, false, 92);
+            }
+        }
+
+        private static void MarkAnswer(Button button, Color background)
+        {
+            var colors = button.colors;
+            colors.disabledColor = background;
+            button.colors = colors;
+            button.interactable = false;
+        }
+
+        private void Finish()
+        {
+            Open(Page.Finish);
+            Label("ГЛАВА  01    /    ПРОЙДЕНА", 110, 125, 790, 79, 35, Gold);
+            Label("Лагерь готов", 104, 218, 975, 131, 98, Cream, true);
+            Mark(new Vector2(220, 499), 204, Gold);
+            Mark(new Vector2(220, 499), 182, Ink);
+            Mark(new Vector2(220, 499), 133, Gold, true);
+            Label("Нашивка «Лагерь готов»", 373, 421, 803, 79, 48, Cream, true);
+            Label($"5 уроков   /   5 задач   /   {_progress.TotalStars} из 15 звёзд", 375, 508, 787, 76, 35, Cream);
+            Label("Эхо   «Палатка стоит. Уже неплохо».", 110, 661, 1060, 81, 41, Gold);
+            ActionButton("Map", "К карте", 109, 813, 419, ShowMap, true);
+            ActionButton("Home", "Главная", 564, 813, 419, Home);
+        }
+    }
+}

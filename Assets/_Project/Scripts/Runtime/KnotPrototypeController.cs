@@ -40,6 +40,8 @@ namespace CaveGame
         private string _freeHint;
         private int _freeStep;
         private bool _freeComplete;
+        private bool _usedGuide;
+        private bool InCamp => KnotSelection.CampLesson.HasValue;
         private readonly Vector3[] _corners = new Vector3[4];
         private readonly Rect[] _panels = new Rect[4];
         private Rect _sheet;
@@ -97,10 +99,10 @@ namespace CaveGame
             if (catalog.IsFree(KnotSelection.Mode, _knot))
             {
                 _free = new FreeKnotSession(_knot, mobile ? mobileToleranceMultiplier : 1f, _layout, checkAtEnd: true);
-                _free.SetAutomatic(PlayerPrefs.GetInt(FreeAutoKey, 0) != 0);
+                _free.SetAutomatic(!InCamp && PlayerPrefs.GetInt(FreeAutoKey, 0) != 0);
                 _freeView = new FreeKnotView(transform, UiFactory.CreateCanvas(transform, "FreeUI"), _free,
                     visuals, lineMaterial, artStyle, mobile ? visuals.mobileGripScale : 1f, _layout);
-                _freeView.ShowGuide = PlayerPrefs.GetInt(FreeGuideKey, 0) != 0;
+                _freeView.ShowGuide = !InCamp && PlayerPrefs.GetInt(FreeGuideKey, 0) != 0;
                 _freeView.SettingsChanged += SaveFreeSettings;
                 CreateHudAndInk();
                 _hud.ShowStep(_free.Step, _knot.steps.Count, _free.Message);
@@ -139,6 +141,11 @@ namespace CaveGame
 
         private void SaveFreeSettings()
         {
+            if (InCamp)
+            {
+                _usedGuide |= _freeView.ShowGuide || _free.Automatic;
+                return;
+            }
             PlayerPrefs.SetInt(FreeGuideKey, _freeView.ShowGuide ? 1 : 0);
             PlayerPrefs.SetInt(FreeAutoKey, _free.Automatic ? 1 : 0);
             PlayerPrefs.Save();
@@ -146,7 +153,7 @@ namespace CaveGame
 
         private void CreateHudAndInk()
         {
-            _hud = new KnotHud(transform, _knot, visuals, _navigator.HasNext, artStyle);
+            _hud = new KnotHud(transform, _knot, visuals, _navigator.HasNext, artStyle, InCamp);
             _hud.RestartRequested += Restart;
             _hud.NextRequested += OpenNextKnot;
             _hud.MenuRequested += OpenMenu;
@@ -199,6 +206,9 @@ namespace CaveGame
             if (_free != null)
             {
                 _free.Reset();
+                _usedGuide = _freeView.ShowGuide || _free.Automatic;
+                _freeComplete = false;
+                _hud.ShowCompletion(false);
                 _ignoreUntilRelease = true;
                 return;
             }
@@ -293,7 +303,11 @@ namespace CaveGame
                 if (_freeComplete != _freeView.Tightened)
                 {
                     _freeComplete = _freeView.Tightened;
-                    if (_freeComplete) _hud.ShowFreeResult(_free);
+                    if (_freeComplete)
+                    {
+                        if (InCamp) RecordCampResult();
+                        else _hud.ShowFreeResult(_free);
+                    }
                     _hud.ShowCompletion(_freeComplete);
                 }
                 return;
@@ -380,7 +394,23 @@ namespace CaveGame
 
         private void OnCompleted()
         {
+            RecordCampResult();
             _hud.ShowCompletion(true);
+        }
+
+        private void RecordCampResult()
+        {
+            if (!(KnotSelection.CampLesson is int lesson)) return;
+            var progress = CampSave.Load();
+            bool manual = _free != null && _free.ManualCount == _free.Crossings.Count;
+            progress.Complete(lesson, KnotSelection.Mode, manual, _usedGuide);
+            CampSave.Write(progress);
+            string note = progress.Stars(lesson) == 3 ? "Все три звезды получены!"
+                : _free == null ? "Урок пройден. Продолжай путь по карте."
+                : !manual ? "Для второй звезды выбери все слои вручную."
+                : _usedGuide ? "Для третьей звезды попробуй без подсказок."
+                : "Осталось решить задачу в испытании «Гроза».";
+            _hud.ShowCampResult(progress.Stars(lesson), note);
         }
 
         private void RefreshStepText()

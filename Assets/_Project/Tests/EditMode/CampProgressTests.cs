@@ -79,6 +79,33 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void NormalSelectionAndPlayResetLeaveTheTrip()
+        {
+            var cards = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath);
+            var first = cards.entries.Single(c => c.knotId == CampProgress.Lessons[0].Id);
+            try
+            {
+                KnotSelection.SelectCamp(first, KnotMode.Training);
+                Assert.AreEqual(0, KnotSelection.CampLesson);
+                Assert.IsFalse(KnotSelection.Navigator.HasNext);
+                KnotSelection.Select(new[] { first.knot }, 0, KnotMode.SelfCheck);
+                Assert.IsNull(KnotSelection.CampLesson);
+                KnotSelection.SelectCamp(first, KnotMode.SelfCheck);
+                Assert.AreEqual(KnotMode.SelfCheck, KnotSelection.Mode);
+            }
+            finally { KnotSelection.Reset(); }
+            Assert.IsNull(KnotSelection.CampLesson);
+        }
+
+        [Test]
+        public void MapMarkersHaveACanvasRenderer()
+        {
+            var dot = new UnityEngine.GameObject("Mark", typeof(UnityEngine.RectTransform), typeof(CampMark));
+            try { Assert.NotNull(dot.GetComponent<UnityEngine.CanvasRenderer>()); }
+            finally { UnityEngine.Object.DestroyImmediate(dot); }
+        }
+
+        [Test]
         public void InvalidSaveCannotUnlockLaterLessons()
         {
             Assert.AreEqual(0, new CampProgress(-1).TotalStars);

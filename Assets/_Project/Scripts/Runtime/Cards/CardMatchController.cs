@@ -21,6 +21,9 @@ namespace CaveGame.Cards
         [SerializeField] private KnotVisualSettings visuals = new KnotVisualSettings();
         [SerializeField] private ArtStyleSettings artStyle;
 
+        internal KnotCardCatalog Catalog => catalog;
+        internal ArtStyleSettings Art => artStyle;
+
         private readonly System.Random _random = new System.Random();
         private readonly List<CardView> _left = new List<CardView>();
         private readonly List<CardView> _right = new List<CardView>();

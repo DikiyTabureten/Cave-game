@@ -30,12 +30,19 @@ namespace CaveGame
             new Vector2(671, 699), new Vector2(232, 707)
         };
 
+        private static readonly Vector2[] CaveTrail =
+        {
+            new Vector2(231, 363), new Vector2(609, 405), new Vector2(1014, 377),
+            new Vector2(816, 710), new Vector2(350, 688)
+        };
+
         private readonly KnotCardCatalog _catalog;
         private readonly RawImage _background;
         private KnotCardEntry[] _cards;
         private CampProgress _progress;
         private HikeChapter Chapter => _progress.Chapter;
-        private Vector2[] Trail => Chapter == HikeChapter.River ? RiverTrail : CampTrail;
+        private Vector2[] Trail => Chapter == HikeChapter.Cave ? CaveTrail :
+            Chapter == HikeChapter.River ? RiverTrail : CampTrail;
         private readonly ArtStyleSettings _art;
         private RectTransform _page;
         private Page _current;
@@ -131,14 +138,14 @@ namespace CaveGame
 
         public void ShowChapter(HikeChapter chapter)
         {
-            var unlocked = HikeChapter.Unlocked(CampSave.Load());
+            var unlocked = CampSave.Latest();
             LoadChapter(chapter != null && chapter.Number <= unlocked.Number ? chapter : unlocked);
             ShowMap();
         }
 
         public void Home()
         {
-            LoadChapter(HikeChapter.Unlocked(CampSave.Load()));
+            LoadChapter(CampSave.Latest());
             Open(Page.Home);
             Label("Cave Game", 123, 194, 940, 190, 142, Cream, true);
             Box("Rule", 135, 393, 126, 6, Gold);
@@ -166,13 +173,15 @@ namespace CaveGame
         {
             Open(Page.Map);
             ActionButton("Home", "Главная", 92, 54, 216, Home, false, 81);
-            Label($"ГЛАВА  {Chapter.Number:00}", 348, 60, 252, 68, 32, Gold);
-            if (Chapter == HikeChapter.River)
-                ActionButton("PreviousChapter", "К лагерю", 565, 54, 262, () => ShowChapter(HikeChapter.Camp), false, 81);
-            else if (_progress.Finished)
-                ActionButton("NextChapter", "К реке", 565, 54, 262, () => ShowChapter(HikeChapter.River), true, 81);
-            Mark(new Vector2(913, 95), 52, Gold, true);
-            Label($"{_progress.TotalStars} / {_cards.Length * 3}", 958, 58, 210, 72, 39, Cream, true);
+            Label($"ГЛАВА  {Chapter.Number:00}", 340, 60, 176, 68, 32, Gold);
+            if (Chapter.Previous != null)
+                ActionButton("PreviousChapter", Chapter.Previous.Direction, 526, 54, 220,
+                    () => ShowChapter(Chapter.Previous), false, 81);
+            if (_progress.Finished && Chapter.Next != null)
+                ActionButton("NextChapter", Chapter.Next.Direction, Chapter.Previous == null ? 526 : 768, 54, 224,
+                    () => ShowChapter(Chapter.Next), true, 81);
+            Mark(new Vector2(1050, 95), 52, Gold, true);
+            Label($"{_progress.TotalStars} / {_cards.Length * 3}", 1093, 58, 202, 72, 39, Cream, true);
             Label(Chapter.Name, 93, 143, 960, 106, 76, Cream, true);
             for (int i = 1; i < Trail.Length; i++)
             {
@@ -183,6 +192,7 @@ namespace CaveGame
                 {
                     float t = (float)j / n;
                     var point = Vector2.Lerp(a, b, t) + Vector2.up * (32 * Mathf.Sin(t * Mathf.PI));
+                    if (!CampMark.AllowsDot(a, point) || !CampMark.AllowsDot(b, point)) continue;
                     Mark(point, 9, i <= _progress.Next ? Gold : Muted);
                 }
             }
@@ -217,7 +227,8 @@ namespace CaveGame
                 true, TextAnchor.MiddleCenter);
             if (!final) Stars(pos.x, pos.y-85, _progress.Stars(i), 29);
             string caption = final ? Chapter.Challenge : _cards[i].Title;
-            Label(caption, pos.x-161, pos.y+68, 322, 58, 32, available ? Cream : Muted, false, TextAnchor.MiddleCenter);
+            var rect = CampMark.Caption(pos);
+            Label(caption, rect.x, rect.y, rect.width, rect.height, 32, available ? Cream : Muted, false, TextAnchor.MiddleCenter);
         }
 
         private void Select(int i)
@@ -318,8 +329,8 @@ namespace CaveGame
             Label($"{_cards.Length} урока   /   {_cards.Length} задачи   /   {_progress.TotalStars} из {_cards.Length * 3} звёзд", 375, 508, 787, 76, 35, Cream);
             Label($"Эхо   «{Chapter.Echo}»", 110, 661, 1060, 81, 41, Gold);
             ActionButton("Map", "К карте", 109, 813, 419, ShowMap);
-            if (Chapter == HikeChapter.Camp)
-                ActionButton("NextChapter", "К переправе", 564, 813, 419, () => ShowChapter(HikeChapter.River), true);
+            if (Chapter.Next != null)
+                ActionButton("NextChapter", Chapter.Next.Direction, 564, 813, 419, () => ShowChapter(Chapter.Next), true);
             else ActionButton("Home", "Главная", 564, 813, 419, Home, true);
         }
     }

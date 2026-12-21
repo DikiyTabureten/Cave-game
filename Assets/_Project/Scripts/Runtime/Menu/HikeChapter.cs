@@ -6,30 +6,40 @@ namespace CaveGame
     public sealed class HikeChapter
     {
         public readonly int Number;
-        public readonly string Name, Background, Challenge, FinalTitle, Badge, Echo, SaveKey;
+        public readonly string Name, Background, Challenge, FinalTitle, Badge, Echo, SaveKey, Direction;
         public readonly IReadOnlyList<CampProgress.Lesson> Lessons;
         internal readonly IReadOnlyList<int> Slots, Order;
 
-        private HikeChapter(int number, string name, string background, string challenge, string finalTitle,
+        private HikeChapter(int number, string name, string direction, string background, string saveKey,
+            string challenge, string finalTitle,
             string badge, string echo, int[] slots, int[] order, CampProgress.Lesson[] lessons)
         {
             Number = number;
             Name = name;
+            Direction = direction;
             Background = background;
             Challenge = challenge;
             FinalTitle = finalTitle;
             Badge = badge;
             Echo = echo;
-            SaveKey = "CaveGame." + background + ".v1";
+            SaveKey = saveKey;
             Slots = System.Array.AsReadOnly(slots);
             Order = System.Array.AsReadOnly(order);
             Lessons = System.Array.AsReadOnly(lessons);
         }
 
-        public static HikeChapter Unlocked(CampProgress camp) => camp.Finished ? River : Camp;
+        public HikeChapter Previous => Number > 1 ? All[Number - 2] : null;
+        public HikeChapter Next => Number < All.Count ? All[Number] : null;
+
+        public static HikeChapter Unlocked(CampProgress camp, CampProgress river = null)
+        {
+            if (camp.Chapter != Camp || !camp.Finished) return Camp;
+            return river?.Chapter == River && river.Finished ? Cave : River;
+        }
 
         // В v1 четвёртая ячейка лагеря больше не используется. Палаточный остаётся в пятой.
-        public static readonly HikeChapter Camp = new HikeChapter(1, "Базовый лагерь", "BaseCamp",
+        public static readonly HikeChapter Camp = new HikeChapter(1, "Базовый лагерь", "К лагерю",
+            "BaseCamp", "CaveGame.BaseCamp.v1",
             "Гроза", "Надвигается гроза", "Лагерь готов", "Палатка стоит. Уже неплохо.",
             new[] { 0, 1, 2, 4 }, new[] { 2, 0, 3, 1 }, new[]
         {
@@ -47,7 +57,8 @@ namespace CaveGame
                 "Палаточный узел позволяет регулировать длину оттяжки.")
         });
 
-        public static readonly HikeChapter River = new HikeChapter(2, "Переправа", "RiverCrossing",
+        public static readonly HikeChapter River = new HikeChapter(2, "Переправа", "К реке",
+            "RiverCrossing", "CaveGame.RiverCrossing.v1",
             "Обратный рейс", "Обратный рейс", "На том берегу", "Слышишь эхо за скалой? Там вход в пещеру!",
             new[] { 0, 1, 2, 3 }, new[] { 1, 3, 0, 2 }, new[]
         {
@@ -68,5 +79,30 @@ namespace CaveGame
                 "Нужно снова повесить баннер. Какой узел отличается от шкотового дополнительным оборотом вокруг сгиба?",
                 "В брамшкотовом узле вокруг сгиба идут два оборота.")
         });
+
+        public static readonly HikeChapter Cave = new HikeChapter(3, "Вход в пещеру", "В пещеру",
+            "CaveEntrance", "CaveGame.CaveEntrance.v1",
+            "Зал эха", "Зал эха", "Первый грот", "Теперь ты различаешь петли даже в полумраке!",
+            new[] { 0, 1, 2, 3 }, new[] { 2, 1, 3, 0 }, new[]
+        {
+            new CampProgress.Lesson("figure-eight-bight",
+                "У входа в грот стоит учебный стенд. Сложи шнур вдвое и свяжи восьмёрку, чтобы накинуть петлю на крючок.",
+                "Эхо просит одну петлю для открытого крючка. Какую восьмёрку можно связать целиком на сложенном вдвое шнуре?",
+                "Восьмёрку-проводник вяжут сгибом. Получается одна готовая петля."),
+            new CampProgress.Lesson("figure-eight-follow-through",
+                "На стенде есть и закрытое кольцо. Проведи конец сквозь него, затем повтори путь восьмёрки в обратную сторону.",
+                "Готовую петлю на кольцо не надеть. Какую восьмёрку вяжут, возвращая свободный конец по следу узла?",
+                "Восьмёрку одним концом можно связать вокруг замкнутого кольца."),
+            new CampProgress.Lesson("alpine-butterfly",
+                "На шнуре между стойками нужна метка границы света. Сделай петлю посередине, оставив оба конца на месте.",
+                "Оба конца шнура закреплены на стенде. Как сделать одну боковую петлю для метки в середине шнура?",
+                "Австрийский проводник образует петлю в середине верёвки."),
+            new CampProgress.Lesson("bunny-ears",
+                "В глубине грота два крючка. Свяжи на учебном шнуре две петли с общим основанием, по одной на каждый крючок.",
+                "В свете фонаря видны две петли, выходящие из одной восьмёрки. Как называется этот узел?",
+                "У «Заячьих ушей» две петли с общим основанием.")
+        });
+
+        public static readonly IReadOnlyList<HikeChapter> All = System.Array.AsReadOnly(new[] { Camp, River, Cave });
     }
 }

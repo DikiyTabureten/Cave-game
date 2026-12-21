@@ -100,6 +100,8 @@ namespace CaveGame
 
     internal static class CampSave
     {
+        public static HikeChapter Latest() => HikeChapter.Unlocked(Load(), Load(HikeChapter.River));
+
         public static CampProgress Load(HikeChapter chapter = null)
         {
             chapter ??= HikeChapter.Camp;

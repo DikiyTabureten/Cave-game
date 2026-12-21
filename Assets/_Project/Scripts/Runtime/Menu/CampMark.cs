@@ -9,6 +9,15 @@ namespace CaveGame
     {
         public bool star;
 
+        public static Rect Caption(Vector2 center) => new Rect(center.x - 161, center.y + 68, 322, 58);
+
+        public static bool AllowsDot(Vector2 center, Vector2 point)
+        {
+            var dot = new Rect(point.x - 5, point.y - 5, 10, 10);
+            var stars = new Rect(center.x - 52, center.y - 103, 104, 36);
+            return !dot.Overlaps(Caption(center)) && !dot.Overlaps(stars);
+        }
+
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();

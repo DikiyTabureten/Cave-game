@@ -160,6 +160,10 @@ namespace CaveGame
 
             var title = CreateText(card.transform, "Name", knot.displayName, 48, FontStyle.Bold, TextColor,
                 TextAnchor.LowerLeft);
+            title.resizeTextMaxSize = title.fontSize;
+            title.resizeTextMinSize = 32;
+            title.resizeTextForBestFit = true;
+            title.verticalOverflow = VerticalWrapMode.Truncate;
             Place(title.rectTransform, new Vector2(0, 1), new Vector2(140, -12), new Vector2(CardWidth - 170, 62));
 
             string subtitle = catalog.IsFree(mode, knot) ? "Свободная вязка  •  Над / Под"

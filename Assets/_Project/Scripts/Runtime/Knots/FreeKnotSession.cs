@@ -71,6 +71,8 @@ namespace CaveGame
         private readonly Stack<int> _corrections = new Stack<int>();
         public int Focus { get; private set; } = -1;
         public bool Reviewing => Focus >= 0;
+        // Результат уже подсчитан, но разбор открывается только по запросу игрока.
+        public bool Failed => ErrorsLeft > 0 && !Reviewing;
         public int ErrorsLeft { get; private set; }
         public int ManualCount { get; private set; }
         public int? Accuracy { get; private set; }
@@ -97,7 +99,7 @@ namespace CaveGame
         public bool Completed { get; private set; }
         public bool Waiting => _question.HasValue;
         public bool HasError => _error != null;
-        public bool CanUndo => _history.Count > 0;
+        public bool CanUndo => !Failed && _history.Count > 0;
         public bool Automatic { get; private set; }
         public bool? SelectedOver { get; private set; }
         public Polyline Other => _first ?? _pattern.Other;
@@ -136,7 +138,8 @@ namespace CaveGame
         {
             get
             {
-                if (Reviewing) return $"Осталось исправить {ErrorsLeft}. Выбери отмеченный перехлёст и нажми «Над» или «Под».";
+                if (Failed) return "";
+                if (Reviewing) return $"Осталось исправить {ErrorsLeft}. Стрелка указывает на выбранный перехлёст. Нажми «Над» или «Под».";
                 if (Completed) return "Узел проверен. Затягиваем верёвку…";
                 if (HasError) return _error;
                 if (Waiting) return "Как провести конец? Выбери «Над» или «Под», затем снова возьми конец.";
@@ -168,7 +171,7 @@ namespace CaveGame
 
         public bool Grab(Vector2 position)
         {
-            if (GeometryError || Reviewing || Waiting || Completed || Holding || Vector2.Distance(position, End) > _grab) return false;
+            if (GeometryError || Failed || Reviewing || Waiting || Completed || Holding || Vector2.Distance(position, End) > _grab) return false;
             _offset = End - position;
             Holding = _startStroke = true;
             _error = null;
@@ -428,13 +431,23 @@ namespace CaveGame
             {
                 if (_manual[i]) ManualCount++;
                 if (!IsWrong(i)) continue;
-                if (Focus < 0) Focus = i;
                 ErrorsLeft++;
             }
             // Оценка фиксируется до первого исправления. Автовыбор всегда верен.
             if (ManualCount > 0)
                 Accuracy = Mathf.RoundToInt(100f * (ManualCount - ErrorsLeft) / ManualCount);
-            Completed = !Reviewing;
+            Completed = ErrorsLeft == 0;
+        }
+
+        public void BeginReview()
+        {
+            if (!Failed) return;
+            for (int i = 0; i < _crossings.Count; i++)
+                if (IsWrong(i))
+                {
+                    Focus = i;
+                    return;
+                }
         }
 
         private void Flip(int index)

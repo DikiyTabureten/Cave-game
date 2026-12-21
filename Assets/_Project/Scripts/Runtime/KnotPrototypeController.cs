@@ -104,6 +104,7 @@ namespace CaveGame
                     visuals, lineMaterial, artStyle, mobile ? visuals.mobileGripScale : 1f, _layout);
                 _freeView.ShowGuide = !InCamp && PlayerPrefs.GetInt(FreeGuideKey, 0) != 0;
                 _freeView.SettingsChanged += SaveFreeSettings;
+                _freeView.RetryRequested += Restart;
                 CreateHudAndInk();
                 _hud.ShowStep(_free.Step, _knot.steps.Count, _free.Message);
                 Canvas.ForceUpdateCanvases();

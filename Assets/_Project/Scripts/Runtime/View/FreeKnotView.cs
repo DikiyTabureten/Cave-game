@@ -27,6 +27,9 @@ namespace CaveGame
         internal RectTransform Options => _options;
         public bool ShowGuide { get; set; }
         public event System.Action SettingsChanged;
+        public event System.Action RetryRequested;
+        private readonly KnotFailureDialog _failure;
+        private LineRenderer _arrow, _arrowHalo;
         private readonly Button _over, _under, _undo;
         private readonly Text _status;
         private readonly Button _nextError;
@@ -44,6 +47,11 @@ namespace CaveGame
             KnotVisualSettings settings, Material material, ArtStyleSettings art, float markerScale, KnotLayout layout)
         {
             _game = game;
+            _failure = new KnotFailureDialog(canvas, art, game.BeginReview, () =>
+            {
+                if (RetryRequested != null) RetryRequested();
+                else game.Reset();
+            });
             _settings = settings;
             var root = parent;
             _strands = new GameObject("FreeStrands").transform;
@@ -173,6 +181,7 @@ namespace CaveGame
             if (!_game.Completed) _tension = 0f;
             if (Tightened) return;
             foreach (var ring in _rings) ring.enabled = false;
+            if (_arrow != null) _arrow.enabled = _arrowHalo.enabled = false;
             _buffer.Clear();
             for (int i = 0; i < _game.Points.Count; i++) _buffer.Add(_game.Points[i]);
             if (_game.Return == null && _buffer[_buffer.Count - 1] != _game.End) _buffer.Add(_game.End);
@@ -220,8 +229,15 @@ namespace CaveGame
                 DrawRange(_shadows[i], center, _settings.ropeWidth * _settings.shadowLengthInWidths * 0.5f + extra, second);
             }
 
-            _bar.gameObject.SetActive(!_game.Completed);
-            _options.gameObject.SetActive(!_game.Completed);
+            _failure.Show(_game.Failed, _game.ErrorsLeft);
+            _bar.gameObject.SetActive(!_game.Completed && !_game.Failed);
+            _options.gameObject.SetActive(!_game.Completed && !_game.Failed);
+            if (_game.Failed)
+            {
+                _guide.Hide();
+                _marker.Hide();
+                return;
+            }
             if (_game.Completed)
             {
                 _marker.Hide();
@@ -284,27 +300,58 @@ namespace CaveGame
                 if (!_game.IsWrong(i)) continue;
                 if (used == _rings.Count)
                 {
-                    var line = LineFactory.Create(_strands.parent, "ReviewRing", _rope.sharedMaterial,
-                        .05f, Color.red, KnotSorting.OverlayOrder);
-                    line.loop = true;
-                    line.positionCount = 40;
-                    for (int j = 0; j < 40; j++)
-                    {
-                        float angle = j * Mathf.PI / 20;
-                        line.SetPosition(j, new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0));
-                    }
-                    _rings.Add(line);
+                    _rings.Add(Mark("ReviewHalo", true));
+                    _rings.Add(Mark("ReviewRing", true));
                 }
-                var ring = _rings[used++];
                 bool focused = i == _game.Focus;
-                ring.enabled = true;
-                ring.transform.localPosition = _game.Crossings[i].Position;
-                float radius = Mathf.Max(_settings.ropeWidth * 1.5f, 20f / pixelsPerUnit);
-                ring.transform.localScale = Vector3.one * radius * (focused ? 1.35f : 1f);
-                ring.widthMultiplier = (focused ? 6f : 3f) / pixelsPerUnit;
-                ring.sortingOrder = KnotSorting.OverlayOrder + (focused ? 1 : 0);
-                LineFactory.SetColor(ring, focused ? new Color32(255, 139, 0, 255) : new Color32(204, 37, 39, 255));
+                Vector2 center = _game.Crossings[i].Position;
+                float px = 1f / pixelsPerUnit;
+                float radius = Mathf.Max(_settings.ropeWidth * 1.45f, 19f * px) * (focused ? 1.26f : 1f);
+                int order = KnotSorting.OverlayOrder + (focused ? 2 : 0);
+                var halo = _rings[used++];
+                var ring = _rings[used++];
+                var red = focused ? new Color32(193, 13, 49, 255) : new Color32(117, 17, 47, 255);
+                DrawMark(halo, center, (focused ? 13 : 9) * px, Color.white, order);
+                DrawMark(ring, center, (focused ? 7 : 4) * px, red, order + 1);
+                for (int j = 0; j < 40; j++)
+                {
+                    float angle = j * Mathf.PI / 20;
+                    var point = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * radius;
+                    halo.SetPosition(j, point);
+                    ring.SetPosition(j, point);
+                }
+                if (!focused) continue;
+                if (_arrow == null)
+                {
+                    _arrowHalo = Mark("ArrowHalo", false);
+                    _arrow = Mark("ReviewArrow", false);
+                }
+                var tip = center + Vector2.up * (radius + 12 * px);
+                DrawMark(_arrowHalo, tip, 15 * px, Color.white, order + 2);
+                DrawMark(_arrow, tip, 9 * px, red, order + 3);
+                _arrow.SetPosition(0, new Vector3(-15, 15) * px);
+                _arrow.SetPosition(1, Vector3.zero);
+                _arrow.SetPosition(2, new Vector3(15, 15) * px);
+                for (int j = 0; j < 3; j++) _arrowHalo.SetPosition(j, _arrow.GetPosition(j));
             }
+        }
+
+        private LineRenderer Mark(string name, bool circle)
+        {
+            var line = LineFactory.Create(_strands.parent, name, _rope.sharedMaterial, .05f, Color.white,
+                KnotSorting.OverlayOrder);
+            line.loop = circle;
+            line.positionCount = circle ? 40 : 3;
+            return line;
+        }
+
+        private static void DrawMark(LineRenderer line, Vector2 center, float width, Color color, int order)
+        {
+            line.enabled = true;
+            line.transform.localPosition = center;
+            line.widthMultiplier = width;
+            line.sortingOrder = order;
+            LineFactory.SetColor(line, color);
         }
 
         // Единое поле смещения для обеих ветвей, обводок и верхних слоёв.

@@ -114,7 +114,7 @@ namespace CaveGame.Tests
         private static void DrawForReview(FreeKnotSession game, KnotLayout layout, bool mixed)
         {
             var guide = new FreeGuidePath(game, layout);
-            for (int i = 0; i < 2000 && !game.Reviewing && !game.Completed; i++)
+            for (int i = 0; i < 2000 && !game.Failed && !game.Reviewing && !game.Completed; i++)
             {
                 if (game.Waiting)
                 {
@@ -140,6 +140,17 @@ namespace CaveGame.Tests
                 var layout = new KnotLayout(knot);
                 var game = new FreeKnotSession(knot, 1, layout, checkAtEnd: true);
                 DrawForReview(game, layout, false);
+                Assert.IsTrue(game.Failed, knot.name);
+                Assert.IsFalse(game.Completed || game.Reviewing || game.CanUndo);
+                Assert.IsFalse(game.Grab(game.End));
+                game.NextError();
+                game.FocusAt(game.Crossings[0].Position);
+                game.Choose(!game.Crossings[0].Over);
+                game.Undo();
+                Assert.AreEqual(-1, game.Focus);
+                Assert.IsTrue(game.Failed);
+                game.BeginReview();
+                Assert.IsFalse(game.Failed);
                 Assert.IsTrue(game.Reviewing, knot.name);
                 Assert.IsFalse(game.Grab(game.End));
                 Assert.AreEqual(game.Crossings.Count, game.ErrorsLeft);
@@ -182,6 +193,14 @@ namespace CaveGame.Tests
             DrawForReview(game, layout, true);
             view.Render(100);
             Assert.AreEqual(67, game.Accuracy);
+            Assert.IsTrue(root.transform.Find("Failure").gameObject.activeSelf);
+            CollectionAssert.AreEquivalent(new[] { "ShowErrors", "RetryKnot" },
+                root.GetComponentsInChildren<Button>().Select(b => b.name));
+            Assert.IsFalse(root.GetComponentsInChildren<LineRenderer>().Any(l => l.name == "ReviewRing" && l.enabled));
+            root.GetComponentsInChildren<Button>().Single(b => b.name == "ShowErrors").onClick.Invoke();
+            view.Render(100);
+            Assert.IsFalse(root.transform.Find("Failure").gameObject.activeSelf);
+            Assert.IsTrue(root.GetComponentsInChildren<LineRenderer>().Any(l => l.name == "ReviewHalo" && l.enabled));
             var buttons = root.GetComponentsInChildren<Button>();
             Assert.IsFalse(buttons.Any(b => b.name == "ShowGuide" || b.name == "AutoLayer"));
             Assert.IsFalse(buttons.Single(b => b.name == "NextError").interactable);
@@ -201,6 +220,14 @@ namespace CaveGame.Tests
             game.Reset();
             view.Render(100);
             Assert.IsFalse(view.Tightened);
+            DrawForReview(game, layout, true);
+            view.Render(100);
+            root.GetComponentsInChildren<Button>().Single(b => b.name == "RetryKnot").onClick.Invoke();
+            view.Render(100);
+            Assert.IsFalse(game.Failed || game.Reviewing || game.Completed);
+            Assert.AreEqual(0, game.Crossings.Count);
+            Assert.IsNull(game.Accuracy);
+            Assert.IsFalse(root.transform.Find("Failure").gameObject.activeSelf);
         }
 
         [Test]
@@ -210,6 +237,7 @@ namespace CaveGame.Tests
             var layout = new KnotLayout(knot);
             var game = new FreeKnotSession(knot, 1, layout, checkAtEnd: true);
             DrawForReview(game, layout, false);
+            game.BeginReview();
             game.Choose(true);
             Assert.AreEqual(3, game.ErrorsLeft);
             game.Undo();

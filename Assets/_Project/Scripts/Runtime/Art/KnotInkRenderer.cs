@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CaveGame
 {
     /// <summary>
-    /// В сцене вязки верёвку рисует VectorRope. Для карточек и устройств без поддержки шейдера
+    /// В сцене вязки и на карточках верёвку рисует VectorRope. Без поддержки шейдера
     /// каждая линия верёвки получает четыре слоя <see cref="KnotInkStyle"/>
     /// по тому же пути: тень-штриховку, контур тушью, заливку «свивкой» и блик. Слои повторяют линию игры при каждом
     /// <see cref="Sync"/>: путь, толщину, цвет и видимость. Сама линия игры остаётся под управлением своего вида,
@@ -68,7 +68,7 @@ namespace CaveGame
         /// <param name="hatchMaterial">Материал с ink_hatch; null — материал исходной линии.</param>
         /// <param name="layMaterial">Материал с rope_lay; null — материал исходной линии.</param>
         /// <param name="worldPerPixel">Размер пикселя в мировых единицах: для контура опор в пикселях.</param>
-        /// <param name="vectorShader">Процедурная оплётка в игре. Для съёмки карточек оставляем null.</param>
+        /// <param name="vectorShader">Процедурная оплётка для игры и снимков карточек.</param>
         public KnotInkRenderer(Transform root, KnotInkStyle style, Material lineMaterial, Material hatchMaterial,
             Material layMaterial, float worldPerPixel, Shader vectorShader = null)
         {

@@ -12,7 +12,7 @@ namespace CaveGame.EditorTools
 {
     /// <summary>
     /// Картинки карточек из игры: каждый узел вкладки «Обучение» в итоговом виде, нарисованный видами игры
-    /// (<see cref="KnotCardScene"/>) и переведённый в стиль «тушь + заливка» (<see cref="KnotInkStylizer"/>), снимается ортографической камерой в превью-сцене редактора и сохраняется в PNG
+    /// (<see cref="KnotCardScene"/>) с игровой векторной верёвкой, снимается ортографической камерой в превью-сцене редактора и сохраняется в PNG
     /// по пропорциям места под картинку в карточке (1024×320) с прозрачным фоном. Затем создаётся или обновляется каталог карточек (<see cref="KnotCardCatalogSync"/>).
     /// Вариантов «Проверь себя» нет: их обмотка — след игрока, а сами узлы те же, что в «Обучении».
     /// </summary>
@@ -74,7 +74,9 @@ namespace CaveGame.EditorTools
 
                     EditorUtility.DisplayProgressBar("Картинки карточек", knot.displayName, (float)i / knots.Count);
                     string path = $"{Folder}/{id}.png";
-                    File.WriteAllBytes(path, Render(knot, material, settings, imageSize.x, imageSize.y, ink).EncodeToPNG());
+                    var image = Render(knot, material, settings, imageSize.x, imageSize.y, ink);
+                    try { File.WriteAllBytes(path, image.EncodeToPNG()); }
+                    finally { Object.DestroyImmediate(image); }
                     rendered.Add((knot, id, path));
                 }
             }
@@ -141,7 +143,7 @@ namespace CaveGame.EditorTools
         /// <summary>
         /// Снимок итогового узла <paramref name="width"/>×<paramref name="height"/> пикселей, прозрачный фон.
         /// Узел вписан в кадр вплотную (отступ <see cref="CardPadding"/>), чтобы в карточке он был как можно крупнее.
-        /// С <paramref name="ink"/> узел рисуется в стиле «тушь + заливка», без него — как в игре.
+        /// С <paramref name="ink"/> используется игровой шейдер, без него остаются базовые линии.
         /// </summary>
         public static Texture2D Render(KnotDefinition knot, Material material, KnotVisualSettings settings, int width,
             int height, InkStyle ink = null)
@@ -166,10 +168,8 @@ namespace CaveGame.EditorTools
                 var root = new GameObject("Knot");
                 SceneManager.MoveGameObjectToScene(root, scene);
                 KnotCardScene.Build(root.transform, knot, material, settings);
-                if (ink != null)
-                {
-                    KnotInkStylizer.Apply(root.transform, ink.Style, material, ink.Hatch, ink.Lay, frame.height / height);
-                }
+                using var renderer = ink == null ? null :
+                    KnotInkStylizer.ApplyVector(root.transform, material, ink, frame.height / height);
 
                 var cameraGo = new GameObject("CardCamera");
                 SceneManager.MoveGameObjectToScene(cameraGo, scene);

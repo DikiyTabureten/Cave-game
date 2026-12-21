@@ -9,6 +9,26 @@ namespace CaveGame.EditorTools
     /// </summary>
     public static class KnotInkStylizer
     {
+        // Материал и сетки нужны до конца съёмки, затем их освобождает вызывающий код.
+        public static KnotInkRenderer ApplyVector(Transform root, Material material,
+            KnotCardImageRenderer.InkStyle ink, float worldPerPixel)
+        {
+            var shader = Resources.Load<Shader>("VectorRope");
+            if (shader == null || !shader.isSupported)
+                throw new System.InvalidOperationException("Для съёмки карточек нужен шейдер VectorRope.");
+            var renderer = new KnotInkRenderer(root, ink.Style, material, ink.Hatch, ink.Lay, worldPerPixel, shader);
+            try
+            {
+                renderer.Sync();
+                return renderer;
+            }
+            catch
+            {
+                renderer.Dispose();
+                throw;
+            }
+        }
+
         /// <param name="lineMaterial">Материал контура и блика; null — материал исходной линии.</param>
         /// <param name="hatchMaterial">Материал с ink_hatch; null — материал исходной линии.</param>
         /// <param name="layMaterial">Материал с rope_lay; null — материал исходной линии.</param>

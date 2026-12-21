@@ -23,6 +23,22 @@ namespace CaveGame.Tests
         private static KnotDefinition Load(string name) => Catalog.AvailableKnots.Single(k => k.name == name);
 
         [TestCaseSource(nameof(TrainingKnots))]
+        public void CardUsesTheGameRopeMesh(string name)
+        {
+            var root = new GameObject("CardTest");
+            try
+            {
+                KnotCardScene.Build(root.transform, Load(name), null, new KnotVisualSettings());
+                using var ink = KnotInkStylizer.ApplyVector(root.transform, null,
+                    new KnotCardImageRenderer.InkStyle(new KnotInkStyle(), null, null), .01f);
+                var mesh = root.transform.Find("VectorRope").GetComponent<MeshFilter>().sharedMesh;
+                Assert.Greater(mesh.vertexCount, 0, name);
+                Assert.IsTrue(mesh.colors32.Any(c => c.a > 0));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [TestCaseSource(nameof(TrainingKnots))]
         public void FinalGeometry_BuildsWithoutErrors_AndIsNotEmpty(string name)
         {
             var knot = Load(name);

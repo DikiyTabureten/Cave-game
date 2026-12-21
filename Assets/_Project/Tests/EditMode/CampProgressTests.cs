@@ -9,11 +9,11 @@ namespace CaveGame.Tests
     public class CampProgressTests
     {
         [Test]
-        public void FiveDistinctLessonsHavePlayableCardsAndBothModes()
+        public void FourDistinctLessonsHavePlayableCardsAndBothModes()
         {
             var cards = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath);
             var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>(KnotCatalogBuilder.AssetPath);
-            Assert.AreEqual(5, CampProgress.Lessons.Select(l => l.Id).Distinct().Count());
+            Assert.AreEqual(4, CampProgress.Lessons.Select(l => l.Id).Distinct().Count());
             foreach (var lesson in CampProgress.Lessons)
             {
                 var card = cards.entries.Single(c => c.knotId == lesson.Id);
@@ -59,23 +59,37 @@ namespace CaveGame.Tests
         }
 
         [Test]
+        public void LegacySaveKeepsTentStarsAndSkipsRemovedLesson()
+        {
+            Assert.AreEqual("taut-line", CampProgress.Lessons[3].Id);
+            var partial = new CampProgress(0x07111);
+            Assert.AreEqual(3, partial.Next);
+            Assert.AreEqual(0, partial.Stars(3));
+            var saved = new CampProgress(0x31111);
+            Assert.AreEqual(2, saved.Stars(3));
+            Assert.AreEqual(4, saved.Next);
+            Assert.AreEqual(12, new CampProgress(0xFFFFF).TotalStars);
+            Assert.AreEqual(3, new CampProgress(0x91919).Solved);
+        }
+
+        [Test]
         public void StormResumesAfterEachAnswerAndAllowsLaterMastery()
         {
             var p = new CampProgress();
-            for (int i = 0; i < 5; i++) p.Complete(i, KnotMode.Training);
-            Assert.AreEqual(5, p.Next);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 4; i++) p.Complete(i, KnotMode.Training);
+            Assert.AreEqual(4, p.Next);
+            for (int i = 0; i < 4; i++)
             {
-                Assert.IsFalse(p.Answer((p.Question + 1) % 5));
+                Assert.IsFalse(p.Answer((p.Question + 1) % 4));
                 Assert.AreEqual(i, p.Solved);
                 Assert.IsTrue(p.Answer(p.Question));
                 p = new CampProgress(p.Data);
             }
             Assert.IsTrue(p.Finished);
             Assert.IsFalse(p.Answer(0));
-            Assert.AreEqual(5, p.TotalStars);
-            for (int i = 0; i < 5; i++) p.Complete(i, KnotMode.SelfCheck, true, false);
-            Assert.AreEqual(15, new CampProgress(p.Data).TotalStars);
+            Assert.AreEqual(4, p.TotalStars);
+            for (int i = 0; i < 4; i++) p.Complete(i, KnotMode.SelfCheck, true, false);
+            Assert.AreEqual(12, new CampProgress(p.Data).TotalStars);
         }
 
         [Test]

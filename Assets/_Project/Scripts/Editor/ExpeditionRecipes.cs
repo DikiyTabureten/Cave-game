@@ -62,14 +62,10 @@ namespace CaveGame.EditorTools
             return r.Build("CloveLoops","Стремя","Две петли складываются в стремя. Общий просвет предназначен для опоры. Тот же узел можно завязать одним концом.");
         }
 
-        public static KnotDefinition Prusik() => Symmetric(true);
-        public static KnotDefinition CowHitch() => Symmetric(false);
-
-        private static KnotDefinition Symmetric(bool prusik)
+        public static KnotDefinition Prusik()
         {
-            int turns = prusik ? 3 : 1;
-            var support = AnchorDefinition.Segment("support", prusik ? AnchorKind.Rope : AnchorKind.Post,
-                P(-5,0), P(5,0), prusik ? .28f : .45f);
+            const int turns = 3;
+            var support = AnchorDefinition.Segment("support", AnchorKind.Rope, P(-5,0), P(5,0), .28f);
             var r = new Route(P(-.52f,-3.65f), P(-.52f,-1.7f), support);
             // Наружная перемычка огибает две внутренние ветви.
             for (int i = 0; i < turns; i++)
@@ -96,9 +92,7 @@ namespace CaveGame.EditorTools
             r.Step("Проведи правую ветвь через перемычку.", "-", P(.52f,-1), P(.52f,-1.94f));
             r.Step("Потяни петлю вниз и вернись к началу шнура.", "",
                 P(.52f,-3.55f), P(.2f,-4), P(-.28f,-3.96f), P(-.47f,-3.76f));
-            return prusik
-                ? r.Build("Prusik","Прусик","Схватывающий узел Прусика. На схеме три симметричных витка с каждой стороны центральной пары ветвей.")
-                : r.Build("CowHitch","Коровий узел","Петля охватывает опору. Две ветви выходят рядом из-под поперечной перемычки.");
+            return r.Build("Prusik","Прусик","Схватывающий узел Прусика. На схеме три симметричных витка с каждой стороны центральной пары ветвей.");
         }
 
         public static KnotDefinition TautLine()
@@ -159,7 +153,7 @@ namespace CaveGame.EditorTools
         public static IEnumerable<KnotDefinition> Assets(bool rebuild = false)
         {
             foreach (var create in new System.Func<KnotDefinition>[]
-                     { CloveLoops, Prusik, Klemheist, TautLine, CowHitch })
+                     { CloveLoops, Prusik, Klemheist, TautLine })
             {
                 string path = $"Assets/_Project/Data/Knots/{create.Method.Name}.asset";
                 var existing = AssetDatabase.LoadAssetAtPath<KnotDefinition>(path);

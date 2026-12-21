@@ -20,7 +20,7 @@ namespace CaveGame
         private static readonly Vector2[] Trail =
         {
             new Vector2(220, 393), new Vector2(560, 324), new Vector2(914, 391),
-            new Vector2(822, 652), new Vector2(465, 650), new Vector2(179, 756)
+            new Vector2(679, 683), new Vector2(251, 731)
         };
 
         private readonly RectTransform _root, _training;
@@ -123,7 +123,7 @@ namespace CaveGame
             ActionButton("Training", "Свободная тренировка", 135, 704, 587, Training, false, 116);
             bool ready = _cards.All(c => c != null && c.IsPlayable && c.knot != null);
             hike.interactable = ready;
-            Label(ready ? $"Базовый лагерь   /   {_progress.Next} из 5 уроков" : "Не все карточки лагеря доступны",
+            Label(ready ? $"Базовый лагерь   /   {_progress.Next} из {_cards.Length} уроков" : "Не все карточки лагеря доступны",
                 140, 852, 800, 54, 31, Cream);
         }
 
@@ -143,7 +143,7 @@ namespace CaveGame
             ActionButton("Home", "Главная", 92, 54, 216, Home, false, 81);
             Label("ГЛАВА  01", 348, 60, 252, 68, 32, Gold);
             Mark(new Vector2(913, 95), 52, Gold, true);
-            Label($"{_progress.TotalStars} / 15", 958, 58, 210, 72, 39, Cream, true);
+            Label($"{_progress.TotalStars} / {_cards.Length * 3}", 958, 58, 210, 72, 39, Cream, true);
             Label("Базовый лагерь", 93, 143, 960, 106, 76, Cream, true);
             for (int i = 1; i < Trail.Length; i++)
             {
@@ -160,11 +160,11 @@ namespace CaveGame
             for (int i = 0; i < Trail.Length; i++) Node(i);
             bool final = _progress.Next == _cards.Length;
             Box("Route", 84, 904, 1752, 134, Dark);
-            string caption = _progress.Finished ? "Нашивка получена" : final ? "Испытание главы" : $"Урок {_progress.Next+1} из 5";
+            string caption = _progress.Finished ? "Нашивка получена" : final ? "Испытание главы" : $"Урок {_progress.Next+1} из {_cards.Length}";
             string title = _progress.Finished ? "Лагерь готов" : final ? "Надвигается гроза" : _cards[_progress.Next].Title;
             Label(caption, 128, 913, 690, 44, 28, Gold);
             Label(title, 126, 949, 870, 77, 43, Cream, true);
-            Label("Пройдено  " + _progress.Next + " / 5", 979, 935, 326, 72, 31, Cream);
+            Label($"Пройдено  {_progress.Next} / {_cards.Length}", 979, 935, 326, 72, 31, Cream);
             ActionButton("Continue", _progress.Finished ? "Итоги главы" : final ? "К испытанию" : "К уроку",
                 1350, 922, 464, () => Select(_progress.Next), true, 98);
         }
@@ -202,7 +202,7 @@ namespace CaveGame
             if (!_progress.Unlocked(i)) return;
             Open(Page.Lesson);
             ActionButton("Map", "К карте", 91, 55, 215, ShowMap, false, 80);
-            Label($"УРОК  {i+1} / 5", 348, 57, 300, 75, 35, Gold);
+            Label($"УРОК  {i+1} / {_cards.Length}", 348, 57, 300, 75, 35, Gold);
             Stars(901, 92, _progress.Stars(i), 59);
             Label(_cards[i].Title, 98, 148, 1050, 114, 71, Cream, true);
             var paper = Box("Paper", 104, 287, 937, 291, Cream);
@@ -236,7 +236,7 @@ namespace CaveGame
             int answer = _progress.Question;
             var lesson = CampProgress.Lessons[answer];
             ActionButton("Map", "К карте", 91, 55, 215, ShowMap, false, 80);
-            Label($"ИСПЫТАНИЕ    /    {_progress.Solved+1} ИЗ 5", 352, 58, 670, 73, 33, Gold);
+            Label($"ИСПЫТАНИЕ    /    {_progress.Solved+1} ИЗ {_cards.Length}", 352, 58, 670, 73, 33, Gold);
             Label("Надвигается гроза", 95, 155, 1100, 115, 77, Cream, true);
             Box("QuestionPaper", 99, 302, 1000, 186, Cream);
             Label(lesson.Question, 138, 316, 924, 156, 37, Ink);
@@ -286,7 +286,7 @@ namespace CaveGame
             Mark(new Vector2(220, 499), 182, Ink);
             Mark(new Vector2(220, 499), 133, Gold, true);
             Label("Нашивка «Лагерь готов»", 373, 421, 803, 79, 48, Cream, true);
-            Label($"5 уроков   /   5 задач   /   {_progress.TotalStars} из 15 звёзд", 375, 508, 787, 76, 35, Cream);
+            Label($"{_cards.Length} урока   /   {_cards.Length} задачи   /   {_progress.TotalStars} из {_cards.Length * 3} звёзд", 375, 508, 787, 76, 35, Cream);
             Label("Эхо   «Палатка стоит. Уже неплохо».", 110, 661, 1060, 81, 41, Gold);
             ActionButton("Map", "К карте", 109, 813, 419, ShowMap, true);
             ActionButton("Home", "Главная", 564, 813, 419, Home);

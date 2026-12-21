@@ -184,12 +184,3 @@ MonoBehaviour:
     license: 
     sourceUrl: 
     enabled: 1
-  - knotId: cow-hitch
-    knot: {fileID: 11400000, guid: c47cc2a287a0bbb47bbc1e8afb719c62, type: 2}
-    title: 
-    image: {fileID: 21300000, guid: 4b8f183b09ea0f7439c9a59424c72967, type: 3}
-    imageSource: 0
-    author: 
-    license: 
-    sourceUrl: 
-    enabled: 1

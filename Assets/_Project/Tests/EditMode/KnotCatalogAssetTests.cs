@@ -23,7 +23,7 @@ namespace CaveGame.Tests
             CollectionAssert.AreEqual(
                 new[] { "Восьмёрка (концом)", "Штык", "Булинь", "Встречная восьмёрка", "Прямой", "Шкотовый", "Брамшкотовый", "Грейпвайн",
                     "Стремя одним концом", "Восьмёрка одним концом", "Восьмёрка-проводник", "Девятка", "Рифовый", "Заячьи уши (перепроверить)",
-                    "Австрийский проводник", "Стремя", "Прусик", "Австрийский схватывающий", "Палаточный", "Коровий узел" },
+                    "Австрийский проводник", "Стремя", "Прусик", "Австрийский схватывающий", "Палаточный" },
                 knots.Select(k => k.displayName).ToArray());
             foreach (var knot in knots)
             {
@@ -50,7 +50,7 @@ namespace CaveGame.Tests
         {
             var knots = Catalog().Available(KnotMode.SelfCheck);
             var navigator = new KnotNavigator(knots, knots.Count - 1);
-            Assert.AreEqual("CowHitch", navigator.Current.name);
+            Assert.AreEqual("TautLine", navigator.Current.name);
             Assert.IsFalse(navigator.HasNext);
             Assert.IsFalse(navigator.MoveNext());
         }
@@ -59,7 +59,6 @@ namespace CaveGame.Tests
         [TestCase("Prusik", 12)]
         [TestCase("Klemheist", 20)]
         [TestCase("TautLine", 2)]
-        [TestCase("CowHitch", 4)]
         public void Expedition_TraceCompletesWithExpectedSupportPasses(string id, int passes)
         {
             var knot = Catalog().Available(KnotMode.Training).Single(k => k.name == id);

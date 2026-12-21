@@ -29,9 +29,6 @@ namespace CaveGame
             new Lesson("reef-knot-single-end", "Перевяжи чехол дождевика так, чтобы его можно было быстро открыть за один хвостик.",
                 "Дождь уже начался. Как перевязать чехол, чтобы распустить обвязку одним движением?",
                 "В рифовом узле оставляют петлю для быстрого развязывания."),
-            new Lesson("cow-hitch", "Пометь гермомешок. Проследи, как шнур бирки охватывает ручку.",
-                "Петлю бирки обернули вокруг ручки гермомешка и пропустили в неё всю бирку. Какой узел получился?",
-                "У коровьего узла две ветви выходят из-под общей перемычки."),
             new Lesson("taut-line", "Тент провис. Сделай регулируемую оттяжку, чтобы не переставлять колышек.",
                 "Ливень растянул тент. Какой узел можно сдвинуть по оттяжке и снова натянуть её?",
                 "Палаточный узел позволяет регулировать длину оттяжки.")
@@ -39,28 +36,31 @@ namespace CaveGame
 
         // По четыре флага на урок. Сохранение не зависит от порядка узлов в общем каталоге.
         private const int Guided = 1, Manual = 2, Blind = 4, Quiz = 8;
-        private static readonly int[] Order = { 2, 0, 4, 1, 3 };
+        // В v1 четвёртая ячейка больше не используется. Палаточный остаётся в пятой.
+        private static readonly int[] Slots = { 0, 1, 2, 4 };
+        private static readonly int[] Order = { 2, 0, 3, 1 };
+        private static int Shift(int index) => Slots[index] * 4;
         public int Data { get; private set; }
 
         public CampProgress(int data = 0)
         {
-            if (data < 0 || data >> (Lessons.Count * 4) != 0) return;
+            if (data < 0 || data >> ((Slots[Slots.Length - 1] + 1) * 4) != 0) return;
             for (int i = 0; i < Lessons.Count; i++)
             {
-                int flags = (data >> (4 * i)) & 7;
+                int flags = (data >> Shift(i)) & 7;
                 if (flags != 1 && flags != 3 && flags != 7) break;
                 Mark(i, flags);
             }
             if (Next == Lessons.Count)
                 foreach (int i in Order)
                 {
-                    if ((data & (Quiz << (4 * i))) == 0) break;
+                    if ((data & (Quiz << Shift(i))) == 0) break;
                     Mark(i, Quiz);
                 }
         }
 
-        private bool Has(int index, int flag) => (Data & (flag << (4 * index))) != 0;
-        private void Mark(int index, int flags) => Data |= flags << (4 * index);
+        private bool Has(int index, int flag) => (Data & (flag << Shift(index))) != 0;
+        private void Mark(int index, int flags) => Data |= flags << Shift(index);
         public int Next
         {
             get

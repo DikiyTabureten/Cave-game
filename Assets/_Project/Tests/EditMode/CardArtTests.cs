@@ -238,5 +238,51 @@ namespace CaveGame.Tests
         {
             Assert.That(Vector2.Distance(expected, actual), Is.LessThan(1e-3f), $"ожидалось {expected}, получено {actual}");
         }
+
+        [Test]
+        public void AllQuestionsAndExplanationsFitAtReadableSize()
+        {
+            var art = AssetDatabase.LoadAssetAtPath<ArtStyleSettings>(ArtStyleAssets.SettingsPath);
+            var catalog = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath);
+            var deck = new SituationDeck();
+            var random = new System.Random(42);
+            var label = new GameObject("Question", typeof(RectTransform)).AddComponent<UnityEngine.UI.Text>();
+            try
+            {
+                label.font = art.buttonFont;
+                label.fontSize = 26;
+                label.rectTransform.sizeDelta = SituationLayout.QuestionText.size;
+                for (int i = 0; i < 38; i++)
+                {
+                    var round = deck.Deal(catalog.entries, random);
+                    foreach (var text in new[] { round.Question, round.Explanation })
+                    {
+                        label.text = text;
+                        Assert.Greater(label.preferredHeight, 0, text);
+                        Assert.LessOrEqual(label.preferredHeight, SituationLayout.QuestionText.height, text);
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(label.gameObject); }
+        }
+
+        [Test]
+        public void NotebookTextHasFullInkAndRoomForTheTitle()
+        {
+            var saved = AssetDatabase.LoadAssetAtPath<ArtStyleSettings>(ArtStyleAssets.SettingsPath);
+            foreach (var style in new[] { Style, saved.cards })
+            {
+                Assert.AreEqual(1f, style.subtitleAlpha);
+                Assert.AreEqual(1f, style.counterAlpha);
+                Assert.GreaterOrEqual(style.subtitleSize, 28);
+                Assert.GreaterOrEqual(style.counterSize, 28);
+                foreach (float width in new[] { 978f, 1600f, 1920f, 2120f })
+                {
+                    float inset = CardGridLayout.CounterInset(width, style);
+                    Assert.GreaterOrEqual(inset, style.sideMargin);
+                    Assert.GreaterOrEqual(width - 2 * (inset + CardGridLayout.CounterWidth), 400f);
+                }
+            }
+        }
     }
 }

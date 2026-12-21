@@ -8,6 +8,7 @@ namespace CaveGame.Cards
     {
         public static readonly Vector2 Size = new Vector2(1184, 720);
         public static readonly Rect Question = new Rect(0, 0, Size.x, 100);
+        public static readonly Rect QuestionText = new Rect(32, 0, Question.width - 64, Question.height);
         public static Rect Option(int i) => new Rect(i % 2 * 608, 112 + i / 2 * 256, 576, 236);
         public static readonly Rect Picture = new Rect(16, 11, 544, 170);
         public static readonly Rect Label = new Rect(12, 181, 552, 47);
@@ -105,5 +106,11 @@ namespace CaveGame.Cards
         {
             return Mathf.Clamp(screenWidth * style.headerInsetFraction, style.headerInsetMin, style.headerInsetMax);
         }
+
+        public const float CounterWidth = 212f;
+
+        // Сохраняем 400 единиц под заголовок между полосками скотча.
+        public static float CounterInset(float width, CardArtStyle style) =>
+            Mathf.Max(style.sideMargin, Mathf.Min(HeaderInset(width, style), (width - 400f) / 2 - CounterWidth));
     }
 }

@@ -13,8 +13,7 @@ namespace CaveGame.Cards
     {
         // Выше холста меню: экран закрывает его целиком.
         private const int CanvasSortingOrder = 10;
-        private const float CounterWidth = 320f;
-        private const float CounterHeight = 40f;
+        private const float CounterHeight = 58f;
 
         [SerializeField] private KnotCardCatalog catalog;
         [SerializeField] private CardModeSettings settings;
@@ -45,6 +44,7 @@ namespace CaveGame.Cards
         private Font HeadingFont => ArtStyleSettings.Heading(artStyle);
         private Font BodyFont => ArtStyleSettings.Body(artStyle);
         private Font ButtonFont => ArtStyleSettings.Button(artStyle);
+        private Font NotebookFont => ButtonFont != null ? ButtonFont : BodyFont;
         private FontStyle HeadingStyle => HeadingFont != null ? FontStyle.Normal : FontStyle.Bold;
         private CardArtStyle Style => _art.cards;
 
@@ -147,6 +147,23 @@ namespace CaveGame.Cards
             fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
         }
 
+        private Text CreateCounter(string name)
+        {
+            var tape = CreateImage(_safeArea, name + "Tape", Color.white);
+            tape.sprite = _art.hud?.tape;
+            tape.raycastTarget = false;
+            var label = CreateText(tape.transform, name, "", Style.counterSize, FontStyle.Normal,
+                Ink(Style.counterAlpha), TextAnchor.MiddleCenter, NotebookFont);
+            Stretch(label.rectTransform);
+            label.rectTransform.offsetMin = new Vector2(14, 0);
+            label.rectTransform.offsetMax = new Vector2(-14, 0);
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = Style.cardTextMinSize;
+            label.resizeTextMaxSize = Style.counterSize;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            return label;
+        }
+
         private void BuildHeader()
         {
             var style = Style;
@@ -173,14 +190,15 @@ namespace CaveGame.Cards
                 new Vector2(width, height));
 
             var task = CreateText(_safeArea, "Task", CardTexts.RoundTask, style.subtitleSize, FontStyle.Normal,
-                Ink(style.subtitleAlpha), TextAnchor.MiddleCenter, BodyFont);
+                Ink(style.subtitleAlpha), TextAnchor.MiddleCenter, NotebookFont);
             _task = task;
-            Place(task.rectTransform, new Vector2(0.5f, 1f), new Vector2(-480f, -style.subtitleTop), new Vector2(960f, 34f));
+            Place(task.rectTransform, new Vector2(0.5f, 1f), new Vector2(-480f, -style.subtitleTop), new Vector2(960f, 40f));
+            var rim = task.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color32(255, 247, 204, 210);
+            rim.effectDistance = new Vector2(1.5f, -1.5f);
 
-            _mistakes = CreateText(_safeArea, "Mistakes", CardTexts.MistakeCounter(0), style.counterSize, FontStyle.Normal,
-                Ink(style.counterAlpha), TextAnchor.MiddleLeft, BodyFont);
-            _pairs = CreateText(_safeArea, "Pairs", "", style.counterSize, FontStyle.Normal,
-                Ink(style.counterAlpha), TextAnchor.MiddleRight, BodyFont);
+            _mistakes = CreateCounter("Mistakes");
+            _pairs = CreateCounter("Pairs");
         }
 
         private void BuildSummary()
@@ -319,6 +337,8 @@ namespace CaveGame.Cards
             _underline.sizeDelta = new Vector2(width, _underline.sizeDelta.y);
             _underline.anchoredPosition = new Vector2(-width * .5f, _underline.anchoredPosition.y);
             _mistakes.text = _pairs.text = _message.text = "";
+            _mistakes.transform.parent.gameObject.SetActive(false);
+            _pairs.transform.parent.gameObject.SetActive(false);
             _round = null;
             _situation = null;
             StopAllCoroutines();
@@ -392,13 +412,19 @@ namespace CaveGame.Cards
         {
             _situation = _deck.Deal(catalog.entries, _random);
             _mistakes.text = CardTexts.MistakeCounter(0);
+            _mistakes.transform.parent.gameObject.SetActive(true);
+            var paper = CreateImage(_grid, "QuestionPaper", new Color32(255, 247, 216, 226));
+            paper.sprite = _art.hud?.pill;
+            paper.type = Image.Type.Sliced;
+            paper.raycastTarget = false;
+            PlaceSituation(paper.rectTransform, SituationLayout.Question);
             _question = CreateText(_grid, "Question", _situation.Question, Style.summaryTextSize,
-                FontStyle.Normal, Ink(1f), TextAnchor.MiddleCenter, BodyFont);
+                FontStyle.Normal, Ink(1f), TextAnchor.MiddleCenter, NotebookFont);
             _question.resizeTextForBestFit = true;
             _question.resizeTextMinSize = Style.cardTextMinSize;
             _question.resizeTextMaxSize = Style.summaryTextSize;
             _question.verticalOverflow = VerticalWrapMode.Truncate;
-            PlaceSituation(_question.rectTransform, SituationLayout.Question);
+            PlaceSituation(_question.rectTransform, SituationLayout.QuestionText);
             for (int i = 0; i < _situation.Options.Count; i++)
             {
                 int index = i;
@@ -450,11 +476,10 @@ namespace CaveGame.Cards
             _laidOutFor = screen;
             var style = Style;
 
-            float inset = CardGridLayout.HeaderInset(screen.x, style);
-            Place(_mistakes.rectTransform, new Vector2(0f, 1f), new Vector2(inset, -style.mistakesTop),
-                new Vector2(CounterWidth, CounterHeight));
-            Place(_pairs.rectTransform, new Vector2(1f, 1f), new Vector2(-inset - CounterWidth, -style.pairsTop),
-                new Vector2(CounterWidth, CounterHeight));
+            float inset = CardGridLayout.CounterInset(screen.x, style);
+            var size = new Vector2(CardGridLayout.CounterWidth, CounterHeight);
+            Place((RectTransform)_mistakes.transform.parent, Vector2.up, new Vector2(inset, -style.mistakesTop), size);
+            Place((RectTransform)_pairs.transform.parent, Vector2.one, new Vector2(-inset - size.x, -style.pairsTop), size);
 
             if (_mode == Mode.Situation)
             {
@@ -531,6 +556,8 @@ namespace CaveGame.Cards
 
         private void RefreshCounters()
         {
+            _mistakes.transform.parent.gameObject.SetActive(true);
+            _pairs.transform.parent.gameObject.SetActive(true);
             int mistakes = _round != null ? _round.MistakeCount : 0;
             int total = _round != null ? _round.Left.Count : 0;
             int found = _round != null ? total - _round.RemainingPairs : 0;

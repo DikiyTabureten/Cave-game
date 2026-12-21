@@ -16,21 +16,21 @@ namespace CaveGame.Cards
         public Color ink = new Color32(0x2E, 0x28, 0x1D, 0xFF);
 
         [Tooltip("Прозрачность подзаголовка-задания.")]
-        [Range(0f, 1f)] public float subtitleAlpha = 0.7f;
+        [Range(0f, 1f)] public float subtitleAlpha = 1f;
 
         [Tooltip("Прозрачность счётчиков «Ошибки» и «Пары».")]
-        [Range(0f, 1f)] public float counterAlpha = 0.75f;
+        [Range(0f, 1f)] public float counterAlpha = 1f;
 
         [Tooltip("Подчёркивание заголовка.")]
         public Color underline = new Color32(0xC0, 0x39, 0x2B, 0x99);
 
         [Header("Шрифты, размер при высоте 1080")]
         public int titleSize = 52;
-        public int subtitleSize = 24;
+        public int subtitleSize = 28;
         public int cardTextSize = 27;
         [Tooltip("Если название не влезает в 3 строки, шрифт уменьшается до этого размера.")]
         public int cardTextMinSize = 20;
-        public int counterSize = 24;
+        public int counterSize = 28;
         public int buttonSize = 28;
         [Tooltip("Строка «N ошибок» на экране итога.")]
         public int summaryTextSize = 32;

@@ -24,14 +24,14 @@ MonoBehaviour:
   stampWrong: {fileID: 21300000, guid: 2c4bf667698eee64d9f6502840a88483, type: 3}
   cards:
     ink: {r: 0.18039216, g: 0.15686275, b: 0.11372549, a: 1}
-    subtitleAlpha: 0.7
-    counterAlpha: 0.75
+    subtitleAlpha: 1
+    counterAlpha: 1
     underline: {r: 0.7529412, g: 0.22352941, b: 0.16862746, a: 0.6}
     titleSize: 52
-    subtitleSize: 24
+    subtitleSize: 28
     cardTextSize: 27
     cardTextMinSize: 20
-    counterSize: 24
+    counterSize: 28
     buttonSize: 28
     summaryTextSize: 32
     titleTop: 120

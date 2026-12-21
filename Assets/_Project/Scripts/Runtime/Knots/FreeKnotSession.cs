@@ -69,6 +69,8 @@ namespace CaveGame
         public bool GeometryError { get; private set; }
         private readonly List<bool> _manual = new List<bool>();
         private readonly Stack<int> _corrections = new Stack<int>();
+        private readonly List<int> _originalErrors = new List<int>();
+        public int ErrorNumber(int crossing) => _originalErrors.IndexOf(crossing) + 1;
         public int Focus { get; private set; } = -1;
         public bool Reviewing => Focus >= 0;
         // Результат уже подсчитан, но разбор открывается только по запросу игрока.
@@ -139,7 +141,7 @@ namespace CaveGame
             get
             {
                 if (Failed) return "";
-                if (Reviewing) return $"Осталось исправить {ErrorsLeft}. Стрелка указывает на выбранный перехлёст. Нажми «Над» или «Под».";
+                if (Reviewing) return $"Осталось исправить {ErrorsLeft}. Выбери номер или перехлёст и нажми «Над» или «Под».";
                 if (Completed) return "Узел проверен. Затягиваем верёвку…";
                 if (HasError) return _error;
                 if (Waiting) return "Как провести конец? Выбери «Над» или «Под», затем снова возьми конец.";
@@ -420,6 +422,7 @@ namespace CaveGame
         private void ClearReview()
         {
             _corrections.Clear();
+            _originalErrors.Clear();
             Focus = -1;
             ManualCount = ErrorsLeft = 0;
             Accuracy = null;
@@ -431,6 +434,7 @@ namespace CaveGame
             {
                 if (_manual[i]) ManualCount++;
                 if (!IsWrong(i)) continue;
+                _originalErrors.Add(i);
                 ErrorsLeft++;
             }
             // Оценка фиксируется до первого исправления. Автовыбор всегда верен.

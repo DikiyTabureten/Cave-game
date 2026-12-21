@@ -151,6 +151,7 @@ namespace CaveGame.Tests
                 Assert.IsTrue(game.Failed);
                 game.BeginReview();
                 Assert.IsFalse(game.Failed);
+                Assert.AreEqual(1, game.ErrorNumber(game.Focus));
                 Assert.IsTrue(game.Reviewing, knot.name);
                 Assert.IsFalse(game.Grab(game.End));
                 Assert.AreEqual(game.Crossings.Count, game.ErrorsLeft);
@@ -158,6 +159,7 @@ namespace CaveGame.Tests
                 var end = game.End;
                 game.NextError();
                 Assert.AreEqual(1, game.Focus);
+                Assert.AreEqual(2, game.ErrorNumber(game.Focus));
                 game.FocusAt(game.Crossings[0].Position);
                 Assert.AreEqual(0, game.Focus);
                 game.Choose(game.Crossings[0].Over);
@@ -240,12 +242,52 @@ namespace CaveGame.Tests
             game.BeginReview();
             game.Choose(true);
             Assert.AreEqual(3, game.ErrorsLeft);
+            Assert.AreEqual(2, game.ErrorNumber(game.Focus));
             game.Undo();
             Assert.AreEqual(4, game.ErrorsLeft);
             Assert.AreEqual(0, game.Focus);
+            Assert.AreEqual(1, game.ErrorNumber(game.Focus));
             game.Undo();
             Assert.IsFalse(game.Reviewing);
+            Assert.AreEqual(0, game.ErrorNumber(0));
             Assert.IsNull(game.Accuracy);
+        }
+
+        [Test]
+        public void SelectingAnotherVisibleErrorKeepsTheSameLabelOrder()
+        {
+            var wrong = new[] { 1, 4, 6, 8, 11 };
+            foreach (int i in new[] { 1, 4, 6 })
+                Assert.AreEqual(0, ReviewLayout.Start(wrong, i));
+            Assert.AreEqual(3, ReviewLayout.Start(wrong, 8));
+            Assert.AreEqual(3, ReviewLayout.Start(wrong, 11));
+        }
+
+        [Test]
+        public void ReviewLabelsStayOnPaperAndAvoidTheHudAndEachOther()
+        {
+            var sheet = new Rect(0, 0, 1100, 720);
+            var occupied = new System.Collections.Generic.List<Rect>
+            {
+                new Rect(0, 560, 630, 160), new Rect(0, 0, 1100, 120)
+            };
+            foreach (var hit in new[] { new Vector2(505, 390), new Vector2(527, 400), new Vector2(10, 178) })
+            {
+                Assert.IsTrue(ReviewLayout.TryPlace(hit, sheet, occupied, new[] { hit }, out var label));
+                Assert.IsTrue(sheet.Contains(label.center));
+                Assert.IsFalse(label.Contains(hit));
+                Assert.IsFalse(occupied.Any(r => r.Overlaps(label)));
+                occupied.Add(label);
+            }
+            Assert.IsFalse(ReviewLayout.TryPlace(sheet.center, sheet, new[] { sheet },
+                new Vector2[0], out _));
+        }
+
+        [Test]
+        public void ReviewArtworkAndCyrillicAreIncluded()
+        {
+            Assert.IsNotNull(Resources.Load<Texture2D>("ReviewEcho"));
+            Assert.IsTrue(Resources.Load<Font>("Caveat").HasCharacter('Э'));
         }
 
         [Test]

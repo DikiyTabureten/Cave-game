@@ -194,6 +194,7 @@ namespace CaveGame
             HandleInput();
             Render();
             _hud.Tick(Time.unscaledDeltaTime);
+            _freeView?.LayoutReview(targetCamera, _sheet, _panels);
 
             if (_ink != null)
             {

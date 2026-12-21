@@ -29,12 +29,13 @@ namespace CaveGame
         public event System.Action SettingsChanged;
         public event System.Action RetryRequested;
         private readonly KnotFailureDialog _failure;
-        private LineRenderer _arrow, _arrowHalo;
+        private LineRenderer _ring, _halo;
+        private float _radius;
+        private ReviewNotes _notes;
         private readonly Button _over, _under, _undo;
         private readonly Text _status;
         private readonly Button _nextError;
         private readonly List<Button> _switches = new List<Button>(2);
-        private readonly List<LineRenderer> _rings = new List<LineRenderer>();
         private readonly Transform _strands;
         private readonly List<LineRenderer> _lines = new List<LineRenderer>();
         private float _tension;
@@ -180,8 +181,8 @@ namespace CaveGame
         {
             if (!_game.Completed) _tension = 0f;
             if (Tightened) return;
-            foreach (var ring in _rings) ring.enabled = false;
-            if (_arrow != null) _arrow.enabled = _arrowHalo.enabled = false;
+            if (_ring != null) _ring.enabled = _halo.enabled = false;
+            if (!_game.Reviewing) _notes?.Hide();
             _buffer.Clear();
             for (int i = 0; i < _game.Points.Count; i++) _buffer.Add(_game.Points[i]);
             if (_game.Return == null && _buffer[_buffer.Count - 1] != _game.End) _buffer.Add(_game.End);
@@ -293,65 +294,40 @@ namespace CaveGame
             Tint(_under, false);
             _status.color = new Color32(164, 41, 29, 255);
             _status.text = _game.HasError ? "Этот слой уже выбран" :
-                $"Перехлёст №{_game.Focus + 1}\nСейчас {(over ? "над" : "под")}";
-            int used = 0;
-            for (int i = 0; i < _game.Crossings.Count; i++)
+                $"Ошибка №{_game.ErrorNumber(_game.Focus)}\nСейчас {(over ? "над" : "под")}";
+            // Только выбранная точка получает кольцо. На плотных витках круги не сливаются.
+            if (_ring == null)
             {
-                if (!_game.IsWrong(i)) continue;
-                if (used == _rings.Count)
-                {
-                    _rings.Add(Mark("ReviewHalo", true));
-                    _rings.Add(Mark("ReviewRing", true));
-                }
-                bool focused = i == _game.Focus;
-                Vector2 center = _game.Crossings[i].Position;
-                float px = 1f / pixelsPerUnit;
-                float radius = Mathf.Max(_settings.ropeWidth * 1.45f, 19f * px) * (focused ? 1.26f : 1f);
-                int order = KnotSorting.OverlayOrder + (focused ? 2 : 0);
-                var halo = _rings[used++];
-                var ring = _rings[used++];
-                var red = focused ? new Color32(193, 13, 49, 255) : new Color32(117, 17, 47, 255);
-                DrawMark(halo, center, (focused ? 13 : 9) * px, Color.white, order);
-                DrawMark(ring, center, (focused ? 7 : 4) * px, red, order + 1);
-                for (int j = 0; j < 40; j++)
-                {
-                    float angle = j * Mathf.PI / 20;
-                    var point = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * radius;
-                    halo.SetPosition(j, point);
-                    ring.SetPosition(j, point);
-                }
-                if (!focused) continue;
-                if (_arrow == null)
-                {
-                    _arrowHalo = Mark("ArrowHalo", false);
-                    _arrow = Mark("ReviewArrow", false);
-                }
-                var tip = center + Vector2.up * (radius + 12 * px);
-                DrawMark(_arrowHalo, tip, 15 * px, Color.white, order + 2);
-                DrawMark(_arrow, tip, 9 * px, red, order + 3);
-                _arrow.SetPosition(0, new Vector3(-15, 15) * px);
-                _arrow.SetPosition(1, Vector3.zero);
-                _arrow.SetPosition(2, new Vector3(15, 15) * px);
-                for (int j = 0; j < 3; j++) _arrowHalo.SetPosition(j, _arrow.GetPosition(j));
+                _halo = MakeRing("ReviewHalo", Color.white, KnotSorting.OverlayOrder);
+                _ring = MakeRing("ReviewRing", new Color32(185, 21, 44, 255), KnotSorting.OverlayOrder + 1);
+            }
+            _halo.enabled = _ring.enabled = true;
+            _halo.transform.localPosition = _ring.transform.localPosition = _game.Crossings[_game.Focus].Position;
+            _halo.widthMultiplier = 13 / pixelsPerUnit;
+            _ring.widthMultiplier = 7 / pixelsPerUnit;
+            _radius = Mathf.Max(_settings.ropeWidth * 1.8f, 27 / pixelsPerUnit);
+            for (int j = 0; j < 40; j++)
+            {
+                float angle = j * Mathf.PI / 20;
+                var point = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * _radius;
+                _halo.SetPosition(j, point);
+                _ring.SetPosition(j, point);
             }
         }
 
-        private LineRenderer Mark(string name, bool circle)
+        private LineRenderer MakeRing(string name, Color color, int order)
         {
-            var line = LineFactory.Create(_strands.parent, name, _rope.sharedMaterial, .05f, Color.white,
-                KnotSorting.OverlayOrder);
-            line.loop = circle;
-            line.positionCount = circle ? 40 : 3;
+            var line = LineFactory.Create(_strands.parent, name, _rope.sharedMaterial, .05f, color, order);
+            line.loop = true;
+            line.positionCount = 40;
             return line;
         }
 
-        private static void DrawMark(LineRenderer line, Vector2 center, float width, Color color, int order)
+        internal void LayoutReview(Camera camera, Rect sheet, Rect[] panels)
         {
-            line.enabled = true;
-            line.transform.localPosition = center;
-            line.widthMultiplier = width;
-            line.sortingOrder = order;
-            LineFactory.SetColor(line, color);
+            if (!_game.Reviewing) return;
+            if (_notes == null) _notes = new ReviewNotes((RectTransform)_bar.parent, _strands.parent, _game);
+            _notes.Layout(camera, sheet, panels, _radius * camera.pixelHeight / (2 * camera.orthographicSize));
         }
 
         // Единое поле смещения для обеих ветвей, обводок и верхних слоёв.

@@ -47,7 +47,13 @@ namespace CaveGame
             new Vector2(673, 698), new Vector2(224, 716)
         };
         private string LessonTitle(int i) => _cards[i].knotId == "clove-loops" ? "Стремя петлями" : _cards[i].Title;
-        private Vector2[] Trail => Chapter == HikeChapter.Vertical ? VerticalTrail :
+        private static readonly Vector2[] LakeTrail =
+        {
+            new Vector2(253, 367), new Vector2(711, 392),
+            new Vector2(815, 700), new Vector2(319, 677)
+        };
+        private Vector2[] Trail => Chapter == HikeChapter.Lake ? LakeTrail :
+            Chapter == HikeChapter.Vertical ? VerticalTrail :
             Chapter == HikeChapter.Cave ? CaveTrail :
             Chapter == HikeChapter.River ? RiverTrail : CampTrail;
         private readonly ArtStyleSettings _art;
@@ -206,7 +212,7 @@ namespace CaveGame
             for (int i = 0; i < Trail.Length; i++) Node(i);
             bool final = _progress.Next == _cards.Length;
             // Оставляем видимым снаряжение на уступе справа.
-            bool compact = Chapter == HikeChapter.Vertical;
+            bool compact = Chapter == HikeChapter.Vertical || Chapter == HikeChapter.Lake;
             float buttonX = compact ? 790 : 1350;
             Box("Route", 84, 904, buttonX + 486 - 84, 134, Dark);
             string caption = _progress.Finished ? "Нашивка получена" : final ? "Испытание главы" : $"Урок {_progress.Next+1} из {_cards.Length}";
@@ -290,7 +296,8 @@ namespace CaveGame
             ActionButton("Map", "К карте", 91, 55, 215, ShowMap, false, 80);
             Label($"ИСПЫТАНИЕ    /    {_progress.Solved+1} ИЗ {_cards.Length}", 352, 58, 670, 73, 33, Gold);
             bool visual = Chapter == HikeChapter.Vertical;
-            int offset = visual ? 48 : 0;
+            bool stacked = _cards.Length == 3;
+            int offset = visual ? 48 : stacked ? 84 : 0;
             if (visual)
             {
                 Label(Chapter.FinalTitle, 95, 132, 1100, 88, 70, Cream, true);
@@ -315,8 +322,9 @@ namespace CaveGame
             for (int i = 0; i < _cards.Length; i++)
             {
                 int choice = i;
-                options[i] = ActionButton("Answer" + i, LessonTitle(i), 100 + i%2*510, 518 + offset + i/2*106,
-                    488, () =>
+                int x = stacked ? 100 : 100 + i%2*510;
+                int y = stacked ? 506 + i*102 : 518 + offset + i/2*106;
+                options[i] = ActionButton("Answer" + i, LessonTitle(i), x, y, stacked ? 998 : 488, () =>
                     {
                         if (resolved) return;
                         if (!_progress.Answer(choice))

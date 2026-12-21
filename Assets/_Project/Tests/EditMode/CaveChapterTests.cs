@@ -36,7 +36,7 @@ namespace CaveGame.Tests
             Assert.AreSame(HikeChapter.Vertical, HikeChapter.Cave.Next);
             Assert.AreEqual("CaveGame.BaseCamp.v1", HikeChapter.Camp.SaveKey);
             Assert.AreEqual("CaveGame.RiverCrossing.v1", HikeChapter.River.SaveKey);
-            Assert.AreEqual(4, HikeChapter.All.Select(c => c.SaveKey).Distinct().Count());
+            Assert.AreEqual(HikeChapter.All.Count, HikeChapter.All.Select(c => c.SaveKey).Distinct().Count());
         }
 
         [Test]
@@ -58,15 +58,37 @@ namespace CaveGame.Tests
                 HikeChapter.Vertical.Lessons.Select(l => l.Id));
         }
 
+        [Test]
+        public void LakeOpensAfterVerticalFinalAndCompletesTheCatalog()
+        {
+            var history = new[] { new CampProgress(0x90999), new CampProgress(0x9999, HikeChapter.River),
+                new CampProgress(0x9999, HikeChapter.Cave), new CampProgress(0x1111, HikeChapter.Vertical) };
+            var hall = history[3];
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.AreSame(HikeChapter.Vertical, HikeChapter.Unlocked(history));
+                Assert.IsTrue(hall.Answer(hall.Question));
+            }
+            Assert.AreSame(HikeChapter.Lake, HikeChapter.Unlocked(history));
+            Assert.AreSame(HikeChapter.Lake, HikeChapter.Vertical.Next);
+            Assert.AreSame(HikeChapter.Vertical, HikeChapter.Lake.Previous);
+            CollectionAssert.AreEqual(new[] { "counter-figure-eight", "grapevine", "figure-nine" },
+                HikeChapter.Lake.Lessons.Select(l => l.Id));
+            var cards = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath);
+            CollectionAssert.AreEquivalent(cards.entries.Where(c => c.IsPlayable).Select(c => c.knotId),
+                HikeChapter.All.SelectMany(c => c.Lessons).Select(l => l.Id));
+        }
+
         [TestCase(3)]
         [TestCase(4)]
+        [TestCase(5)]
         public void CaveChaptersHavePlayableKnotsAndRestoreEveryQuizStep(int number)
         {
             var chapter = HikeChapter.All.Single(c => c.Number == number);
             var cards = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath);
             var catalog = AssetDatabase.LoadAssetAtPath<KnotCatalog>(KnotCatalogBuilder.AssetPath);
             Assert.NotNull(Resources.Load<Texture2D>(chapter.Background));
-            Assert.AreEqual(16, HikeChapter.All.SelectMany(c => c.Lessons).Select(l => l.Id).Distinct().Count());
+            int count = chapter.Lessons.Count;
             var progress = new CampProgress(0, chapter);
             for (int i = 0; i < chapter.Lessons.Count; i++)
             {
@@ -88,18 +110,18 @@ namespace CaveGame.Tests
                 progress.Complete(i, KnotMode.Training);
                 progress = new CampProgress(progress.Data, chapter);
             }
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < count; i++)
             {
                 int answer = progress.Question;
-                Assert.IsFalse(progress.Answer((answer + 1) % 4));
+                Assert.IsFalse(progress.Answer((answer + 1) % count));
                 Assert.IsTrue(progress.Answer(answer));
                 progress = new CampProgress(progress.Data, chapter);
                 Assert.AreEqual(i + 1, progress.Solved);
             }
             Assert.IsTrue(progress.Finished);
-            Assert.AreEqual(4, progress.TotalStars);
-            for (int i = 0; i < 4; i++) progress.Complete(i, KnotMode.SelfCheck, true, false);
-            Assert.AreEqual(12, new CampProgress(progress.Data, chapter).TotalStars);
+            Assert.AreEqual(count, progress.TotalStars);
+            for (int i = 0; i < count; i++) progress.Complete(i, KnotMode.SelfCheck, true, false);
+            Assert.AreEqual(count * 3, new CampProgress(progress.Data, chapter).TotalStars);
         }
     }
 }

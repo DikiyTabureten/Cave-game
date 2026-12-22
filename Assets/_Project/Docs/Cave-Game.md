@@ -76,6 +76,8 @@ Cave Game — бесплатный русскоязычный тренажёр �
 
 ### Прогресс и совместимость
 
+При наличии сохранения в главном меню доступна кнопка «Сбросить прогресс». «Удалить прогресс» стирает ключи всех пяти глав и отметку о знакомстве с Эхо. Следующий поход начинается со знакомства. «Отмена» и «Назад» возвращают в меню без записи. Настройки свободной тренировки сохраняются.
+
 [CampProgress, CampSave и HikeProgress](../Scripts/Runtime/Menu/CampProgress.cs) отвечают за одну главу, запись в `PlayerPrefs` и сводку по доступным главам. Первая незавершённая глава ограничивает доступ. Результаты более поздних закрытых глав в сумму не входят.
 
 Ключи по порядку маршрута — `CaveGame.BaseCamp.v1`, `CaveGame.RiverCrossing.v1`, `CaveGame.CaveEntrance.v1`, `CaveGame.VerticalHall.v1`, `CaveGame.UndergroundLake.v1`. Каждый урок занимает четыре бита целого числа. Флаги `1 / 2 / 4 / 8` соответствуют пошаговой вязке, ручным слоям, самостоятельной вязке без помощи и ответу в испытании. В лагере сохранены ячейки `0, 1, 2, 4`. Пропуск ячейки 3 нужен для совместимости. При изменении состава глав проверять `Slots` и порядок вопросов `Order` на старых сохранениях.
@@ -84,7 +86,7 @@ Cave Game — бесплатный русскоязычный тренажёр �
 
 ## Проверка изменений
 
-В Unity прошли **838 из 838 EditMode-тестов**. [EchoIntroTests](../Tests/EditMode/EchoIntroTests.cs) проверяют знакомство и условие первой звезды. [EchoPracticeTests](../Tests/EditMode/EchoPracticeTests.cs) проверяют показ петли, отмену, пропуск и завершение восьмёрки с исправлением и без него.
+В Unity прошли **839 из 839 EditMode-тестов**. [EchoIntroTests](../Tests/EditMode/EchoIntroTests.cs) проверяют знакомство и условие первой звезды. [EchoPracticeTests](../Tests/EditMode/EchoPracticeTests.cs) проверяют показ петли, отмену, пропуск и завершение восьмёрки с исправлением и без него.
 
 - [HikeMapTests](../Tests/EditMode/HikeMapTests.cs), [CaveChapterTests](../Tests/EditMode/CaveChapterTests.cs) и [CampProgressTests](../Tests/EditMode/CampProgressTests.cs) проверяют сводку, доступность уроков, восстановление прогресса и звёзды.
 - [FreeKnotTests](../Tests/EditMode/FreeKnotTests.cs), [VectorRopeTests](../Tests/EditMode/VectorRopeTests.cs) и [CardScreenTests](../Tests/EditMode/CardScreenTests.cs) покрывают механику, отрисовку и карточки.

@@ -6,11 +6,9 @@ namespace CaveGame
 {
     internal sealed partial class CampMenu
     {
-        private const string IntroKey = "CaveGame.EchoIntro.v1";
-
         private void StartHike()
         {
-            if (EchoIntro.ShouldStart(_progress, PlayerPrefs.HasKey(IntroKey))) MeetEcho();
+            if (EchoIntro.ShouldStart(_progress, PlayerPrefs.HasKey(HikeProgress.IntroKey))) MeetEcho();
             else ShowOverview();
         }
 
@@ -24,9 +22,9 @@ namespace CaveGame
         {
             if (page == EchoIntro.Page.Lesson)
             {
-                if (EchoIntro.ShouldStart(_progress, PlayerPrefs.HasKey(IntroKey)))
+                if (EchoIntro.ShouldStart(_progress, PlayerPrefs.HasKey(HikeProgress.IntroKey)))
                 {
-                    PlayerPrefs.SetInt(IntroKey, 1);
+                    PlayerPrefs.SetInt(HikeProgress.IntroKey, 1);
                     PlayerPrefs.Save();
                 }
                 OpenCampLesson(0);

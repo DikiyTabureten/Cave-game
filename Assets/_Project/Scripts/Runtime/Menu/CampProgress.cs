@@ -102,6 +102,14 @@ namespace CaveGame
     // Снимок для общей карты. Считаем только доступные главы, включая текущую.
     public sealed class HikeProgress
     {
+        internal const string IntroKey = "CaveGame.EchoIntro.v1";
+
+        public static void ResetSave(System.Action<string> deleteKey)
+        {
+            foreach (var chapter in HikeChapter.All) deleteKey(chapter.SaveKey);
+            deleteKey(IntroKey);
+        }
+
         private readonly CampProgress[] _chapters;
         public HikeChapter Current { get; }
         public int Knots { get; }

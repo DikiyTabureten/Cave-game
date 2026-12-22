@@ -9,6 +9,26 @@ namespace CaveGame.Tests
     public class CampProgressTests
     {
         [Test]
+        public void ResetClearsEveryChapterAndIntroButKeepsTrainingSettings()
+        {
+            var saved = HikeChapter.All.ToDictionary(c => c.SaveKey, c => 1);
+            saved["CaveGame.EchoIntro.v1"] = 1;
+            saved["CaveGame.FreeFigureEight.ShowGuide"] = 1;
+            saved["CaveGame.FreeFigureEight.AutoLayer"] = 1;
+            saved["Other"] = 7;
+
+            HikeProgress.ResetSave(key => saved.Remove(key));
+
+            CollectionAssert.AreEquivalent(new[] { "CaveGame.FreeFigureEight.ShowGuide",
+                "CaveGame.FreeFigureEight.AutoLayer", "Other" }, saved.Keys);
+            var map = new HikeProgress(c => new CampProgress(saved.TryGetValue(c.SaveKey, out int data) ? data : 0, c));
+            Assert.AreSame(HikeChapter.Camp, map.Current);
+            Assert.AreEqual(0, map.Knots);
+            Assert.AreEqual(0, map.Stars);
+            Assert.True(EchoIntro.ShouldStart(new CampProgress(), saved.ContainsKey("CaveGame.EchoIntro.v1")));
+        }
+
+        [Test]
         public void FourDistinctLessonsHavePlayableCardsAndBothModes()
         {
             var cards = AssetDatabase.LoadAssetAtPath<KnotCardCatalog>(KnotCardImageRenderer.CardCatalogPath);

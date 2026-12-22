@@ -11,7 +11,7 @@ namespace CaveGame
     /// <summary>Навигация по главам похода. Вязка открывается в общей сцене, тренировка сохраняет свою вкладку.</summary>
     internal sealed partial class CampMenu
     {
-        private enum Page { Home, Training, Overview, Map, Lesson, Storm, Finish, Intro, FirstStar }
+        private enum Page { Home, Training, Overview, Map, Lesson, Storm, Finish, Intro, FirstStar, ResetSave }
         private static readonly Color Gold = new Color32(249, 183, 65, 255);
         private static readonly Color Cream = new Color32(255, 242, 211, 255);
         private static readonly Color Ink = new Color32(26, 34, 39, 255);
@@ -167,11 +167,31 @@ namespace CaveGame
             var hike = ActionButton("Hike", start, 135, 568, 587, StartHike, true, 116);
             ActionButton("Training", "Свободная тренировка", 135, 704, 587, Training, false, 116);
             bool ready = _cards.All(c => c != null && c.IsPlayable && c.knot != null);
-            if (ready && !EchoIntro.ShouldStart(_progress, PlayerPrefs.HasKey(IntroKey)))
+            if (ready && !EchoIntro.ShouldStart(_progress, PlayerPrefs.HasKey(HikeProgress.IntroKey)))
                 ActionButton("ReplayEcho", "Знакомство с Эхо", 135, 937, 587, MeetEcho, false, 90);
+            if (PlayerPrefs.HasKey(HikeProgress.IntroKey) || HikeChapter.All.Any(c => PlayerPrefs.HasKey(c.SaveKey)))
+                ActionButton("ResetSave", "Сбросить прогресс", 1345, 937, 460, AskReset, false, 90);
             hike.interactable = ready;
             Label(ready ? $"{Chapter.Name}   /   {_progress.Next} из {_cards.Length} уроков" : "Не все карточки главы доступны",
                 140, 852, 800, 54, 31, Cream);
+        }
+
+        private void AskReset()
+        {
+            Open(Page.ResetSave);
+            Box("Confirmation", 370, 245, 1180, 590, Dark);
+            Label("Сбросить прогресс похода?", 430, 290, 1060, 96, 59, Cream, true);
+            Label("Все пройденные уроки, звёзды и нашивки будут удалены без возможности восстановления.",
+                430, 399, 1060, 110, 38, Cream);
+            Label("Поход начнётся со знакомства с Эхо. Настройки свободной тренировки сохранятся.",
+                430, 523, 1060, 104, 34, Muted);
+            ActionButton("CancelReset", "Отмена", 430, 676, 490, Home, true);
+            ActionButton("ConfirmReset", "Удалить прогресс", 975, 676, 515, () =>
+            {
+                HikeProgress.ResetSave(PlayerPrefs.DeleteKey);
+                PlayerPrefs.Save();
+                Home();
+            });
         }
 
         public void Training() => Open(Page.Training);
@@ -179,7 +199,7 @@ namespace CaveGame
         public bool Back()
         {
             if (_current == Page.Home) return false;
-            if (_current == Page.Training || _current == Page.Overview || _current == Page.Intro) Home();
+            if (_current == Page.Training || _current == Page.Overview || _current == Page.Intro || _current == Page.ResetSave) Home();
             else if (_current == Page.FirstStar) ShowChapter(HikeChapter.Camp);
             else if (_current == Page.Map) ShowOverview();
             else ShowMap();

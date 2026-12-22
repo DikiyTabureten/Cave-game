@@ -22,14 +22,16 @@ namespace CaveGame
         {
             mesh.Clear();
             var rect = rectTransform.rect;
-            int count = star ? 10 : 48;
+            bool pill = !star && rect.width > rect.height;
+            int count = star ? 10 : pill ? 50 : 48;
             float radius = Mathf.Min(rect.width, rect.height) * .5f;
             mesh.AddVert(rect.center, color, Vector2.zero);
             for (int i = 0; i < count; i++)
             {
-                float a = 2 * Mathf.PI * i / count;
+                float a = pill ? Mathf.PI * ((i % 25) / 24f + i / 25) : 2 * Mathf.PI * i / count;
                 float r = star && i % 2 == 1 ? radius * .48f : radius;
-                mesh.AddVert(rect.center + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r, color, Vector2.zero);
+                float shift = pill ? (rect.width - rect.height) * (i < 25 ? .5f : -.5f) : 0;
+                mesh.AddVert(rect.center + Vector2.right * shift + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r, color, Vector2.zero);
             }
             for (int i = 0; i < count; i++) mesh.AddTriangle(0, i + 1, (i + 1) % count + 1);
         }

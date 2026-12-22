@@ -9,9 +9,9 @@ using static CaveGame.UiFactory;
 namespace CaveGame
 {
     /// <summary>Навигация по главам похода. Вязка открывается в общей сцене, тренировка сохраняет свою вкладку.</summary>
-    internal sealed class CampMenu
+    internal sealed partial class CampMenu
     {
-        private enum Page { Home, Training, Map, Lesson, Storm, Finish }
+        private enum Page { Home, Training, Overview, Map, Lesson, Storm, Finish }
         private static readonly Color Gold = new Color32(249, 183, 65, 255);
         private static readonly Color Cream = new Color32(255, 242, 211, 255);
         private static readonly Color Ink = new Color32(26, 34, 39, 255);
@@ -164,7 +164,7 @@ namespace CaveGame
             Box("Rule", 135, 393, 126, 6, Gold);
             Label("Узлы, которые держат", 135, 416, 840, 78, 48, Cream);
             var start = _progress.Finished ? "Карта похода" : _progress.Next > 0 || Chapter.Number > 1 ? "Продолжить поход" : "Начать поход";
-            var hike = ActionButton("Hike", start, 135, 568, 587, ShowMap, true, 116);
+            var hike = ActionButton("Hike", start, 135, 568, 587, ShowOverview, true, 116);
             ActionButton("Training", "Свободная тренировка", 135, 704, 587, Training, false, 116);
             bool ready = _cards.All(c => c != null && c.IsPlayable && c.knot != null);
             hike.interactable = ready;
@@ -177,7 +177,8 @@ namespace CaveGame
         public bool Back()
         {
             if (_current == Page.Home) return false;
-            if (_current == Page.Training || _current == Page.Map) Home();
+            if (_current == Page.Training || _current == Page.Overview) Home();
+            else if (_current == Page.Map) ShowOverview();
             else ShowMap();
             return true;
         }
@@ -185,7 +186,7 @@ namespace CaveGame
         public void ShowMap()
         {
             Open(Page.Map);
-            ActionButton("Home", "Главная", 92, 54, 216, Home, false, 81);
+            ActionButton("Overview", "Все главы", 92, 54, 216, ShowOverview, false, 81);
             Label($"ГЛАВА  {Chapter.Number:00}", 340, 60, 176, 68, 32, Gold);
             if (Chapter.Previous != null)
                 ActionButton("PreviousChapter", Chapter.Previous.Direction, 526, 54, 220,
@@ -368,7 +369,7 @@ namespace CaveGame
             ActionButton("Map", "К карте", 109, 813, 419, ShowMap);
             if (Chapter.Next != null)
                 ActionButton("NextChapter", Chapter.Next.Direction, 564, 813, 419, () => ShowChapter(Chapter.Next), true);
-            else ActionButton("Home", "Главная", 564, 813, 419, Home, true);
+            else ActionButton("Overview", "Карта похода", 564, 813, 419, ShowOverview, true);
         }
     }
 }

@@ -99,6 +99,33 @@ namespace CaveGame
         }
     }
 
+    // Снимок для общей карты. Считаем только доступные главы, включая текущую.
+    public sealed class HikeProgress
+    {
+        private readonly CampProgress[] _chapters;
+        public HikeChapter Current { get; }
+        public int Knots { get; }
+        public int Total { get; }
+        public int Stars { get; }
+
+        public HikeProgress(System.Func<HikeChapter, CampProgress> load)
+        {
+            _chapters = HikeChapter.All.Select(load).ToArray();
+            var last = HikeChapter.Unlocked(_chapters);
+            Current = _chapters[last.Number - 1].Finished ? null : last;
+            foreach (var progress in _chapters)
+            {
+                Total += progress.Chapter.Lessons.Count;
+                if (!CanOpen(progress.Chapter)) continue;
+                Knots += progress.Next;
+                Stars += progress.TotalStars;
+            }
+        }
+
+        public bool CanOpen(HikeChapter chapter) => Current == null || chapter.Number <= Current.Number;
+        public int StarsFor(HikeChapter chapter) => CanOpen(chapter) ? _chapters[chapter.Number - 1].TotalStars : 0;
+    }
+
     internal static class CampSave
     {
         public static HikeChapter Latest() => HikeChapter.Unlocked(HikeChapter.All.Select(Load).ToArray());

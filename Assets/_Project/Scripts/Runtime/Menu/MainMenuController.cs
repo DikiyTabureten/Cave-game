@@ -68,11 +68,13 @@ namespace CaveGame
             bool returning = KnotSelection.Navigator != null;
             int? lesson = KnotSelection.CampLesson;
             var chapter = KnotSelection.Chapter;
+            bool firstStar = KnotSelection.ShowFirstStar;
             if (lesson.HasValue) KnotSelection.Reset();
             if (cards != null && cards.Catalog != null)
             {
                 _camp = new CampMenu(transform, cards.Catalog, cards.Art, _training);
-                if (lesson.HasValue) _camp.ShowChapter(chapter);
+                if (firstStar) _camp.FirstStar();
+                else if (lesson.HasValue) _camp.ShowChapter(chapter);
                 else if (returning) _camp.Training();
                 else _camp.Home();
             }

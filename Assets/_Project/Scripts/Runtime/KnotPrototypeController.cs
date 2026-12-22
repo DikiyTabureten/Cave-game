@@ -406,6 +406,8 @@ namespace CaveGame
         {
             if (!(KnotSelection.CampLesson is int lesson)) return;
             var progress = CampSave.Load(KnotSelection.Chapter);
+            if (EchoIntro.FirstStar(progress, lesson, KnotSelection.Mode))
+                KnotSelection.ShowFirstStar = true;
             bool manual = _free != null && _free.ManualCount == _free.Crossings.Count;
             progress.Complete(lesson, KnotSelection.Mode, manual, _usedGuide);
             CampSave.Write(progress);

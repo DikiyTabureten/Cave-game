@@ -15,24 +15,35 @@ namespace CaveGame
 
         private void ShowOverview() => DrawOverview(new HikeProgress(CampSave.Load));
 
-        private void DrawOverview(HikeProgress progress)
+        private void Panorama(string resource)
         {
-            Open(Page.Overview);
             // Фон и метки вписаны в одну рамку макета даже на экранах другого формата.
             _background.texture = Texture2D.blackTexture;
             _page.sizeDelta = new Vector2(1600, 900);
             _page.localScale = Vector3.one * (ReferenceResolution.x / _page.sizeDelta.x);
             var art = new GameObject("Panorama", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
             art.transform.SetParent(_page, false);
-            art.texture = Resources.Load<Texture2D>("HikeMap");
+            art.texture = Resources.Load<Texture2D>(resource);
             art.raycastTarget = false;
             Place(art.rectTransform, Vector2.up, Vector2.zero, _page.sizeDelta);
 
+        }
+
+        private HikeTrail MapTrail(int reached)
+        {
             var trail = new GameObject("Trail", typeof(RectTransform), typeof(HikeTrail)).GetComponent<HikeTrail>();
             trail.transform.SetParent(_page, false);
             Place(trail.rectTransform, Vector2.up, Vector2.zero, _page.sizeDelta);
             trail.raycastTarget = false;
-            trail.SetRoute(Stops, (progress.Current?.Number ?? Stops.Length) - 1);
+            trail.SetRoute(Stops, reached);
+            return trail;
+        }
+
+        private void DrawOverview(HikeProgress progress)
+        {
+            Open(Page.Overview);
+            Panorama("HikeMap");
+            MapTrail((progress.Current?.Number ?? Stops.Length) - 1);
 
             var back = new Vector2(66, 49);
             var disc = Mark(back, 62, MapInk);

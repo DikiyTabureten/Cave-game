@@ -15,6 +15,7 @@ namespace CaveGame
         public static KnotMode Mode { get; private set; }
         public static int? CampLesson { get; private set; }
         public static HikeChapter Chapter { get; private set; }
+        internal static bool ShowFirstStar { get; set; }
 
         public static void SelectCamp(Cards.KnotCardEntry card, KnotMode mode, HikeChapter chapter = null)
         {
@@ -33,6 +34,7 @@ namespace CaveGame
         public static void Select(IReadOnlyList<KnotDefinition> knots, int index, KnotMode mode = KnotMode.Training)
         {
             Navigator = new KnotNavigator(knots, index);
+            ShowFirstStar = false;
             CampLesson = null;
             Chapter = null;
             Mode = mode;
@@ -43,6 +45,7 @@ namespace CaveGame
         public static void Reset()
         {
             Navigator = null;
+            ShowFirstStar = false;
             CampLesson = null;
             Chapter = null;
             Mode = KnotMode.Training;

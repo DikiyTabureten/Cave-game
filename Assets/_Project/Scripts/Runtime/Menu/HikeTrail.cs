@@ -9,6 +9,22 @@ namespace CaveGame
     {
         private Vector2[] _stops;
         private int _reached;
+        private float _visibleLength = float.PositiveInfinity;
+        private float _drawn;
+
+        public void Reveal() => StartCoroutine(Trace());
+
+        private System.Collections.IEnumerator Trace()
+        {
+            for (float time = 0; time < 3; time += Time.unscaledDeltaTime)
+            {
+                _visibleLength = time * 850;
+                SetVerticesDirty();
+                yield return null;
+            }
+            _visibleLength = float.PositiveInfinity;
+            SetVerticesDirty();
+        }
 
         public void SetRoute(Vector2[] stops, int reached)
         {
@@ -21,6 +37,7 @@ namespace CaveGame
         {
             mesh.Clear();
             if (_stops == null) return;
+            _drawn = 0;
             Curve(mesh, 1, _stops[0], new Vector2(424, 408), new Vector2(473, 300), _stops[1]);
             Curve(mesh, 2, _stops[1], new Vector2(925, 318), new Vector2(966, 378), _stops[2]);
             var bend = new Vector2(1210, 505);
@@ -42,7 +59,10 @@ namespace CaveGame
                 var point = u*u*u*a + 3*u*u*t*b + 3*u*t*t*c + t*t*t*d;
                 var step = point - previous;
                 previous = point;
-                distance += step.magnitude;
+                float length = step.magnitude;
+                _drawn += length;
+                if (_drawn > _visibleLength) return;
+                distance += length;
                 if (distance < interval) continue;
                 distance -= interval;
                 var position = new Vector2(point.x, -point.y);

@@ -47,7 +47,7 @@ namespace CaveGame.Tests
         {
             var knot = Knot();
 
-            Assert.AreEqual("Заячьи уши (перепроверить)", knot.displayName);
+            Assert.AreEqual("Заячьи уши", knot.displayName);
             CollectionAssert.IsEmpty(knot.Validate());
             Assert.IsTrue(knot.strands.Single().IsMovingBight, "сложенная вдвое верёвка, ведётся изгиб");
             Assert.IsTrue(knot.steps.All(s => s is TraceStep));

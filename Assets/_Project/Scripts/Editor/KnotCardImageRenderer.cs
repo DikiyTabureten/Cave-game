@@ -33,13 +33,6 @@ namespace CaveGame.EditorTools
             { "FigureEightFollowThroughTrace", "figure-eight-follow-through" }
         };
 
-        /// <summary>Название новой записи, если оно отличается от названия узла в игре.</summary>
-        private static readonly Dictionary<string, string> TitleOverrides = new Dictionary<string, string>
-        {
-            // В игре — с пометкой «(перепроверить)», на карточке пометка подсказывала бы ответ.
-            { "BunnyEars", "Заячьи уши" }
-        };
-
         [MenuItem("Tools/Cave Game/Render Knot Card Images")]
         public static void RenderAll()
         {
@@ -91,8 +84,7 @@ namespace CaveGame.EditorTools
             {
                 ConfigureImporter(path);
                 var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-                TitleOverrides.TryGetValue(knot.name, out string title);
-                generated.Add(new KnotCardCatalogSync.Generated(id, knot, sprite, title));
+                generated.Add(new KnotCardCatalogSync.Generated(id, knot, sprite));
             }
 
             var cards = LoadOrCreateCardCatalog();

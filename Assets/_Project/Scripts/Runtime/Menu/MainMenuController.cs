@@ -189,12 +189,28 @@ namespace CaveGame
             title.verticalOverflow = VerticalWrapMode.Truncate;
             Place(title.rectTransform, new Vector2(0, 1), new Vector2(140, -12), new Vector2(CardWidth - 170, 62));
 
-            string subtitle = catalog.IsFree(mode, knot) ? "Свободная вязка  •  Над / Под"
+            string subtitle = catalog.IsFree(mode, knot) ? KnotType(knot.name)
                 : (mode == KnotMode.SelfCheck ? "Обмотки  •  " : "") + RussianText.Steps(knot.steps.Count);
             var steps = CreateText(card.transform, "Steps", subtitle, 28, FontStyle.Normal,
                 MutedTextColor, TextAnchor.UpperLeft, ArtStyleSettings.Body(Art));
             Place(steps.rectTransform, new Vector2(0, 1), new Vector2(140, -78), new Vector2(CardWidth - 170, 40));
         }
+
+        public static string KnotType(string assetName) => assetName switch
+        {
+            "FigureEight" => "Стопорный узел",
+            "TwoHalfHitches" or "CloveHitch" or "CloveLoops" => "Крепление к опоре",
+            "Bowline" or "FigureEightFollowThroughTrace" or "FigureEightBight" or "FigureNine"
+                => "Незатягивающаяся петля",
+            "CounterFigureEight" or "SheetBend" or "DoubleSheetBend" or "Grapevine" => "Соединение верёвок",
+            "SquareKnot" => "Обвязка предметов",
+            "ReefKnotSingleEnd" => "Быстроразвязываемая обвязка",
+            "BunnyEars" => "Двойная петля",
+            "AlpineButterfly" => "Петля в середине верёвки",
+            "Prusik" or "Klemheist" => "Схватывающий узел",
+            "TautLine" => "Регулируемая петля",
+            _ => "Свободная вязка"
+        };
 
         private static void OpenKnot(List<KnotDefinition> knots, int index, KnotMode mode)
         {

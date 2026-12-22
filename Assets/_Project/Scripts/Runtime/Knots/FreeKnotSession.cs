@@ -79,7 +79,11 @@ namespace CaveGame
         public int ManualCount { get; private set; }
         public int? Accuracy { get; private set; }
         public bool IsWrong(int index) => _crossings[index].Over != LayerAt(index);
-        internal bool LayerAt(int index) => index < PrimaryCount ? _knot.crossings[index].isOver
+        // Только в упражнении Эхо можно перевернуть все слои восьмёрки.
+        internal bool FirstLayerSetsPattern { get; set; }
+        private bool InvertLayers => FirstLayerSetsPattern && _crossings.Count > 0 &&
+            _crossings[0].Over != _knot.crossings[0].isOver;
+        internal bool LayerAt(int index) => index < PrimaryCount ? _knot.crossings[index].isOver ^ InvertLayers
             : Return.Passes[index - PrimaryCount].over;
 
         public FreeKnotSession(KnotDefinition knot, float grabScale = 1f, KnotLayout layout = null, bool checkAtEnd = false)
@@ -113,8 +117,7 @@ namespace CaveGame
         private int ReturnIndex => _crossings.Count - PrimaryCount;
         public bool CanChoose => !Changing && !Completed && (Return == null ? _crossings.Count < PrimaryCount
             : ReturnIndex < Return.Passes.Count);
-        public bool ExpectedOver => CanChoose && (Return == null ? _knot.crossings[_crossings.Count].isOver
-            : Return.Passes[ReturnIndex].over);
+        public bool ExpectedOver => CanChoose && LayerAt(_crossings.Count);
         public int Step => Changing ? _knot.crossings[Split].stepIndex - 1 : Return == null ? _pattern.Step(_crossings.Count)
             : _pattern.LastTrace + (ReturnIndex < 2 ? 1 : ReturnIndex == 2 ? 2 : 3);
 

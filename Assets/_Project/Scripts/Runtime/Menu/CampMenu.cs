@@ -274,6 +274,8 @@ namespace CaveGame
             Place(picture.rectTransform, Vector2.up, new Vector2(25, -18), new Vector2(887, 255));
             Label(Chapter.Lessons[i].Task, 105, 600, 953, 148, 38, Cream);
             bool passed = _progress.Stars(i) > 0;
+            if (passed && Chapter == HikeChapter.Camp && i == 0)
+                ActionButton("EchoPractice", "Вверх ногами", 1050, 53, 342, PracticeWithEcho, false, 82);
             ActionButton("Guided", passed ? "Повторить по шагам" : "Вязать по шагам", 105, 782, 451,
                 () => Launch(i, KnotMode.Training), !passed);
             if (passed)

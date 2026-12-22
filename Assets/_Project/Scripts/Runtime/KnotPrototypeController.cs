@@ -103,6 +103,11 @@ namespace CaveGame
                 _freeView = new FreeKnotView(transform, UiFactory.CreateCanvas(transform, "FreeUI"), _free,
                     visuals, lineMaterial, artStyle, mobile ? visuals.mobileGripScale : 1f, _layout);
                 _freeView.ShowGuide = !InCamp && PlayerPrefs.GetInt(FreeGuideKey, 0) != 0;
+                if (KnotSelection.WithEcho)
+                {
+                    _freeView.StartEcho((TraceStep)_knot.steps[0], ArtStyleSettings.Button(artStyle));
+                    _usedGuide = true;
+                }
                 _freeView.SettingsChanged += SaveFreeSettings;
                 _freeView.RetryRequested += Restart;
                 CreateHudAndInk();
@@ -193,7 +198,8 @@ namespace CaveGame
             }
 
             FitCamera();
-            HandleInput();
+            if (_freeView != null && _freeView.EchoBusy) _freeView.TickEcho(Time.unscaledDeltaTime);
+            else HandleInput();
             Render();
             _hud.Tick(Time.unscaledDeltaTime);
             _freeView?.LayoutReview(targetCamera, _sheet, _panels);
@@ -209,7 +215,12 @@ namespace CaveGame
         {
             if (_free != null)
             {
-                _free.Reset();
+                if (KnotSelection.WithEcho)
+                {
+                    _freeView.SkipEcho();
+                    if (_freeComplete) _freeView.ShowGuide = false;
+                }
+                else _free.Reset();
                 _usedGuide = _freeView.ShowGuide || _free.Automatic;
                 _freeComplete = false;
                 _hud.ShowCompletion(false);
@@ -298,9 +309,10 @@ namespace CaveGame
             if (_free != null)
             {
                 _freeView.Render(GuideLayout.PixelsPerUnit(targetCamera.orthographicSize), Time.unscaledDeltaTime);
-                if (_freeHint != _free.Message || _freeStep != _free.Step)
+                string hint = KnotSelection.WithEcho ? _freeView.EchoHint() : _free.Message;
+                if (_freeHint != hint || _freeStep != _free.Step)
                 {
-                    _freeHint = _free.Message;
+                    _freeHint = hint;
                     _freeStep = _free.Step;
                     _hud.ShowStep(_free.Step, _knot.steps.Count, _freeHint);
                 }
@@ -416,6 +428,8 @@ namespace CaveGame
                 : !manual ? "Для второй звезды выбери все слои вручную."
                 : _usedGuide ? "Для третьей звезды попробуй без подсказок."
                 : $"Осталось решить задачу в испытании «{progress.Chapter.Challenge}».";
+            if (KnotSelection.WithEcho && manual && _usedGuide && progress.Stars(lesson) == 2)
+                note = "Эхо — Две звезды! Попробуй без подсказок и ответь в финале главы.";
             _hud.ShowCampResult(progress.Stars(lesson), note);
         }
 

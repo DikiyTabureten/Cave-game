@@ -92,10 +92,16 @@ namespace CaveGame
             Mark(new Vector2(145, 230), 76, Gold, true);
             Label("ЭХО   /   ПЕРВАЯ ЗВЕЗДА", 207, 190, 760, 80, 34, Gold, true);
             Label("Вот теперь держится!", 105, 290, 875, 145, 68, Cream, true);
-            Label("Шнур на месте. Осталось перевязать спальник. Знаешь прямой узел?",
+            Label("Попробуешь связать восьмёрку сам? Покажу, как провести конец над шнуром или под ним.",
                 109, 445, 810, 160, 42, Cream);
-            ActionButton("NextLesson", "К прямому узлу", 108, 650, 400, () => OpenCampLesson(1), true);
-            ActionButton("Camp", "К карте", 535, 650, 305, () => ShowChapter(HikeChapter.Camp));
+            ActionButton("TryWithEcho", "Попробовать самому", 108, 650, 480, PracticeWithEcho, true);
+            ActionButton("Camp", "Продолжить поход", 613, 650, 420, () => ShowChapter(HikeChapter.Camp));
+        }
+
+        private void PracticeWithEcho()
+        {
+            KnotSelection.PracticeWithEcho(_cards[0]);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(SceneNames.KnotPrototype);
         }
     }
 }

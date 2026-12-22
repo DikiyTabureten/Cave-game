@@ -6,7 +6,7 @@ using static CaveGame.UiFactory;
 namespace CaveGame
 {
     /// <summary>Линия попытки, локальные перехлёсты и управление одним указателем.</summary>
-    public sealed class FreeKnotView
+    public sealed partial class FreeKnotView
     {
         private readonly FreeKnotSession _game;
         private readonly KnotVisualSettings _settings;
@@ -114,9 +114,9 @@ namespace CaveGame
             var font = ArtStyleSettings.Button(art);
             _status = CreateText(_bar, "Prompt", "", 28, FontStyle.Normal, Ink, TextAnchor.MiddleCenter, font);
             Place(_status.rectTransform, Vector2.up, new Vector2(14, -10), new Vector2(266, 118));
-            _over = CreateButton(_bar, "Over", "Над", 38, Blue, () => game.Choose(true), font);
-            _under = CreateButton(_bar, "Under", "Под", 38, Blue, () => game.Choose(false), font);
-            _undo = CreateButton(_bar, "Undo", "Отменить", 32, Ink, game.Undo, font);
+            _over = CreateButton(_bar, "Over", "Над", 38, Blue, () => Command(EchoPractice.Action.Over), font);
+            _under = CreateButton(_bar, "Under", "Под", 38, Blue, () => Command(EchoPractice.Action.Under), font);
+            _undo = CreateButton(_bar, "Undo", "Отменить", 32, Ink, () => Command(EchoPractice.Action.Undo), font);
             Place((RectTransform)_over.transform, Vector2.up, new Vector2(294, -14), new Vector2(190, 110));
             Place((RectTransform)_under.transform, Vector2.up, new Vector2(496, -14), new Vector2(190, 110));
             Place((RectTransform)_undo.transform, Vector2.up, new Vector2(716, -14), new Vector2(230, 110));
@@ -245,13 +245,14 @@ namespace CaveGame
                 return;
             }
 
-            foreach (var toggle in _switches) toggle.gameObject.SetActive(!_game.Reviewing);
+            foreach (var toggle in _switches) toggle.gameObject.SetActive(!_game.Reviewing && !EchoBusy);
             _nextError.gameObject.SetActive(_game.Reviewing);
             if (_game.Reviewing)
             {
                 _guide.Hide();
                 _marker.Hide();
                 RenderErrors(pixelsPerUnit);
+                if (_echo != null) RenderEcho(deltaTime);
                 return;
             }
 
@@ -270,8 +271,12 @@ namespace CaveGame
             ShowState(_autoState, _game.Automatic);
             _undo.interactable = _game.CanUndo;
             _over.interactable = _under.interactable = !_game.GeometryError && !_game.Automatic && _game.CanChoose;
-            Tint(_over, _game.SelectedOver == true);
-            Tint(_under, _game.SelectedOver == false);
+            if (_echo != null) RenderEcho(deltaTime);
+            else
+            {
+                Tint(_over, _game.SelectedOver == true);
+                Tint(_under, _game.SelectedOver == false);
+            }
             _status.color = _game.HasError ? new Color32(164, 41, 29, 255) : Ink;
             _status.text = _game.GeometryError ? "Проверь форму. Нажми «Отменить»"
                 : _game.HasError ? (_game.Waiting ? "Попробуй ещё раз" : "Не та ветвь")

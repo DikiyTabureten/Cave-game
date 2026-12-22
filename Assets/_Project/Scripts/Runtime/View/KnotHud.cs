@@ -329,7 +329,7 @@ namespace CaveGame
             Place(_result.rectTransform, new Vector2(0, 1), new Vector2(50, -135), new Vector2(740, 120));
 
             // Справа столбиком: «Заново», под ней «Следующий узел» или «В меню».
-            var again = CreateButton(panel.rectTransform, "AgainButton", "Заново", 34, () => RestartRequested?.Invoke(),
+            var again = CreateButton(panel.rectTransform, "AgainButton", KnotSelection.WithEcho ? "Без подсказок" : "Заново", 34, () => RestartRequested?.Invoke(),
                 ArtStyleSettings.Button(art));
             Place((RectTransform)again.transform, new Vector2(1, 1), new Vector2(-40 - 340, -30),
                 new Vector2(340, MinButtonHeight));

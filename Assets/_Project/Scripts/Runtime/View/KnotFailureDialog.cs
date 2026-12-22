@@ -25,7 +25,7 @@ namespace CaveGame
 
             _paper = CreateImage(_shade, "Paper", new Color32(252, 244, 221, 255)).rectTransform;
             _paper.sizeDelta = new Vector2(1020, 432);
-            var red = new Color32(152, 37, 39, 255);
+            var red = ErrorInk;
             var ink = new Color32(40, 35, 29, 255);
             var stripe = CreateImage(_paper, "Stripe", red);
             Place(stripe.rectTransform, Vector2.up, Vector2.zero, new Vector2(1020, 12));
@@ -48,11 +48,10 @@ namespace CaveGame
 
             var font = ArtStyleSettings.Button(art);
             var again = CreateButton(_paper, "RetryKnot", "Начать заново", 35,
-                new Color32(226, 214, 185, 255), retry, font);
-            again.GetComponentInChildren<Text>().color = ink;
+                ButtonColor, retry, font);
             Place((RectTransform)again.transform, Vector2.up, new Vector2(54, -278), new Vector2(387, 106));
             var next = CreateButton(_paper, "ShowErrors", "Показать ошибки", 37,
-                new Color32(35, 66, 94, 255), review, font);
+                Gold, review, font);
             Place((RectTransform)next.transform, Vector2.up, new Vector2(465, -278), new Vector2(501, 106));
             _shade.gameObject.SetActive(false);
         }

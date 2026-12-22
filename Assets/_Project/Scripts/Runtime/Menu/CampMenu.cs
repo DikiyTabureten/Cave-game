@@ -12,10 +12,9 @@ namespace CaveGame
     internal sealed partial class CampMenu
     {
         private enum Page { Home, Training, Overview, Map, Lesson, Storm, Finish, Intro, FirstStar, ResetSave }
-        private static readonly Color Gold = new Color32(249, 183, 65, 255);
-        private static readonly Color Cream = new Color32(255, 242, 211, 255);
-        private static readonly Color Ink = new Color32(26, 34, 39, 255);
-        private static readonly Color Muted = new Color32(183, 202, 206, 255);
+        private static readonly Color Cream = TextColor;
+        private static readonly Color Ink = DarkInk;
+        private static readonly Color Muted = MutedTextColor;
         private static readonly Color Dark = new Color32(14, 23, 28, 228);
         private static readonly Vector2[] CampTrail =
         {
@@ -66,15 +65,19 @@ namespace CaveGame
             _art = art;
             _catalog = catalog;
             _root = CreateCanvas(parent, "Expedition");
-            var canvas = _root.GetComponentInParent<CanvasScaler>();
-            canvas.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            _background = CreateLandscape(_root);
+        }
+
+        internal static RawImage CreateLandscape(RectTransform root)
+        {
+            root.GetComponentInParent<CanvasScaler>().screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var bg = new GameObject("Landscape", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-            bg.transform.SetParent(_root, false);
-            _background = bg;
+            bg.transform.SetParent(root, false);
             bg.raycastTarget = false;
             var fit = bg.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectRatio = 16f / 9;
             fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            return bg;
         }
 
         private void Open(Page page)
@@ -119,9 +122,8 @@ namespace CaveGame
         private Button ActionButton(string id, string label, float x, float y, float w,
             Action action, bool primary = false, float height = 100)
         {
-            var button = CreateButton(_page, id, label, 36, primary ? Gold : Dark, action, ArtStyleSettings.Button(_art));
+            var button = CreateButton(_page, id, label, 36, primary ? Gold : ButtonColor, action, ArtStyleSettings.Button(_art));
             Place((RectTransform)button.transform, Vector2.up, new Vector2(x, -y), new Vector2(w, height));
-            button.GetComponentInChildren<Text>().color = primary ? Ink : Cream;
             return button;
         }
 
@@ -355,7 +357,7 @@ namespace CaveGame
                         if (resolved) return;
                         if (!_progress.Answer(choice))
                         {
-                            MarkAnswer(options[choice], new Color32(109, 49, 39, 255));
+                            MarkAnswer(options[choice], ErrorInk);
                             feedback.text = Chapter.Lessons[choice].Feedback + " Попробуй ещё раз.";
                             feedback.color = Gold;
                             return;
@@ -363,7 +365,7 @@ namespace CaveGame
                         resolved = true;
                         CampSave.Write(_progress);
                         for (int j = 0; j < options.Length; j++)
-                            MarkAnswer(options[j], j == answer ? new Color32(34, 96, 70, 255) : Dark);
+                            MarkAnswer(options[j], j == answer ? SuccessInk : ButtonColor);
                         feedback.text = "Верно! " + lesson.Feedback;
                         feedback.color = Gold;
                         ActionButton("Advance", _progress.Finished ? "Получить нашивку" : "Дальше",

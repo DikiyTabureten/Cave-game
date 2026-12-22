@@ -7,7 +7,7 @@ namespace CaveGame
 {
     internal sealed class ReviewNotes
     {
-        private static readonly Color Red = new Color32(163, 33, 27, 255);
+        private static readonly Color Red = UiFactory.ErrorInk;
         private static readonly Color Paper = new Color32(255, 246, 216, 255);
         private readonly RectTransform _root, _echo, _ring;
         private float _radius;

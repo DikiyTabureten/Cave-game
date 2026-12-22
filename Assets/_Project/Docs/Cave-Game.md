@@ -86,7 +86,7 @@ Cave Game — бесплатный русскоязычный тренажёр �
 
 ## Проверка изменений
 
-В Unity прошли **839 из 839 EditMode-тестов**. [EchoIntroTests](../Tests/EditMode/EchoIntroTests.cs) проверяют знакомство и условие первой звезды. [EchoPracticeTests](../Tests/EditMode/EchoPracticeTests.cs) проверяют показ петли, отмену, пропуск и завершение восьмёрки с исправлением и без него.
+В Unity прошли **841 из 841 EditMode-тестов**. [HudLayoutTests](../Tests/EditMode/HudLayoutTests.cs) проверяют раскладку и цвета подписей кнопок. [EchoIntroTests](../Tests/EditMode/EchoIntroTests.cs) проверяют знакомство и условие первой звезды. [EchoPracticeTests](../Tests/EditMode/EchoPracticeTests.cs) проверяют показ петли, отмену, пропуск и завершение восьмёрки с исправлением и без него.
 
 - [HikeMapTests](../Tests/EditMode/HikeMapTests.cs), [CaveChapterTests](../Tests/EditMode/CaveChapterTests.cs) и [CampProgressTests](../Tests/EditMode/CampProgressTests.cs) проверяют сводку, доступность уроков, восстановление прогресса и звёзды.
 - [FreeKnotTests](../Tests/EditMode/FreeKnotTests.cs), [VectorRopeTests](../Tests/EditMode/VectorRopeTests.cs) и [CardScreenTests](../Tests/EditMode/CardScreenTests.cs) покрывают механику, отрисовку и карточки.

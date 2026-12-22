@@ -39,9 +39,9 @@ namespace CaveGame
         private readonly List<LineRenderer> _lines = new List<LineRenderer>();
         private float _tension;
         public bool Tightened => _tension >= 1f;
-        private static readonly Color Ink = new Color32(45, 50, 56, 255);
+        private static readonly Color Ink = DarkInk;
         private static readonly Color Blue = new Color32(31, 82, 147, 255);
-        private static readonly Color Selected = new Color32(42, 114, 63, 255);
+        private static readonly Color Selected = SuccessInk;
 
         public FreeKnotView(Transform parent, RectTransform canvas, FreeKnotSession game,
             KnotVisualSettings settings, Material material, ArtStyleSettings art, float markerScale, KnotLayout layout)
@@ -116,7 +116,7 @@ namespace CaveGame
             Place(_status.rectTransform, Vector2.up, new Vector2(14, -10), new Vector2(266, 118));
             _over = CreateButton(_bar, "Over", "Над", 38, Blue, () => Command(EchoPractice.Action.Over), font);
             _under = CreateButton(_bar, "Under", "Под", 38, Blue, () => Command(EchoPractice.Action.Under), font);
-            _undo = CreateButton(_bar, "Undo", "Отменить", 32, Ink, () => Command(EchoPractice.Action.Undo), font);
+            _undo = CreateButton(_bar, "Undo", "Отменить", 32, ButtonColor, () => Command(EchoPractice.Action.Undo), font);
             Place((RectTransform)_over.transform, Vector2.up, new Vector2(294, -14), new Vector2(190, 110));
             Place((RectTransform)_under.transform, Vector2.up, new Vector2(496, -14), new Vector2(190, 110));
             Place((RectTransform)_undo.transform, Vector2.up, new Vector2(716, -14), new Vector2(230, 110));
@@ -125,7 +125,7 @@ namespace CaveGame
             _options.anchorMin = _options.anchorMax = new Vector2(0.5f, 0);
             _options.pivot = _bar.pivot;
             _options.sizeDelta = new Vector2(464, 138);
-            _nextError = CreateButton(_options, "NextError", "Другая ошибка", 32, Ink, game.NextError, font);
+            _nextError = CreateButton(_options, "NextError", "Другая ошибка", 32, ButtonColor, game.NextError, font);
             Place((RectTransform)_nextError.transform, Vector2.up, new Vector2(12, -14), new Vector2(440, 110));
             _nextError.gameObject.SetActive(false);
             _guideState = CreateSwitch("ShowGuide", "Отображать пунктир", 10, font, () =>
@@ -277,7 +277,7 @@ namespace CaveGame
                 Tint(_over, _game.SelectedOver == true);
                 Tint(_under, _game.SelectedOver == false);
             }
-            _status.color = _game.HasError ? new Color32(164, 41, 29, 255) : Ink;
+            _status.color = _game.HasError ? ErrorInk : Ink;
             _status.text = _game.GeometryError ? "Проверь форму. Нажми «Отменить»"
                 : _game.HasError ? (_game.Waiting ? "Попробуй ещё раз" : "Не та ветвь")
                 : _game.Waiting ? "Провести конец…"
@@ -295,7 +295,7 @@ namespace CaveGame
             bool over = _game.Crossings[_game.Focus].Over;
             Tint(_over, false);
             Tint(_under, false);
-            _status.color = new Color32(164, 41, 29, 255);
+            _status.color = ErrorInk;
             _status.text = _game.HasError ? "Этот слой уже выбран" :
                 $"Ошибка №{_game.ErrorNumber(_game.Focus)}\nСейчас {(over ? "над" : "под")}";
             _radius = Mathf.Max(_settings.ropeWidth * 1.8f, 27 / pixelsPerUnit);
@@ -413,13 +413,7 @@ namespace CaveGame
 
         private static void Tint(Button button, bool selected)
         {
-            var colors = button.colors;
-            Color color = selected ? Selected : Blue;
-            if (colors.normalColor == color) return;
-            colors.normalColor = colors.selectedColor = color;
-            colors.highlightedColor = Color.Lerp(color, Color.white, 0.15f);
-            colors.pressedColor = Color.Lerp(color, Color.black, 0.2f);
-            button.colors = colors;
+            SetActionColor(button, selected ? Selected : Blue);
         }
 
         // Верхняя ветвь привязана к длине в момент пересечения. Новые соседние

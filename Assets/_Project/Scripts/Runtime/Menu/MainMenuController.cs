@@ -15,10 +15,10 @@ namespace CaveGame
     /// </summary>
     public class MainMenuController : MonoBehaviour
     {
-        private const float CardWidth = 860f; // «Восьмёрка одним концом» в одну строку
-        private const float CardHeight = 130f; // не меньше UiFactory.MinButtonHeight — под палец
-        private const float CardSpacing = 24f;
-        private const float ListTop = -410f;
+        private const float CardWidth = 960f; // «Восьмёрка одним концом» в одну строку
+        private const float CardHeight = 125f; // не меньше UiFactory.MinButtonHeight — под палец
+        private const float CardSpacing = 20f;
+        private const float ListTop = -335f;
         private const float ListBottom = 40f; // отступ списка от нижнего края экрана
         private const float TabSpacing = 24f;
         // Две вкладки и кнопка «Карточки» в один ряд во всю ширину карточек.
@@ -88,40 +88,55 @@ namespace CaveGame
             else Application.Quit();
         }
 
+        private ArtStyleSettings Art => cards != null ? cards.Art : null;
+
         private void BuildUi()
         {
             var root = CreateCanvas(transform, "MenuUI");
             _training = root;
+            var background = CampMenu.CreateLandscape(root);
+            background.texture = Resources.Load<Texture2D>(HikeChapter.Camp.Background);
+            var shade = CreateImage(root, "Dusk", new Color32(8, 19, 30, 95));
+            shade.raycastTarget = false;
+            Stretch(shade.rectTransform);
+
+            var column = new GameObject("Training", typeof(RectTransform)).GetComponent<RectTransform>();
+            column.SetParent(root, false);
+            column.anchorMin = new Vector2(.5f, 0);
+            column.anchorMax = new Vector2(.5f, 1);
+            column.sizeDelta = new Vector2(CardWidth, 0);
+            column.anchoredPosition = new Vector2(-360, 0);
+            root = column;
+            var font = ArtStyleSettings.Button(Art);
             if (cards != null && cards.Catalog != null)
             {
-                var back = CreateButton(root, "Home", "Главная", 32, () => _camp.Home());
-                Place((RectTransform)back.transform, Vector2.up, new Vector2(30, -30), new Vector2(205, 92));
+                var back = CreateButton(root, "Home", "Главная", 32, () => _camp.Home(), font);
+                Place((RectTransform)back.transform, Vector2.up, new Vector2(0, -48), new Vector2(190, 86));
             }
 
-            var title = CreateText(root, "Title", "Свободная тренировка", 72, FontStyle.Bold, visuals.ropeColor, TextAnchor.MiddleCenter);
-            Place(title.rectTransform, new Vector2(0.5f, 1), new Vector2(-700, -40), new Vector2(1400, 150));
+            var title = CreateText(root, "Title", "Свободная тренировка", 54, FontStyle.Normal, TextColor, TextAnchor.MiddleLeft, ArtStyleSettings.Heading(Art));
+            Place(title.rectTransform, new Vector2(0.5f, 1), new Vector2(-255, -38), new Vector2(735, 106));
 
             float tabsLeft = -CardWidth / 2f;
             for (int i = 0; i < TabTitles.Length; i++)
             {
                 var mode = (KnotMode)i;
-                _tabs[i] = CreateButton(root, $"Tab_{mode}", TabTitles[i], TabFontSize, () => ShowTab(mode));
+                _tabs[i] = CreateButton(root, $"Tab_{mode}", TabTitles[i], TabFontSize, () => ShowTab(mode), font);
                 Place((RectTransform)_tabs[i].transform, new Vector2(0.5f, 1),
-                    new Vector2(tabsLeft + i * (TabWidth + TabSpacing), -210), new Vector2(TabWidth, MinButtonHeight));
+                    new Vector2(tabsLeft + i * (TabWidth + TabSpacing), -163), new Vector2(TabWidth, 96));
             }
 
             // «Карточки» — не вкладка, а отдельный режим: открывает свой экран поверх меню.
             if (cards != null)
             {
-                var cardsButton = CreateButton(root, "Cards", "Карточки", TabFontSize, PanelColor, cards.Open);
-                cardsButton.GetComponentInChildren<Text>().color = visuals.ropeColor;
+                var cardsButton = CreateButton(root, "Cards", "Карточки", TabFontSize, cards.Open, font);
                 Place((RectTransform)cardsButton.transform, new Vector2(0.5f, 1),
-                    new Vector2(tabsLeft + TabTitles.Length * (TabWidth + TabSpacing), -210),
-                    new Vector2(TabWidth, MinButtonHeight));
+                    new Vector2(tabsLeft + TabTitles.Length * (TabWidth + TabSpacing), -163),
+                    new Vector2(TabWidth, 96));
             }
 
-            _hint = CreateText(root, "Hint", "", 32, FontStyle.Normal, MutedTextColor, TextAnchor.MiddleCenter);
-            Place(_hint.rectTransform, new Vector2(0.5f, 1), new Vector2(-700, -345), new Vector2(1400, 50));
+            _hint = CreateText(root, "Hint", "", 32, FontStyle.Normal, TextColor, TextAnchor.MiddleLeft, ArtStyleSettings.Body(Art));
+            Place(_hint.rectTransform, new Vector2(0.5f, 1), new Vector2(tabsLeft, -269), new Vector2(CardWidth, 50));
 
             // Карточки по центру экрана, полоса прокрутки — справа от них.
             _list = CreateScrollList(root, "Cards");
@@ -139,14 +154,7 @@ namespace CaveGame
             for (int i = 0; i < _tabs.Length; i++)
             {
                 bool active = (KnotMode)i == mode;
-                Color color = active ? ButtonColor : PanelColor;
-                var colors = _tabs[i].colors;
-                colors.normalColor = colors.selectedColor = color;
-                colors.highlightedColor = Color.Lerp(color, Color.white, 0.2f);
-                _tabs[i].colors = colors;
-                // Новый цвет сразу, а не со следующей смены состояния кнопки.
-                _tabs[i].image.CrossFadeColor(color, 0f, true, true);
-                _tabs[i].GetComponentInChildren<Text>().color = active ? TextColor : MutedTextColor;
+                SetActionColor(_tabs[i], active ? Gold : ButtonColor);
             }
             _hint.text = TabHints[(int)mode];
 
@@ -169,17 +177,12 @@ namespace CaveGame
             Place((RectTransform)card.transform, new Vector2(0.5f, 1), new Vector2(-CardWidth / 2f, top),
                 new Vector2(CardWidth, CardHeight));
 
-            // Содержимое карточки: цветная полоска, номер, название и число шагов.
-            var stripe = CreateImage(card.transform, "Stripe", visuals.SegmentColor(index));
-            Place(stripe.rectTransform, new Vector2(0, 1), Vector2.zero, new Vector2(12, CardHeight));
-            stripe.raycastTarget = false;
-
-            var number = CreateText(card.transform, "Number", (index + 1).ToString(), 56, FontStyle.Bold,
-                visuals.SegmentColor(index), TextAnchor.MiddleCenter);
+            var number = CreateText(card.transform, "Number", (index + 1).ToString("00"), 44, FontStyle.Normal,
+                Gold, TextAnchor.MiddleCenter, ArtStyleSettings.Heading(Art));
             Place(number.rectTransform, new Vector2(0, 1), new Vector2(30, 0), new Vector2(90, CardHeight));
 
-            var title = CreateText(card.transform, "Name", knot.displayName, 48, FontStyle.Bold, TextColor,
-                TextAnchor.LowerLeft);
+            var title = CreateText(card.transform, "Name", knot.displayName, 40, FontStyle.Normal, TextColor,
+                TextAnchor.LowerLeft, ArtStyleSettings.Heading(Art));
             title.resizeTextMaxSize = title.fontSize;
             title.resizeTextMinSize = 32;
             title.resizeTextForBestFit = true;
@@ -189,7 +192,7 @@ namespace CaveGame
             string subtitle = catalog.IsFree(mode, knot) ? "Свободная вязка  •  Над / Под"
                 : (mode == KnotMode.SelfCheck ? "Обмотки  •  " : "") + RussianText.Steps(knot.steps.Count);
             var steps = CreateText(card.transform, "Steps", subtitle, 28, FontStyle.Normal,
-                MutedTextColor, TextAnchor.UpperLeft);
+                MutedTextColor, TextAnchor.UpperLeft, ArtStyleSettings.Body(Art));
             Place(steps.rectTransform, new Vector2(0, 1), new Vector2(140, -78), new Vector2(CardWidth - 170, 40));
         }
 

@@ -14,7 +14,6 @@ namespace CaveGame
         private bool _help;
         private float _idle;
         private int _lastCount;
-        private static readonly Color Amber = new Color32(255, 190, 72, 255);
 
         internal bool EchoBusy => _echo != null && (_echo.Locked || _help);
 
@@ -45,8 +44,8 @@ namespace CaveGame
             Strand(0, new Color32(69, 173, 166, 255));
             _endLine = Strand(-72, new Color32(246, 139, 43, 255));
 
-            _skip = CreateButton(_options, "SkipEcho", "Пропустить", 30, Ink, SkipEcho, font);
-            _resume = CreateButton(_options, "EchoContinue", "Теперь я!", 30, Selected, _echo.Continue, font);
+            _skip = CreateButton(_options, "SkipEcho", "Пропустить", 30, ButtonColor, SkipEcho, font);
+            _resume = CreateButton(_options, "EchoContinue", "Теперь я!", 30, Gold, _echo.Continue, font);
             foreach (var button in new[] { _skip, _resume })
                 Place((RectTransform)button.transform, Vector2.up, new Vector2(150, -14), new Vector2(300, 110));
             _repeat = CreateButton(_options, "RepeatEcho", "Повторить «Вверх ногами»", 27, Blue, () =>
@@ -126,18 +125,12 @@ namespace CaveGame
             }
             Highlight(_over, step == Step.Over, _game.SelectedOver == true ? Selected : Blue);
             Highlight(_under, step == Step.Under, _game.SelectedOver == false ? Selected : Blue);
-            Highlight(_undo, step == Step.Undo, Ink);
+            Highlight(_undo, step == Step.Undo, ButtonColor);
         }
 
         private static void Highlight(Button button, bool lit, Color normal)
         {
-            Color tint = lit ? Amber : normal;
-            var colors = button.colors;
-            if (colors.normalColor == tint) return;
-            colors.normalColor = colors.selectedColor = tint;
-            colors.highlightedColor = Color.Lerp(tint, Color.white, .15f);
-            button.colors = colors;
-            button.GetComponentInChildren<Text>().color = lit ? Ink : TextColor;
+            SetActionColor(button, lit ? Gold : normal);
         }
 
         internal string EchoHint()

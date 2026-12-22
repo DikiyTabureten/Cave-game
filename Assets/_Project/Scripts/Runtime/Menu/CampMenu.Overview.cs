@@ -6,7 +6,7 @@ namespace CaveGame
 {
     internal sealed partial class CampMenu
     {
-        private static readonly Color MapInk = new Color32(15, 30, 42, 244);
+        private static readonly Color MapInk = UiFactory.PanelColor;
         private static readonly Vector2[] Stops =
         {
             new Vector2(238, 375), new Vector2(712, 375), new Vector2(1214, 375),

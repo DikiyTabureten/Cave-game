@@ -63,7 +63,6 @@ namespace CaveGame
             _pillFont = ArtStyleSettings.Button(art);
             _bodyFont = ArtStyleSettings.Body(art);
             var cardIdle = art != null ? art.cardIdle : null;
-            var cardSelected = art != null ? art.cardSelected : null;
 
             // Подсказка шага: карточка с центром-пивотом — так наклон и «вклеивание» идут от середины.
             var card = new GameObject("HintCard", typeof(RectTransform), typeof(CanvasGroup));
@@ -110,39 +109,18 @@ namespace CaveGame
             _hint.lineSpacing = _style.hintLineSpacing;
             _hint.supportRichText = true; // печать прячет ещё не «написанный» хвост тегом <color>
 
-            // Кнопка «Меню» — карточка: при наведении и нажатии card_selected.
-            var menu = new GameObject("MenuButton", typeof(RectTransform));
-            menu.transform.SetParent(_root, false);
+            var menu = CreateButton(_root, "MenuButton", _camp ? "К карте" : "В меню",
+                _style.menuTextSize, () => MenuRequested?.Invoke(), _pillFont);
             _menu = (RectTransform)menu.transform;
-            _menu.anchorMin = _menu.anchorMax = new Vector2(0f, 1f);
-            _menu.pivot = new Vector2(0.5f, 0.5f);
-            var menuBack = CreateCardBack(_menu, "Back", cardIdle);
-            menuBack.raycastTarget = true;
-            var button = menuBack.gameObject.AddComponent<Button>();
-            button.targetGraphic = menuBack;
-            if (cardIdle != null && cardSelected != null)
-            {
-                button.transition = Selectable.Transition.SpriteSwap;
-                button.spriteState = new SpriteState
-                {
-                    highlightedSprite = cardSelected,
-                    pressedSprite = cardSelected,
-                    selectedSprite = cardIdle,
-                    disabledSprite = cardIdle
-                };
-            }
-            button.onClick.AddListener(() => MenuRequested?.Invoke());
-            var menuLabel = CreateText(_menu, "Label", _camp ? "К карте" : "Меню", _style.menuTextSize,
-                _pillFont != null ? FontStyle.Normal : FontStyle.Bold, _style.ink, TextAnchor.MiddleCenter, _pillFont);
-            Stretch(menuLabel.rectTransform);
+            _menu.anchorMin = _menu.anchorMax = Vector2.up;
 
-            _deviation = CreateText(_root, "Deviation", "Верни конец к пунктиру", 36, FontStyle.Bold,
-                settings.errorColor, TextAnchor.LowerCenter);
+            _deviation = CreateText(_root, "Deviation", "Верни конец к пунктиру", 36, FontStyle.Normal,
+                ErrorInk, TextAnchor.LowerCenter, _pillFont);
             Place(_deviation.rectTransform, new Vector2(0.5f, 0), new Vector2(-600, 60 + Margin), new Vector2(1200, 60));
             _deviation.enabled = false;
 
             _fact = knot.description;
-            _completion = CreateCompletionScreen(_root, knot, settings, hasNextKnot, art);
+            _completion = CreateCompletionScreen(_root, knot, hasNextKnot, art);
             _completion.SetActive(false);
         }
 
@@ -311,7 +289,7 @@ namespace CaveGame
 
         private static readonly Color PaperFallback = new Color32(0xFB, 0xF5, 0xE2, 0xFF);
 
-        private GameObject CreateCompletionScreen(RectTransform root, KnotDefinition knot, KnotVisualSettings settings,
+        private GameObject CreateCompletionScreen(RectTransform root, KnotDefinition knot,
             bool hasNextKnot, ArtStyleSettings art)
         {
             // Панель сверху, в зоне интерфейса: завязанный узел под ней остаётся виден целиком.
@@ -321,7 +299,7 @@ namespace CaveGame
 
             var heading = ArtStyleSettings.Heading(art);
             var title = CreateText(panel.rectTransform, "Title", "Узел завязан!", 72,
-                heading != null ? FontStyle.Normal : FontStyle.Bold, settings.ropeColor, TextAnchor.UpperLeft, heading);
+                heading != null ? FontStyle.Normal : FontStyle.Bold, Gold, TextAnchor.UpperLeft, heading);
             Place(title.rectTransform, new Vector2(0, 1), new Vector2(50, -30), new Vector2(740, 100));
 
             _result = CreateText(panel.rectTransform, "Description", knot.description, 30, FontStyle.Normal,
@@ -335,20 +313,14 @@ namespace CaveGame
                 new Vector2(340, MinButtonHeight));
 
             var forward = hasNextKnot
-                ? CreateButton(panel.rectTransform, "NextButton", "Следующий узел", 34, AccentButton(settings),
+                ? CreateButton(panel.rectTransform, "NextButton", "Следующий узел", 34, Gold,
                     () => NextRequested?.Invoke(), ArtStyleSettings.Button(art))
-                : CreateButton(panel.rectTransform, "MenuButton", _camp ? "К карте" : "В меню", 34, AccentButton(settings),
+                : CreateButton(panel.rectTransform, "MenuButton", _camp ? "К карте" : "В меню", 34, Gold,
                     () => MenuRequested?.Invoke(), ArtStyleSettings.Button(art));
             Place((RectTransform)forward.transform, new Vector2(1, 1), new Vector2(-40 - 340, -30 - MinButtonHeight - 15),
                 new Vector2(340, MinButtonHeight));
 
             return panel.gameObject;
-        }
-
-        private static Color AccentButton(KnotVisualSettings settings)
-        {
-            // Основное действие — чуть ярче остальных кнопок, в тон акцентного цвета.
-            return Color.Lerp(ButtonColor, settings.ropeColor, 0.35f);
         }
     }
 }

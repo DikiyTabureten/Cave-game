@@ -12,6 +12,23 @@ namespace CaveGame.Tests
     /// </summary>
     public class HudLayoutTests
     {
+        [TestCase(true, "#1A2227")]
+        [TestCase(false, "#FFF2D3")]
+        public void ActionLabel_ContrastsWithFill(bool primary, string expected)
+        {
+            Color fill = primary ? new Color32(249, 183, 65, 255) : UiFactory.ButtonColor;
+            var button = UiFactory.CreateButton(null, "Action", "К карте", 32, fill, () => { });
+            try
+            {
+                var label = button.GetComponentInChildren<UnityEngine.UI.Text>();
+                Assert.AreEqual(expected, "#" + ColorUtility.ToHtmlStringRGB(label.color));
+                Assert.AreEqual(fill, button.colors.selectedColor);
+                Assert.AreNotEqual(fill, button.colors.pressedColor);
+                Assert.IsFalse(label.raycastTarget);
+            }
+            finally { Object.DestroyImmediate(button.gameObject); }
+        }
+
         private static readonly Vector2 Wide = new Vector2(1920f, 1080f);
 
         /// <summary>Холст телефона 9:19.5 в портрете (1080×2340) после CanvasScaler: Match 0.5.</summary>

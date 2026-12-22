@@ -14,10 +14,14 @@ namespace CaveGame
         public static readonly Vector2 ReferenceResolution = new Vector2(1920, 1080);
         public const float MatchWidthOrHeight = 0.5f;
 
-        public static readonly Color TextColor = new Color(0.93f, 0.95f, 0.97f);
-        public static readonly Color MutedTextColor = new Color(0.6f, 0.68f, 0.78f);
-        public static readonly Color ButtonColor = new Color(0.2f, 0.24f, 0.3f);
-        public static readonly Color PanelColor = new Color(0.12f, 0.14f, 0.18f);
+        public static readonly Color Gold = new Color32(249, 183, 65, 255);
+        public static readonly Color DarkInk = new Color32(26, 34, 39, 255);
+        public static readonly Color TextColor = new Color32(255, 242, 211, 255);
+        public static readonly Color MutedTextColor = new Color32(183, 202, 206, 255);
+        public static readonly Color ButtonColor = new Color32(30, 55, 70, 255);
+        public static readonly Color PanelColor = new Color32(15, 30, 42, 244);
+        public static readonly Color ErrorInk = new Color32(152, 37, 39, 255);
+        public static readonly Color SuccessInk = new Color32(34, 96, 70, 255);
 
         private static Font _font;
 
@@ -92,27 +96,49 @@ namespace CaveGame
         {
             var button = CreatePlainButton(parent, name, color, onClick);
             var style = font != null ? FontStyle.Normal : FontStyle.Bold;
-            var text = CreateText(button.transform, "Label", label, fontSize, style, TextColor, TextAnchor.MiddleCenter, font);
+            var text = CreateText(button.transform, "Label", label, fontSize, style, LabelColor(color), TextAnchor.MiddleCenter, font);
             Stretch(text.rectTransform);
+            text.rectTransform.offsetMin = new Vector2(10, 0);
+            text.rectTransform.offsetMax = new Vector2(-10, 0);
+            text.resizeTextMinSize = Mathf.Min(22, fontSize);
+            text.resizeTextMaxSize = fontSize;
+            text.resizeTextForBestFit = true;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
             return button;
+        }
+
+        private static Color LabelColor(Color fill) => fill == Gold ? DarkInk : TextColor;
+
+        public static void SetActionColor(Button button, Color fill)
+        {
+            if (button.colors.normalColor == fill) return;
+            SetButtonTint(button, fill);
+            button.GetComponentInChildren<Text>(true).color = LabelColor(fill);
         }
 
         /// <summary>Кнопка без подписи — содержимое добавляет вызывающий код.</summary>
         public static Button CreatePlainButton(Transform parent, string name, Color color, Action onClick)
         {
             // Картинка белая, цвет задаёт сама кнопка — так работают подсветка и нажатие.
-            var image = CreateImage(parent, name, Color.white);
+            var image = new GameObject(name, typeof(RectTransform), typeof(ButtonSurface)).GetComponent<ButtonSurface>();
+            image.transform.SetParent(parent, false);
             var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            SetButtonTint(button, color);
+            button.onClick.AddListener(() => onClick());
+            return button;
+        }
+
+        private static void SetButtonTint(Button button, Color color)
+        {
             var colors = button.colors;
             colors.normalColor = color;
-            colors.highlightedColor = Color.Lerp(color, Color.white, 0.2f);
+            colors.highlightedColor = Color.Lerp(color, Color.white, 0.12f);
             colors.selectedColor = color;
             colors.pressedColor = Color.Lerp(color, Color.black, 0.3f);
             button.colors = colors;
             // Сразу в обычный цвет: иначе кнопка первые кадры плавно темнеет из белого.
-            image.CrossFadeColor(color, 0f, true, true);
-            button.onClick.AddListener(() => onClick());
-            return button;
+            button.targetGraphic.CrossFadeColor(color, 0f, true, true);
         }
 
         /// <summary>
@@ -208,11 +234,11 @@ namespace CaveGame
             bar.handleRect = handle.rectTransform;
             bar.targetGraphic = handle;
             var colors = bar.colors;
-            colors.normalColor = colors.selectedColor = ButtonColor;
-            colors.highlightedColor = Color.Lerp(ButtonColor, Color.white, 0.2f);
-            colors.pressedColor = Color.Lerp(ButtonColor, Color.white, 0.35f);
+            colors.normalColor = colors.selectedColor = Gold;
+            colors.highlightedColor = Color.Lerp(Gold, Color.white, 0.2f);
+            colors.pressedColor = Color.Lerp(Gold, Color.white, 0.35f);
             bar.colors = colors;
-            handle.CrossFadeColor(ButtonColor, 0f, true, true);
+            handle.CrossFadeColor(Gold, 0f, true, true);
             return bar;
         }
 

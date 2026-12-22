@@ -167,7 +167,7 @@ namespace CaveGame.Cards
         private void BuildHeader()
         {
             var style = Style;
-            var menu = CreateCardButton(_safeArea, "Menu", CardTexts.MenuButton, Back);
+            var menu = CreateAction(_safeArea, "Menu", CardTexts.MenuButton, Back);
             _backLabel = menu.GetComponentInChildren<Text>(true);
             Place(menu, new Vector2(0f, 1f), new Vector2(style.menuButtonPosition.x, -style.menuButtonPosition.y),
                 style.menuButtonSize);
@@ -230,9 +230,9 @@ namespace CaveGame.Cards
 
             var button = style.summaryButtonSize;
             float gap = 40f;
-            var again = CreateCardButton(box, "Again", CardTexts.AgainButton, StartRound);
+            var again = CreateAction(box, "Again", CardTexts.AgainButton, StartRound, true);
             Place(again, new Vector2(0.5f, 0f), new Vector2(-button.x - gap * 0.5f, button.y + 50f), button);
-            var menu = CreateCardButton(box, "Menu", "К режимам", ShowModes);
+            var menu = CreateAction(box, "Menu", "К режимам", ShowModes);
             Place(menu, new Vector2(0.5f, 0f), new Vector2(gap * 0.5f, button.y + 50f), button);
 
             _summary.SetActive(false);
@@ -265,6 +265,12 @@ namespace CaveGame.Cards
         /// <summary>
         /// Кнопка-карточка: card_idle, при наведении и нажатии — card_selected. Нажимается сама карточка, без тени.
         /// </summary>
+        private RectTransform CreateAction(Transform parent, string name, string label, Action onClick, bool primary = false)
+        {
+            return (RectTransform)CreateButton(parent, name, label, Style.buttonSize,
+                primary ? Gold : ButtonColor, onClick, ButtonFont).transform;
+        }
+
         private RectTransform CreateCardButton(Transform parent, string name, string label, Action onClick)
         {
             var root = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
@@ -318,11 +324,22 @@ namespace CaveGame.Cards
 
         private void ModeButton(Mode mode, string title, string hint, int row)
         {
-            var button = CreateCardButton(_grid, mode.ToString(), title + "\n" + hint, () =>
+            var button = CreateAction(_grid, mode.ToString(), title, () =>
             {
                 _mode = mode;
                 StartRound();
             });
+            var heading = button.GetComponentInChildren<Text>();
+            heading.font = HeadingFont != null ? HeadingFont : heading.font;
+            heading.fontSize = heading.resizeTextMaxSize = 36;
+            heading.rectTransform.anchorMin = new Vector2(0, .42f);
+            heading.alignment = TextAnchor.LowerCenter;
+
+            var description = CreateText(button, "Hint", hint, Style.buttonSize, FontStyle.Normal,
+                MutedTextColor, TextAnchor.UpperCenter, BodyFont);
+            Stretch(description.rectTransform);
+            description.rectTransform.anchorMax = new Vector2(1, .4f);
+
             float width = CardGridLayout.NaturalGridSize(3, Style).x;
             Place(button, new Vector2(0f, 1f), new Vector2(width * .1f, -row * Style.rowPitch),
                 new Vector2(width * .8f, Style.cardSize.y));
@@ -331,6 +348,7 @@ namespace CaveGame.Cards
         private void ResetTable(string title, string task)
         {
             _title.text = title;
+            _task.color = Ink(Style.subtitleAlpha);
             _task.text = task;
             _backLabel.text = _mode == Mode.Menu ? CardTexts.MenuButton : "К режимам";
             float width = _title.preferredWidth * Style.underlineWidthFactor;
@@ -456,17 +474,19 @@ namespace CaveGame.Cards
             {
                 option.gameObject.AddComponent<CanvasGroup>().alpha = .48f;
                 _mistakes.text = CardTexts.MistakeCounter(_situation.MistakeCount);
+                _task.color = ErrorInk;
                 _task.text = "Попробуй ещё раз";
                 return;
             }
+            _task.color = SuccessInk;
             _task.text = "Верно! Теперь завяжи узел";
             _question.text = _situation.Explanation;
             option.GetComponentInChildren<Text>().text = "Верно! " + _situation.Answer.Title;
-            var next = CreateCardButton(_grid, "Tie", "Завязать узел", () =>
+            var next = CreateAction(_grid, "Tie", "Завязать узел", () =>
             {
                 KnotSelection.Select(new[] { _situation.Answer.knot }, 0, KnotMode.SelfCheck);
                 SceneManager.LoadScene(SceneNames.KnotPrototype);
-            });
+            }, true);
             PlaceSituation(next, SituationLayout.Tie);
         }
 
